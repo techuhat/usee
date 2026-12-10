@@ -7,7 +7,7 @@ Notable changes to usee are listed here. The format follows [Keep a Changelog](h
 ### Added
 
 - System audio: a switch on the record card records what the computer plays, alone or mixed with the microphone. It is off until switched on and never saved.
-- A recording bar: once a recording starts, a small bar pauses and resumes it, takes screenshots of what is recorded into `Pictures\usee`, and stops it. The bar never appears in the recording, and neither does usee's window while "Hide usee while recording" is on. A paused stretch is left out, so the recording plays as one take.
+- A recording bar: once a recording starts, a small bar pauses and resumes it, takes screenshots of what is recorded into `Pictures\usee`, and stops it. The bar never appears in the recording, and neither does usee's window while "Hide usee while recording" is on. A paused stretch is left out, so the recording plays as one take. Using the bar leaves no trace either: the cursor disappears while it is on the bar, with no click effect or zoom there.
 - usee is in the [Microsoft Store](https://apps.microsoft.com/detail/9n7gb8ld2g62), which installs it without a SmartScreen warning and keeps it up to date; the README, the website and the release notes point to it.
 
 ### Fixed

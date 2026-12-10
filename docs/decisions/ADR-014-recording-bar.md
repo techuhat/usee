@@ -25,7 +25,8 @@ The recording bar is a small window, 328 × 52 DIPs, that shows the app's own pa
 
 - The bar asks Windows to leave it out of every capture. Electron's `setContentProtection(true)` calls `SetWindowDisplayAffinity` with `WDA_EXCLUDEFROMCAPTURE` (Windows 10 2004 and later, which usee requires). Windows.Graphics.Capture, which usee records with, then never sees it, and neither do other apps' screenshots or screen shares.
 - With "Hide usee while recording" on, the default, the main window is excluded the same way from Preparing until the recording ends. It stays out of the picture even when brought back from the taskbar during a recording. With the setting off, the window stays where it is and can be recorded, which is how usee records itself.
-- Clicks on usee's windows that are left out of the recording are left out of the pointer stream too. At each button press the host looks at the top-level window under the pointer. If it belongs to the host's parent, the shell, and Windows leaves it out of captures, the press is left out, and so is its release. Pausing or stopping from the bar therefore draws no click effect and makes no zoom in the editor. With "Hide usee while recording" off, the main window is in the picture, so its clicks are recorded like any app's. Pointer movement is always recorded: on the way to the bar the pointer moves over what is under it, which is what the video shows.
+- The pointer on usee's windows that are left out of the recording is left out too. At each poll and each button press the host looks at the top-level window under the pointer. If it belongs to the host's parent, the shell, and Windows leaves it out of captures, the pointer is on usee's controls. The pointer stream then records it as hidden and nothing else of it: no move, no change of shape, no press and no release. When it leaves, its position and shape are recorded afresh. With "Hide usee while recording" off, the main window is in the picture, so the pointer on it is recorded as on any app.
+- The editor counts a rest of the pointer as a place to zoom in on only while the pointer shows, and the camera follows a hidden pointer only to where it hid. Using the bar therefore leaves nothing in the video: the cursor disappears where the bar is, and no click effect, zoom or camera move comes of it. The way to the bar is still recorded, since the pointer then moves over what the video shows.
 
 ### Pause
 
@@ -63,16 +64,18 @@ Three IPC channels without parameters, `desktop.recording.pause`, `desktop.recor
 - While a recording runs, usee's windows are also invisible to other screen recorders and screen-sharing apps, since Windows leaves them out of every capture. This is the intent, and the bar disappears with the recording.
 - The bar is the same renderer bundle under the same content security policy and sandbox. It uses the existing recording channels plus the three new ones. Main checks every sender's origin, as for every window.
 - The host still writes only in the session directory. Main checks the screenshot's file name and session ID before moving it, and copies with `COPYFILE_EXCL`, so nothing is overwritten.
-- At a button press, the check reads only the process ID of the window under the pointer and, for usee's own windows, whether they are left out of captures. It reads no titles and nothing else of other processes.
+- At each pointer poll and button press, the check reads only the process ID of the window under the pointer and, for usee's own windows, whether they are left out of captures. It reads no titles and nothing else of other processes.
 
 ## Benchmark and maintenance
 
 - A screenshot is one GPU copy of the latest frame into a staging texture, then a PNG encode on the host's request thread. The D3D11 context is multithread-protected, so the encoder waits at most for the copy and the map.
 - Pause adds a lookup under a mutex per frame, audio packet and pointer event.
+- Telling usee's controls apart costs one hit test of the window under the pointer per poll, 120 a second. Windows answers it without sending a message to another thread's window, so a hung app cannot hold the pointer up.
 
 Tests cover each layer:
 
-- `PauseClock` and the PNG writer have native unit tests.
+- `PauseClock` and the PNG writer have native unit tests. So does the pointer on usee's controls: recorded as hidden and nothing else, then afresh once it leaves, while a cursor an app hides is still followed.
+- Domain tests check that a rest made hidden is no place to zoom in on, and that the camera holds where the pointer hid.
 - A host integration test pauses a synthetic recording for two seconds and checks the result. Three seconds are recorded and segments still tile. Audio ends with the video and the journal holds both records. The capture latency is unchanged, and the pointer leaves no gap. Screenshots match the video's size.
 - An end-to-end test drives the bar through pause, screenshot, resume and stop. It checks that the bar is not focusable, that the bar and the main window are excluded from capture only while recording, and that the screenshot lands in the screenshots folder.
 
@@ -82,5 +85,6 @@ That Windows really leaves the windows out of a capture cannot be tested automat
 
 - A recording can be paused and resumed and still plays as one take. Stills can be taken without leaving it, and neither the bar nor usee's window appears in it.
 - The bar cannot be used from the keyboard, so <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F10</kbd> stays the keyboard's way to stop.
-- With the pointer recorded, the pointer's path to the bar is in the recording, though the bar is not.
+- The pointer's way to the bar is in the recording, though the bar is not. On the bar the cursor disappears, and it shows again where it leaves.
+- A rest counts only while the pointer shows, for a cursor an app hides too, so both pointer focus strategies are version 2 and older camera runs are made again (project-format.md).
 - To record usee itself, turn off "Hide usee while recording".

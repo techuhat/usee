@@ -249,6 +249,20 @@ export function cursorPositionAt(
   };
 }
 
+/**
+ * Where the pointer is for the camera at a moment of the session: where it is
+ * while it shows, and while it is hidden where it was as it hid, so nothing it
+ * does unseen moves the camera, such as using usee's recording bar (ADR-014).
+ * Undefined when the path is empty.
+ */
+export function shownPositionAt(
+  path: CursorPath,
+  sessionUs: number,
+): { readonly x: number; readonly y: number } | undefined {
+  const visibility = lastAtOrBefore(path.visibility, sessionUs);
+  return cursorPositionAt(path, visibility?.visible === false ? visibility.timeUs : sessionUs);
+}
+
 /** The cursor at a moment of the session, or undefined when the path is empty. */
 export function cursorAt(
   path: CursorPath,

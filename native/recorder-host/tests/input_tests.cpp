@@ -75,6 +75,79 @@ TEST(clicks_are_left_out_only_on_own_windows_left_out_of_capture) {
   DestroyWindow(window);
 }
 
+namespace {
+
+// Polls a PointerPollState over a 1000 x 500 capture and returns what each poll records.
+class PollRecorder {
+ public:
+  std::vector<PointerEvent> poll(std::int64_t at, POINT position, bool on_controls,
+                                 bool showing = true, LPCWSTR cursor = IDC_ARROW) {
+    events_.clear();
+    PointerPoll seen;
+    seen.position = position;
+    seen.cursor = LoadCursorW(nullptr, cursor);
+    seen.showing = showing;
+    seen.over_own_controls = on_controls;
+    state_.observe(seen, at, [] { return RECT{0, 0, 1000, 500}; });
+    return events_;
+  }
+
+ private:
+  std::vector<PointerEvent> events_;
+  PointerPollState state_{[this](const PointerEvent& event) { events_.push_back(event); }};
+};
+
+bool is_visibility(const PointerEvent& event, std::int64_t at, bool visible) {
+  return event.type == PointerEventType::visibility && event.qpc_hns == at &&
+         event.visible == visible;
+}
+
+bool is_shape(const PointerEvent& event, std::int64_t at, std::string_view shape) {
+  return event.type == PointerEventType::shape && event.qpc_hns == at && event.shape == shape;
+}
+
+bool is_move(const PointerEvent& event, std::int64_t at, double x, double y) {
+  return event.type == PointerEventType::move && event.qpc_hns == at &&
+         std::abs(event.x - x) < 1e-9 && std::abs(event.y - y) < 1e-9;
+}
+
+}  // namespace
+
+TEST(the_pointer_on_usees_own_controls_is_hidden_and_still_until_it_leaves) {
+  PollRecorder recorder;
+  // In the picture: everything at the first poll, then only what changes.
+  auto seen = recorder.poll(10, {100, 100}, false);
+  CHECK(seen.size() == 3 && is_visibility(seen[0], 10, true) && is_shape(seen[1], 10, "arrow") &&
+        is_move(seen[2], 10, 0.1, 0.2));
+  CHECK(recorder.poll(20, {100, 100}, false).empty());
+
+  // On the recording bar it is hidden, and nothing it does there is recorded:
+  // not its moves, not the hand it turns into over a button.
+  seen = recorder.poll(30, {500, 480}, true, true, IDC_HAND);
+  CHECK(seen.size() == 1 && is_visibility(seen[0], 30, false));
+  CHECK(recorder.poll(40, {520, 490}, true, true, IDC_HAND).empty());
+
+  // Back in the picture it shows again where it is now, its shape recorded afresh.
+  seen = recorder.poll(50, {600, 250}, false);
+  CHECK(seen.size() == 3 && is_visibility(seen[0], 50, true) && is_shape(seen[1], 50, "arrow") &&
+        is_move(seen[2], 50, 0.6, 0.5));
+  seen = recorder.poll(60, {610, 250}, false);
+  CHECK(seen.size() == 1 && is_move(seen[0], 60, 0.61, 0.5));
+}
+
+TEST(a_cursor_windows_hides_is_still_followed_and_a_bar_under_it_changes_nothing) {
+  PollRecorder recorder;
+  // A video playing full screen hides the cursor: hidden, but its moves are recorded.
+  auto seen = recorder.poll(10, {100, 100}, false, false);
+  CHECK(seen.size() == 2 && is_visibility(seen[0], 10, false) && is_move(seen[1], 10, 0.1, 0.2));
+  seen = recorder.poll(20, {200, 100}, false, false);
+  CHECK(seen.size() == 1 && is_move(seen[0], 20, 0.2, 0.2));
+  // Already hidden, it stays so on the bar, unmoving there.
+  CHECK(recorder.poll(30, {500, 480}, true, false).empty());
+  seen = recorder.poll(40, {300, 100}, false, false);
+  CHECK(seen.size() == 1 && is_move(seen[0], 40, 0.3, 0.2));
+}
+
 TEST(pointer_stream_has_a_header_and_drops_events_before_the_epoch) {
   wchar_t temp[MAX_PATH]{};
   CHECK(GetTempPathW(MAX_PATH, temp) > 0);

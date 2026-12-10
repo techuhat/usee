@@ -131,14 +131,13 @@ PointerEvent DisplayPointerTracker::at_cursor(PointerEventType type, std::int64_
   return event;
 }
 
-void DisplayPointerTracker::poll(std::int64_t now_hns) {
-  CURSORINFO info{};
-  info.cbSize = sizeof(info);
-  if (!GetCursorInfo(&info)) {
-    return;  // a secure desktop, such as the UAC prompt, hides the cursor from us
-  }
-  const bool visible = (info.flags & CURSOR_SHOWING) != 0;
-  if (first_poll_ || visible != last_visible_) {
+PointerPollState::PointerPollState(PointerEventCallback on_event)
+    : on_event_(std::move(on_event)) {}
+
+void PointerPollState::observe(const PointerPoll& poll, std::int64_t now_hns,
+                               const std::function<RECT()>& bounds) {
+  const bool visible = poll.showing && !poll.over_own_controls;
+  if (visible != last_visible_) {
     PointerEvent event;
     event.type = PointerEventType::visibility;
     event.qpc_hns = now_hns;
@@ -146,26 +145,45 @@ void DisplayPointerTracker::poll(std::int64_t now_hns) {
     on_event_(event);
     last_visible_ = visible;
   }
-  if (visible && (first_poll_ || info.hCursor != last_cursor_)) {
+  if (poll.over_own_controls) {
+    // Nothing done there is in the picture, so none of it is recorded; back
+    // in the picture, the pointer's shape and place are recorded afresh.
+    fresh_ = true;
+    return;
+  }
+  if (visible && (fresh_ || poll.cursor != last_cursor_)) {
     PointerEvent event;
     event.type = PointerEventType::shape;
     event.qpc_hns = now_hns;
-    event.shape = cursor_shape_name(info.hCursor);
+    event.shape = cursor_shape_name(poll.cursor);
     on_event_(event);
-    last_cursor_ = info.hCursor;
+    last_cursor_ = poll.cursor;
   }
-  if (first_poll_ || info.ptScreenPos.x != last_position_.x ||
-      info.ptScreenPos.y != last_position_.y) {
-    const RECT bounds = current_bounds();
+  if (fresh_ || poll.position.x != last_position_.x || poll.position.y != last_position_.y) {
+    const RECT area = bounds();
     PointerEvent event;
     event.type = PointerEventType::move;
     event.qpc_hns = now_hns;
-    event.x = static_cast<double>(info.ptScreenPos.x - bounds.left) / (bounds.right - bounds.left);
-    event.y = static_cast<double>(info.ptScreenPos.y - bounds.top) / (bounds.bottom - bounds.top);
+    event.x = static_cast<double>(poll.position.x - area.left) / (area.right - area.left);
+    event.y = static_cast<double>(poll.position.y - area.top) / (area.bottom - area.top);
     on_event_(event);
-    last_position_ = info.ptScreenPos;
+    last_position_ = poll.position;
   }
-  first_poll_ = false;
+  fresh_ = false;
+}
+
+void DisplayPointerTracker::poll(std::int64_t now_hns) {
+  CURSORINFO info{};
+  info.cbSize = sizeof(info);
+  if (!GetCursorInfo(&info)) {
+    return;  // a secure desktop, such as the UAC prompt, hides the cursor from us
+  }
+  PointerPoll seen;
+  seen.position = info.ptScreenPos;
+  seen.cursor = info.hCursor;
+  seen.showing = (info.flags & CURSOR_SHOWING) != 0;
+  seen.over_own_controls = over_own_window_left_out(info.ptScreenPos);
+  state_.observe(seen, now_hns, [this] { return current_bounds(); });
 }
 
 bool is_own_window_left_out_of_capture(HWND window, DWORD own_process) noexcept {
@@ -177,9 +195,8 @@ bool is_own_window_left_out_of_capture(HWND window, DWORD own_process) noexcept 
          affinity == WDA_EXCLUDEFROMCAPTURE;
 }
 
-bool DisplayPointerTracker::over_own_window_left_out() const {
-  POINT position{};
-  return own_process_ != 0 && GetCursorPos(&position) != FALSE &&
+bool DisplayPointerTracker::over_own_window_left_out(POINT position) const {
+  return own_process_ != 0 &&
          is_own_window_left_out_of_capture(WindowFromPoint(position), own_process_);
 }
 
@@ -188,7 +205,8 @@ void DisplayPointerTracker::emit_buttons(USHORT flags, std::int64_t now_hns) {
     const ButtonFlag& button = kButtons[index];
     const unsigned bit = 1u << index;
     if ((flags & button.down) != 0) {
-      if (over_own_window_left_out()) {
+      POINT position{};
+      if (GetCursorPos(&position) != FALSE && over_own_window_left_out(position)) {
         own_presses_ |= bit;
       } else {
         own_presses_ &= ~bit;

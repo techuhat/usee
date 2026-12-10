@@ -216,6 +216,36 @@ describe('rest focus', () => {
       ),
     ).toEqual([]);
   });
+
+  it('counts a rest only while the pointer shows, so none comes of using the recording bar', () => {
+    const shown = (seconds: number, visible: boolean): PointerEvent => ({
+      type: 'visibility',
+      timeUs: asTimestampUs(Math.round(seconds * SECOND)),
+      visible,
+    });
+    // Down to the bar, hidden on it for two seconds, then back up: no focus on the bar.
+    const bar = trackOf(
+      [
+        [0, 0.1, 0.1],
+        [0.5, 0.5, 0.95],
+        [2.5, 0.6, 0.6],
+      ],
+      [shown(0.51, false), shown(2.5, true)],
+    );
+    expect(restFocusCandidates(bar, 3 * SECOND)).toEqual([]);
+    // Still for a second where it shows, then hidden: that rest counts.
+    const watched = trackOf(
+      [
+        [0, 0.1, 0.1],
+        [0.5, 0.5, 0.5],
+        [3, 0.9, 0.9],
+      ],
+      [shown(1.5, false), shown(3, true)],
+    );
+    expect(restFocusCandidates(watched, 3.2 * SECOND)).toMatchObject([
+      { timeUs: 500_000, x: 0.5, y: 0.5 },
+    ]);
+  });
 });
 
 describe('the generated camera layer', () => {

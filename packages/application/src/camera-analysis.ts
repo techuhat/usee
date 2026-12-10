@@ -52,7 +52,7 @@ export const clickFocusStrategy: FocusStrategy = {
  */
 export const pointerFocusStrategy: FocusStrategy = {
   id: 'pointer-focus',
-  version: 1,
+  version: 2,
   analyze: ({ pointer, sessionEndUs }) =>
     [...clickFocusCandidates(pointer), ...restFocusCandidates(pointer, sessionEndUs)].sort(
       (first, second) => first.timeUs - second.timeUs,
@@ -66,7 +66,7 @@ export const pointerFocusStrategy: FocusStrategy = {
  */
 export const pointerPictureFocusStrategy: FocusStrategy = {
   id: 'pointer-picture-focus',
-  version: 1,
+  version: 2,
   readsPicture: true,
   analyze: ({ pointer, sessionEndUs, pictureChanges }) =>
     [

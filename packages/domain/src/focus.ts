@@ -57,12 +57,37 @@ export const DEFAULT_REST_FOCUS: RestFocusOptions = Object.freeze({
 const CLICK_BEFORE_REST_US = 300_000;
 
 /**
+ * A lookup of when the pointer is hidden, at or after a moment: the moment
+ * itself while it is hidden then, otherwise the next time it hides, or
+ * Infinity when it never does again. Moments are asked for in ascending order.
+ */
+function hidesFrom(visibility: PointerTrack['visibility']): (timeUs: number) => number {
+  let passed = 0;
+  let nextHide = 0;
+  return (timeUs) => {
+    while (passed < visibility.length && (visibility[passed]?.timeUs ?? Infinity) <= timeUs) {
+      passed += 1;
+    }
+    if (visibility[passed - 1]?.visible === false) {
+      return timeUs;
+    }
+    nextHide = Math.max(nextHide, passed);
+    while (nextHide < visibility.length && visibility[nextHide]?.visible !== false) {
+      nextHide += 1;
+    }
+    return visibility[nextHide]?.timeUs ?? Infinity;
+  };
+}
+
+/**
  * Rest-based focus (Phase 6): where the pointer, having moved somewhere new,
  * stays still for a while without clicking, as a reader points at what they
  * talk about. Each rest is a candidate at the moment and the place it
  * stopped, weighted below a click. A rest with a click in it is left to the
  * click; one where the pointer has not travelled since the last focus (a
- * click or a rest) is not new. Keystrokes are never read.
+ * click or a rest) is not new. A rest lasts only while the pointer shows, so
+ * none comes of it waiting unseen, as on usee's recording bar (ADR-014).
+ * Keystrokes are never read.
  */
 export function restFocusCandidates(
   track: PointerTrack,
@@ -71,6 +96,7 @@ export function restFocusCandidates(
 ): FocusCandidate[] {
   const { moveTimes: times, moveXs: xs, moveYs: ys } = track;
   const clicks = [...track.clicks].sort((first, second) => first.timeUs - second.timeUs);
+  const hidesAt = hidesFrom(track.visibility);
   const candidates: FocusCandidate[] = [];
   let lastX = xs[0] ?? 0.5;
   let lastY = ys[0] ?? 0.5;
@@ -118,7 +144,7 @@ export function restFocusCandidates(
     }
     const clicked = clickWindowStart < clickWindowEnd;
     if (
-      until - at >= options.minRestUs &&
+      Math.min(until, hidesAt(at)) - at >= options.minRestUs &&
       inFrame(x) &&
       inFrame(y) &&
       !clicked &&

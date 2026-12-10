@@ -137,7 +137,7 @@ describe('camera analysis', () => {
         sessionId: 's',
         provenance: {
           strategy: 'pointer-focus',
-          strategyVersion: 1,
+          strategyVersion: 2,
           producer: 'usee 0.1.0',
           inputSha256: 'a'.repeat(64),
           generatedAt: '2026-10-19T10:00:00.000Z',

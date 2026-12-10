@@ -83,6 +83,30 @@ describe('the generated camera following the pointer', () => {
     expect(xs[3]).toBeCloseTo(0.75, 6);
   });
 
+  it('holds where the pointer hid while it is hidden, as on the recording bar', () => {
+    const at = (seconds: number) => asTimestampUs(Math.round(seconds * SECOND));
+    // Hidden on the bar from 1 s to 5 s, where it comes back far to the right.
+    const path = deriveCursorPath(
+      pointerTrackFromStream({
+        coordinateSpace: 'capture',
+        display: { width: 1920, height: 1080, dpiScale: 1 },
+        events: [
+          { type: 'move', timeUs: at(0), x: 0.3, y: 0.75 },
+          { type: 'move', timeUs: at(1), x: 0.3, y: 0.75 },
+          { type: 'visibility', timeUs: at(1), visible: false },
+          { type: 'visibility', timeUs: at(5), visible: true },
+          { type: 'move', timeUs: at(5), x: 0.9, y: 0.75 },
+        ],
+      }),
+      0,
+    );
+    const view = zoomedAt(0.3, 0.75);
+    // Unseen, its way across the bar moves nothing.
+    expect(followPointer(view, path, 3 * SECOND)).toBe(view);
+    // Shown again, it is followed.
+    expect(followPointer(view, path, 7 * SECOND).centerX).toBeCloseTo(0.75, 6);
+  });
+
   it('turns a 3D view toward where it now looks, as the planned one turns toward its own', () => {
     const turn3d = 0.8;
     const rotation = turnToward({ x: 0.5, y: 0.5 }, turn3d);

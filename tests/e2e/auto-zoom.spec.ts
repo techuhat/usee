@@ -101,7 +101,7 @@ test('zooms in on clicks, and lets a generated zoom be turned off or taken over'
     expect(project.analysisRuns).toHaveLength(1);
     expect(project.analysisRuns[0]?.provenance).toMatchObject({
       strategy: 'pointer-focus',
-      strategyVersion: 1,
+      strategyVersion: 2,
     });
     expect(project.analysisRuns[0]?.provenance.inputSha256).toMatch(/^[0-9a-f]{64}$/);
     expect(project.analysisRuns[0]?.zooms.map((zoom) => zoom.id)).toEqual([zoomId]);

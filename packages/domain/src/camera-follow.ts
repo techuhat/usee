@@ -1,5 +1,5 @@
 import { clampView, type CameraView } from './camera-view';
-import { cursorPositionAt, type CursorPath } from './cursor-path';
+import { shownPositionAt, type CursorPath } from './cursor-path';
 import { turnShift } from './focus';
 
 /**
@@ -23,12 +23,15 @@ const FOLLOW_TOTAL = FOLLOW_WEIGHTS.reduce((sum, weight) => sum + weight, 0);
  */
 export const FOLLOW_KEEP = 0.6;
 
-/** The pointer averaged over the moments around `sessionUs`, as the camera follows it. */
+/**
+ * The pointer averaged over the moments around `sessionUs`, as the camera
+ * follows it; while hidden, it stays where it hid (shownPositionAt).
+ */
 function followedPoint(path: CursorPath, sessionUs: number): { x: number; y: number } | undefined {
   let x = 0;
   let y = 0;
   for (const [index, weight] of FOLLOW_WEIGHTS.entries()) {
-    const position = cursorPositionAt(path, sessionUs + (index - FOLLOW_REACH) * FOLLOW_STEP_US);
+    const position = shownPositionAt(path, sessionUs + (index - FOLLOW_REACH) * FOLLOW_STEP_US);
     if (position === undefined) {
       return undefined;
     }
@@ -43,8 +46,9 @@ function followedPoint(path: CursorPath, sessionUs: number): { x: number; y: num
  * Where the pointer, averaged over the moments around (FOLLOW_SIGMA_US),
  * strays further from the centre than FOLLOW_KEEP of the view's half-size,
  * the view moves along with it, inside the frame, so a pointer that leaves
- * the place the camera planned for stays in the picture. A view of the whole
- * frame has nothing to follow. A view turned in 3D turns toward where it now
+ * the place the camera planned for stays in the picture. A hidden pointer is
+ * followed to where it hid, and no further. A view of the whole frame has
+ * nothing to follow. A view turned in 3D turns toward where it now
  * looks as far as `turn3d` turns the planned camera toward its own (turnShift).
  */
 export function followPointer(
