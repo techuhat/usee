@@ -38,6 +38,29 @@ test('records from the UI and saves one recording as a project', async () => {
   }
 });
 
+test('records what the computer plays when System audio is switched on', async () => {
+  const launched = await launchDesktopApp();
+  try {
+    const page = await launched.app.firstWindow();
+    const systemAudio = page.getByRole('switch', { name: 'Record what this computer plays' });
+    await expect(systemAudio).not.toBeChecked();
+
+    // With the synthetic display the host records the synthetic system tone, never real sound.
+    const bundle = await recordSynthetic(page, { seconds: 3, withTone: false, systemAudio: true });
+    const manifest = decodeManifest(await readFile(path.join(bundle, 'manifest.json'), 'utf8'));
+    if (!manifest.ok) throw new Error('The manifest did not decode.');
+    expect(manifest.value.project.assets[0]).toMatchObject({ kind: 'video', hasAudio: true });
+    const session = manifest.value.project.recordingSessions[0];
+    const journal = await readFile(
+      path.join(bundle, 'metadata', 'sessions', `${session?.id ?? ''}.journal.ndjson`),
+      'utf8',
+    );
+    expect(journal).toContain('"sources":["system"]');
+  } finally {
+    await launched.close();
+  }
+});
+
 test('records one window at its size, and names it in the project by its ID alone', async () => {
   const launched = await launchDesktopApp();
   try {

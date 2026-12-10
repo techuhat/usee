@@ -72,7 +72,7 @@ The recorder writes short independently valid segments and a journal. It does no
 
 ## Implementation status
 
-The Phase 1 vertical slice implements this contract for one display and an optional microphone; Phase 2 joins each finished recording into one file for the editor; Phase 8 adds one window or a region of a display as the source (ADR-009). The wire protocol and journal are specified in [recorder-host-protocol.md](recorder-host-protocol.md).
+The Phase 1 vertical slice implements this contract for one display and an optional microphone; Phase 2 joins each finished recording into one file for the editor; Phase 8 adds one window or a region of a display as the source (ADR-009), and system audio (ADR-013). The wire protocol and journal are specified in [recorder-host-protocol.md](recorder-host-protocol.md).
 
 | Contract item                              | Status                                                                                                                         |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -80,7 +80,7 @@ The Phase 1 vertical slice implements this contract for one display and an optio
 | Window capture (WGC)                       | Implemented (Phase 8, ADR-009): one window, at the size it had when recording started; the pointer follows it                  |
 | Region crop                                | Implemented (Phase 8, ADR-009): a rectangle of one display, copied on the GPU from each frame; the pointer is normalized to it |
 | Microphone (WASAPI)                        | Implemented; 48 kHz stereo AAC from one encoder per session, silence-padded across device gaps                                 |
-| System-audio loopback                      | Not yet                                                                                                                        |
+| System-audio loopback                      | Implemented (Phase 8, ADR-013): the default playback device, mixed with any microphone into the one AAC track                  |
 | Pointer and click tracking                 | Implemented (Phase 3): position, buttons and cursor shape at 120 Hz, never keystrokes                                          |
 | Lifecycle                                  | Idle → Preparing → Recording → Finalizing → Completed / Failed; no pause yet                                                   |
 | Live encode                                | H.264 through Media Foundation; GPU input with a software fallback                                                             |
@@ -88,6 +88,8 @@ The Phase 1 vertical slice implements this contract for one display and an optio
 | Finalization                               | Segments are remuxed into one MP4 (video and audio) plus a waveform; if that fails, one clip each                              |
 | Unsupported source, microphone unavailable | Start fails with a typed, retryable error; nothing is captured                                                                 |
 | Microphone lost mid-session                | Video continues; the UI shows "Microphone stopped"                                                                             |
+| System audio unavailable at start          | Start fails with `audio.system-unavailable`; nothing is captured                                                               |
+| System audio lost mid-session              | Video and any microphone continue; its part falls silent and the host logs it                                                  |
 | Source closed mid-session                  | Recording stops; what was recorded is imported and the error shown                                                             |
 | Host crash                                 | Session stays staged; Recover merges the segments whose hashes still match, or Discard                                         |
 | Encoder overload                           | Late ticks are dropped and counted; memory stays bounded                                                                       |

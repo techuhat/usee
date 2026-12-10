@@ -34,9 +34,10 @@ const STEPS: readonly Step[] = [
     title: 'Screen, window or area',
     body: (
       <p>
-        Record a whole screen, one window or an area you draw, with your microphone if you want it.
-        A three-second countdown starts the recording and usee steps aside. To stop, click the red
-        dot in the notification area or press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F10</kbd>.
+        Record a whole screen, one window or an area you draw, with your microphone and the sound
+        your computer plays if you want them. A three-second countdown starts the recording and usee
+        steps aside. To stop, click the red dot in the notification area or press <kbd>Ctrl</kbd>+
+        <kbd>Shift</kbd>+<kbd>F10</kbd>.
       </p>
     ),
     scene: () => <AreaScene />,
@@ -46,8 +47,8 @@ const STEPS: readonly Step[] = [
     body: (
       <p>
         Everything stays on this computer: no account, no upload, no telemetry. You choose the
-        microphone for each recording and it is never remembered. usee records where the pointer
-        moves and clicks, never what you type.
+        microphone and system audio for each recording, and usee never saves that choice. usee
+        records where the pointer moves and clicks, never what you type.
       </p>
     ),
     scene: () => <PrivacyScene />,

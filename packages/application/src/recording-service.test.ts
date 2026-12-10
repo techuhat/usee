@@ -104,6 +104,7 @@ function setup() {
 const request = {
   source: { kind: 'display', displayId: 'display-1' },
   audioInputId: 'audio-1',
+  systemAudio: false,
   frameRate: 60,
   includeCursor: true,
   trackPointer: false,
@@ -123,6 +124,7 @@ describe('RecordingService', () => {
       trackPointer: false,
       segmentDurationMs: 4_000,
       audioInputId: 'audio-1',
+      systemAudio: false,
     });
     expect(result).toEqual(
       ok({
@@ -131,6 +133,7 @@ describe('RecordingService', () => {
         startedAt: '2026-10-17T10:00:00.000Z',
         metrics: { elapsedUs: 0, framesEncoded: 0, framesDropped: 0 },
         microphone: 'on',
+        systemAudio: false,
         hardwareEncoder: true,
       }),
     );
@@ -158,6 +161,19 @@ describe('RecordingService', () => {
     expect(host.startSession).toHaveBeenCalledWith(
       expect.objectContaining({ sourceKind: 'region', displayId: 'display-1', region }),
     );
+  });
+
+  it('records system audio alone: the track is not the microphone', async () => {
+    const { service, host } = setup();
+    const result = await service.start({ ...request, audioInputId: null, systemAudio: true });
+
+    expect(host.startSession).toHaveBeenCalledWith(
+      expect.objectContaining({ audioInputId: null, systemAudio: true }),
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      value: { phase: 'recording', microphone: 'off', systemAudio: true },
+    });
   });
 
   it('lists the displays, the open windows and the microphones', async () => {

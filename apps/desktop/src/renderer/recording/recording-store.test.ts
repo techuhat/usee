@@ -72,6 +72,7 @@ describe('recording store', () => {
       windowId: 'window-a',
       region: null,
       audioInputId: null,
+      systemAudio: false,
       frameRate: 60,
       includeCursor: true,
       trackPointer: true,
@@ -83,12 +84,13 @@ describe('recording store', () => {
     const store = createRecordingStore(bridge);
     store.getState().initialize();
     await flush();
-    store.getState().select({ frameRate: 30, audioInputId: 'audio-1' });
+    store.getState().select({ frameRate: 30, audioInputId: 'audio-1', systemAudio: true });
 
     await store.getState().start();
     expect(bridge.startRecording).toHaveBeenCalledWith({
       source: { kind: 'display', displayId: 'display-1' },
       audioInputId: 'audio-1',
+      systemAudio: true,
       frameRate: 30,
       includeCursor: true,
       trackPointer: true,

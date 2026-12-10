@@ -12,9 +12,9 @@ import { exportPresetIdSchema } from './desktop-export';
 export const SETTINGS_VERSION = 1;
 
 /**
- * What a new recording starts with. The microphone is deliberately absent:
- * it stays off until the user picks one for each recording
- * (docs/security.md, "Permissions and user intent").
+ * What a new recording starts with. The microphone and system audio are
+ * deliberately absent: they stay off until the user chooses them for a
+ * recording (docs/security.md, "Permissions and user intent"; ADR-013).
  */
 export const recordingDefaultsSchema = z
   .object({

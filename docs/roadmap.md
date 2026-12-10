@@ -10,19 +10,19 @@ Status: **Done**; **Partial**; **Next**, buildable without an open decision; **L
 
 ## Recording
 
-| Feature                                                         | Status         | Notes                                                      |
-| --------------------------------------------------------------- | -------------- | ---------------------------------------------------------- |
-| Full screen                                                     | Done           | Phase 1                                                    |
-| One window                                                      | Done           | ADR-009                                                    |
-| An area drawn on the screen                                     | Done           | ADR-009                                                    |
-| Microphone                                                      | Done           | Never remembered between recordings                        |
-| System audio                                                    | Next           | Loopback capture, chosen per recording like the microphone |
-| Three-second countdown                                          | Done           |                                                            |
-| The app hides while recording; stop from the tray or a shortcut | Done           |                                                            |
-| Start a recording from the tray                                 | Later          |                                                            |
-| Teleprompter                                                    | Later          |                                                            |
-| Webcam                                                          | Decision first | Camera access, layouts                                     |
-| A phone or tablet over USB                                      | Decision first |                                                            |
+| Feature                                                         | Status         | Notes                                                    |
+| --------------------------------------------------------------- | -------------- | -------------------------------------------------------- |
+| Full screen                                                     | Done           | Phase 1                                                  |
+| One window                                                      | Done           | ADR-009                                                  |
+| An area drawn on the screen                                     | Done           | ADR-009                                                  |
+| Microphone                                                      | Done           | Never remembered between recordings                      |
+| System audio                                                    | Done           | ADR-013; mixed with the microphone, chosen per recording |
+| Three-second countdown                                          | Done           |                                                          |
+| The app hides while recording; stop from the tray or a shortcut | Done           |                                                          |
+| Start a recording from the tray                                 | Later          |                                                          |
+| Teleprompter                                                    | Later          |                                                          |
+| Webcam                                                          | Decision first | Camera access, layouts                                   |
+| A phone or tablet over USB                                      | Decision first |                                                          |
 
 ## Camera and zoom
 
@@ -125,5 +125,5 @@ Status: **Done**; **Partial**; **Next**, buildable without an open decision; **L
 ## Order
 
 1. Finish Phase 7: CI builds and publishes releases since v0.1.0, with the FFmpeg runtime ADR-012 accepted; signing, which the SignPath Foundation declined for now, and update metadata follow (docs/release.md, "Signing").
-2. Then, in this order: system audio; the image background in the Canvas panel, with blur; annotations (shapes, opacity, rotation, callout, magnifier, spotlight, movement, polygon editing); cursor styles, idle hiding and click sounds; per-clip volume and background music; more export sizes and frame rates, and GIF; named presets; crop and inset; importing a video; watermark.
+2. Then, in this order: the image background in the Canvas panel, with blur; annotations (shapes, opacity, rotation, callout, magnifier, spotlight, movement, polygon editing); cursor styles, idle hiding and click sounds; per-clip volume and background music; more export sizes and frame rates, and GIF; named presets; crop and inset; importing a video; watermark.
 3. Each "Decision first" feature gets its own ADR, with a privacy or licence review and a benchmark and maintenance owner, before it is built: webcam and layouts; features that read keystrokes; captions and silence removal; noise reduction; device frames; phones; sharing; macOS.

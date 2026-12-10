@@ -17,6 +17,8 @@ const MESSAGES: Readonly<Record<string, string>> = {
     'That microphone is not available. Choose another or record without one.',
   'errors.audio.format-unsupported': 'That microphone format is not supported.',
   'errors.audio.device-lost': 'The microphone was disconnected. Recording continues without it.',
+  'errors.audio.system-unavailable':
+    'usee cannot record what this computer plays. Check that speakers or headphones are connected, or turn off System audio.',
   'errors.encoding.encoder-unavailable': 'No video encoder is available on this computer.',
   'errors.capture.scaler-unavailable': 'This graphics card cannot resize the screen for recording.',
   'errors.capture.scale-failed': 'Resizing the screen for recording failed.',

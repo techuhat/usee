@@ -2,8 +2,8 @@
 
 #include "session/recording_session.h"
 
-#include "audio/microphone_capture.h"
 #include "audio/synthetic_audio_source.h"
+#include "audio/wasapi_capture.h"
 #include "capture/display_capture.h"
 #include "capture/synthetic_source.h"
 #include "input/display_pointer_tracker.h"
@@ -28,6 +28,10 @@ constexpr std::int64_t kMetricsIntervalHns = 5'000'000;  // 500 ms
 // disagree, or an encoder far behind. The pointer is then read as recorded (ADR-010).
 constexpr std::int64_t kMaxCaptureLatencyUs = 250'000;
 constexpr std::int64_t kMaxSilencePadFrames = 5 * kAudioSampleRate;
+// The mixer writes this far behind real time, so every source's packets land
+// before their frames are written (ADR-013).
+constexpr std::int64_t kMixLatencyHns = 1'000'000;  // 100 ms
+constexpr DWORD kMixIntervalMs = 10;
 // Phase 1 records at most 1080p: larger displays are scaled on the GPU, the
 // "explicit fallback" docs/performance-budget.md asks for when the hardware
 // cannot sustain native 1440p or 4K at 60 fps.
@@ -76,7 +80,8 @@ RecordingSession::RecordingSession(SessionOptions options, const D3DContext& d3d
                                    SessionObserver& observer)
     : options_(std::move(options)), d3d_(d3d), observer_(observer) {
   stop_event_.attach(CreateEventW(nullptr, TRUE, FALSE, nullptr));
-  if (!stop_event_) {
+  mixer_stop_.attach(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+  if (!stop_event_ || !mixer_stop_) {
     check_hr(HRESULT_FROM_WIN32(GetLastError()), ErrorCategory::native, "native.event-failed");
   }
 }
@@ -150,17 +155,42 @@ SessionStartInfo RecordingSession::start() {
                                   std::int64_t qpc_hns, bool discontinuity) {
       on_audio_packet(samples, frames, qpc_hns, discontinuity);
     };
-    if (options_.synthetic_audio) {
+    if (options_.system_audio) {
+      // System audio is source 0 of the mixer and a microphone, if any, source 1 (ADR-013).
+      const auto into_mixer = [this](std::size_t index) -> AudioPacketCallback {
+        return [this, index](const std::int16_t* samples, std::uint32_t frames,
+                             std::int64_t qpc_hns, bool discontinuity) {
+          mixer_->push(index, samples, frames, qpc_hns, discontinuity);
+        };
+      };
+      if (options_.synthetic_system_audio) {
+        system_source_ =
+            std::make_unique<SyntheticAudioSource>(into_mixer(0), SyntheticTone::system);
+      } else {
+        system_source_ = WasapiCapture::system_audio(
+            into_mixer(0), [this](const HostError& error) { lose_system_audio(error); });
+      }
+      if (options_.synthetic_audio) {
+        audio_source_ = std::make_unique<SyntheticAudioSource>(into_mixer(1));
+      } else if (options_.audio_endpoint) {
+        audio_source_ = WasapiCapture::microphone(
+            *options_.audio_endpoint, into_mixer(1),
+            [this](const HostError& error) { lose_microphone(error); });
+      }
+    } else if (options_.synthetic_audio) {
       audio_source_ = std::make_unique<SyntheticAudioSource>(on_packet);
     } else if (options_.audio_endpoint) {
-      audio_source_ = std::make_unique<MicrophoneCapture>(
+      audio_source_ = WasapiCapture::microphone(
           *options_.audio_endpoint, on_packet, [this](const HostError& error) { fail_audio(error); });
     }
-    if (audio_source_) {
+    if (audio_source_ || system_source_) {
       aac_ = std::make_unique<AacEncoder>(kAudioSampleRate, kAudioChannels);
     }
 
     epoch_hns_ = qpc_now_hns();
+    if (system_source_) {
+      mixer_ = std::make_unique<AudioMixer>(2, epoch_hns_);
+    }
 
     if (options_.track_pointer) {
       PointerStreamHeader header;
@@ -223,10 +253,19 @@ SessionStartInfo RecordingSession::start() {
     json::set_string(video, L"encoderName", encoder.name);
     json::set_bool(video, L"hardwareEncoder", encoder.hardware);
     json::set_object(started, L"video", video);
-    if (audio_source_) {
+    if (audio_source_ || system_source_) {
       json::JsonObject audio;
       json::set_int(audio, L"sampleRateHz", kAudioSampleRate);
       json::set_int(audio, L"channels", kAudioChannels);
+      // Since protocol 1.4: what the track holds (ADR-013).
+      json::JsonArray sources;
+      if (audio_source_) {
+        sources.Append(json::JsonValue::CreateStringValue(L"microphone"));
+      }
+      if (system_source_) {
+        sources.Append(json::JsonValue::CreateStringValue(L"system"));
+      }
+      json::set_array(audio, L"sources", sources);
       json::set_object(started, L"audio", audio);
     } else {
       json::set_null(started, L"audio");
@@ -244,12 +283,16 @@ SessionStartInfo RecordingSession::start() {
     if (audio_source_) {
       audio_source_->start();
     }
+    if (system_source_) {
+      system_source_->start();
+      mixer_thread_ = std::thread([this] { mixer_loop(); });
+    }
     if (pointer_source_) {
       pointer_source_->start();
     }
     encoder_thread_ = std::thread([this] { encoder_loop(); });
     started_ = true;
-    return {size, encoder, audio_source_ != nullptr};
+    return {size, encoder, audio_source_ != nullptr || system_source_ != nullptr};
   } catch (...) {
     cleanup_failed_start();
     throw;
@@ -266,6 +309,12 @@ void RecordingSession::cleanup_failed_start() noexcept {
     audio_source_->stop();
     audio_source_.reset();
   }
+  if (system_source_) {
+    system_source_->stop();
+    system_source_.reset();
+  }
+  stop_mixer();
+  mixer_.reset();
   aac_.reset();
   if (source_) {
     source_->stop();
@@ -554,6 +603,12 @@ void RecordingSession::on_audio_packet(const std::int16_t* samples, std::uint32_
 }
 
 void RecordingSession::write_audio(const std::int16_t* samples, std::uint32_t frames) {
+  // Nothing after the moment Stop was asked for, while the rest stops.
+  const std::int64_t room = audio_end_frame_ - std::max<std::int64_t>(audio_position_, 0);
+  if (room <= 0) {
+    return;
+  }
+  frames = static_cast<std::uint32_t>(std::min<std::int64_t>(frames, room));
   aac_->encode(samples, frames,
                [this](IMFSample* frame, std::int64_t index) { write_aac_frame(frame, index); });
   audio_position_ += frames;
@@ -659,6 +714,61 @@ void RecordingSession::fail_audio(const HostError& error) noexcept {
   observer_.on_stream_failed(options_.session_id, StreamKind::audio, error);
 }
 
+// --- Mixer (ADR-013) --------------------------------------------------------
+
+void RecordingSession::mixer_loop() {
+  CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+  while (WaitForSingleObject(mixer_stop_.get(), kMixIntervalMs) == WAIT_TIMEOUT) {
+    mix_to(std::min<std::int64_t>(audio_frame_at(qpc_now_hns() - kMixLatencyHns, epoch_hns_),
+                                  audio_end_frame_));
+  }
+  CoUninitialize();
+}
+
+void RecordingSession::mix_to(std::int64_t end_frame) {
+  if (audio_failed_) {
+    return;
+  }
+  mixed_.clear();
+  mixer_->mix_until(end_frame, mixed_);
+  audio_discontinuities_ = mixer_->reanchors();
+  if (mixed_.empty()) {
+    return;
+  }
+  try {
+    if (audio_position_ < 0) {
+      audio_position_ = 0;
+    }
+    write_audio(mixed_.data(), static_cast<std::uint32_t>(mixed_.size() / kAudioChannels));
+  } catch (const HostError& error) {
+    fail_audio(error);
+  }
+}
+
+void RecordingSession::stop_mixer() noexcept {
+  if (mixer_thread_.joinable()) {
+    SetEvent(mixer_stop_.get());
+    mixer_thread_.join();
+  }
+}
+
+void RecordingSession::lose_microphone(const HostError& error) noexcept {
+  // Its part of the mix falls silent; the track goes on with system audio.
+  if (microphone_lost_.exchange(true)) {
+    return;
+  }
+  log_event(LogLevel::warn, "session.microphone.lost", error_context(error));
+  observer_.on_stream_failed(options_.session_id, StreamKind::audio, error);
+}
+
+void RecordingSession::lose_system_audio(const HostError& error) noexcept {
+  // Its part of the mix falls silent; the track goes on with any microphone.
+  if (system_audio_failed_.exchange(true)) {
+    return;
+  }
+  log_event(LogLevel::warn, "session.system-audio.lost", error_context(error));
+}
+
 // --- Shared -----------------------------------------------------------------
 
 void RecordingSession::record_segment(const SegmentInfo& segment) {
@@ -705,6 +815,8 @@ SessionSummary RecordingSession::stop() {
     return summary_;
   }
   stopped_ = true;
+  // The recording's audio ends where Stop was asked for, as its video does.
+  audio_end_frame_ = audio_frame_at(qpc_now_hns(), epoch_hns_);
 
   SetEvent(stop_event_.get());
   source_->stop();
@@ -719,6 +831,18 @@ SessionSummary RecordingSession::stop() {
   }
   if (audio_source_) {
     audio_source_->stop();
+  }
+  if (system_source_) {
+    system_source_->stop();
+  }
+  if (mixer_) {
+    stop_mixer();
+    // What the mixer still holds, up to the moment Stop was asked for.
+    mix_to(audio_end_frame_);
+    json::JsonObject context;
+    json::set_int(context, L"reanchors", static_cast<std::int64_t>(mixer_->reanchors()));
+    json::set_int(context, L"droppedFrames", static_cast<std::int64_t>(mixer_->dropped_frames()));
+    log_event(LogLevel::info, "session.audio.mixed", context);
   }
   try {
     if (aac_) {
@@ -743,6 +867,7 @@ SessionSummary RecordingSession::stop() {
   summary_.frames_dropped = frames_dropped_;
   summary_.audio_discontinuities = audio_discontinuities_;
   summary_.audio_failed = audio_failed_;
+  summary_.system_audio_failed = system_audio_failed_;
 
   auto finalized = record("session-finalized");
   json::set_int(finalized, L"durationUs", summary_.duration_us);

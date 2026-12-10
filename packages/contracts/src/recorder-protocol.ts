@@ -4,12 +4,12 @@ import { createAppError, type AppError } from './errors';
 import type { CorrelationId } from './ids';
 
 /**
- * Electron main ↔ native recorder host protocol, version 1.3
+ * Electron main ↔ native recorder host protocol, version 1.4
  * (docs/recorder-host-protocol.md). Frames are a 4-byte little-endian length
  * followed by UTF-8 JSON. These schemas are the canonical definition; the C++
  * host is checked against them by the host integration tests.
  */
-export const RECORDER_PROTOCOL_VERSION = Object.freeze({ major: 1, minor: 3 });
+export const RECORDER_PROTOCOL_VERSION = Object.freeze({ major: 1, minor: 4 });
 export const RECORDER_MAX_FRAME_BYTES = 64 * 1024;
 
 const opaqueId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/);
@@ -138,6 +138,8 @@ export const hostSessionSummarySchema = z
     framesDropped: count,
     audioDiscontinuities: count,
     audioFailed: z.boolean(),
+    /** Since 1.4: system audio was lost while recording; the track went on (ADR-013). */
+    systemAudioFailed: z.boolean().optional(),
     segments: z.array(hostSegmentSchema).max(100_000).readonly(),
     failure: hostErrorSchema.nullable(),
   })
@@ -154,6 +156,8 @@ const sessionParamsShape = {
   trackPointer: z.boolean(),
   segmentDurationMs: z.number().int().min(2_000).max(60_000),
   audioInputId: opaqueId.nullable(),
+  /** Since 1.4: what the default playback device plays, mixed with the microphone (ADR-013). */
+  systemAudio: z.boolean().optional(),
 };
 
 /** Every request the host accepts, with its params and result schemas. */
@@ -173,6 +177,8 @@ export const recorderMethods = Object.freeze({
           .object({
             displayCapture: z.boolean(),
             microphone: z.boolean(),
+            /** Since 1.4 (ADR-013). */
+            systemAudio: z.boolean().optional(),
             syntheticSource: z.boolean(),
           })
           .readonly(),
@@ -356,7 +362,15 @@ export const journalRecordSchema = z.discriminatedUnion('record', [
       hardwareEncoder: z.boolean(),
     }),
     audio: z
-      .object({ sampleRateHz: z.number().int().positive(), channels: z.number().int().positive() })
+      .object({
+        sampleRateHz: z.number().int().positive(),
+        channels: z.number().int().positive(),
+        /** Since 1.4: what the track holds (ADR-013); absent from older journals. */
+        sources: z
+          .array(z.enum(['microphone', 'system']))
+          .max(2)
+          .optional(),
+      })
       .nullable(),
     /** Since 1.2; absent from older journals. */
     pointer: z

@@ -6,7 +6,12 @@ Notable changes to usee are listed here. The format follows [Keep a Changelog](h
 
 ### Added
 
+- System audio: a switch on the record card records what the computer plays, alone or mixed with the microphone. It is off until switched on and never saved.
 - usee is in the [Microsoft Store](https://apps.microsoft.com/detail/9n7gb8ld2g62), which installs it without a SmartScreen warning and keeps it up to date; the README, the website and the release notes point to it.
+
+### Fixed
+
+- A recording's sound no longer runs on past its picture when stopping takes a moment; it ends where Stop was pressed.
 
 ## [0.1.2] - 2026-11-22
 

@@ -363,6 +363,93 @@ describe.skipIf(!existsSync(hostPath))('recorder host with the synthetic source'
     expect((await host.shutdown()).code).toBe(0);
   }, 90_000);
 
+  it('mixes system audio with the microphone into one track, or records it alone', async () => {
+    const hostWarnings: unknown[] = [];
+    onTestFailed(() => console.error('recorder host warnings:', JSON.stringify(hostWarnings)));
+    const host = await launchRecorderHost({
+      executablePath: hostPath,
+      stagingRoot,
+      enableSyntheticSource: true,
+      onLog: (record) => {
+        if ((record as { level?: string }).level !== 'INFO') hostWarnings.push(record);
+      },
+    });
+
+    // The waveform's peaks, 100 a second, of a merged recording.
+    const record = async (sessionId: string, audioInputId: string | null) => {
+      const started = await host.client.request('startSession', {
+        sessionId,
+        displayId: 'synthetic-0',
+        frameRateNumerator: 30,
+        frameRateDenominator: 1,
+        includeCursor: false,
+        trackPointer: false,
+        segmentDurationMs: 2_000,
+        audioInputId,
+        systemAudio: true,
+      });
+      expect(started.audio).toEqual({ sampleRateHz: 48_000, channels: 2 });
+      await new Promise((resolve) => setTimeout(resolve, 4_000));
+      const summary = await host.client.request('stopSession', { sessionId }, 30_000);
+      expect(summary).toMatchObject({
+        failure: null,
+        audioFailed: false,
+        systemAudioFailed: false,
+      });
+
+      // Still one AAC stream that tiles the session and ends with the video.
+      const end = (segment: HostSegment) => segment.startUs + segment.durationUs;
+      const audio = summary.segments.filter((segment) => segment.stream === 'audio');
+      const video = summary.segments.filter((segment) => segment.stream === 'video');
+      expect(audio[0]?.startUs).toBe(0);
+      for (const [position, segment] of audio.entries()) {
+        const previous = audio[position - 1];
+        if (previous !== undefined) expect(segment.startUs).toBe(end(previous));
+      }
+      expect(Math.abs(Math.max(...audio.map(end)) - Math.max(...video.map(end)))).toBeLessThan(
+        150_000,
+      );
+
+      const directory = path.join(stagingRoot, sessionId);
+      const journal = (await readFile(path.join(directory, 'journal.ndjson'), 'utf8'))
+        .trim()
+        .split('\n')
+        .map((line) => journalRecordSchema.parse(JSON.parse(line)));
+      const sources = audioInputId === null ? ['system'] : ['microphone', 'system'];
+      expect(journal[0]).toMatchObject({ record: 'session-started', audio: { sources } });
+
+      const merged = await host.client.request(
+        'mergeSession',
+        { sessionId, verifyHashes: true },
+        60_000,
+      );
+      expect(merged.hasAudio).toBe(true);
+      const waveform = decodeWaveform(
+        await readFile(path.join(directory, 'waveform.json'), 'utf8'),
+      );
+      if (!waveform.ok) throw new Error('the waveform did not decode');
+      return Buffer.from(waveform.value.peaks, 'base64');
+    };
+    // The share of loud peaks among those whose place in their second is in [from, to).
+    const loudShare = (peaks: Buffer, from: number, to: number) => {
+      const chosen = [...peaks].filter((_, index) => index % 100 >= from && index % 100 < to);
+      return chosen.filter((peak) => peak > 32).length / chosen.length;
+    };
+
+    // The microphone tone sounds in the first half of every second and the
+    // system tone in the second, so together they are loud all the time.
+    const both = await record('mixed-1', 'synthetic-audio');
+    expect(loudShare(both, 10, 40)).toBeGreaterThan(0.9);
+    expect(loudShare(both, 60, 90)).toBeGreaterThan(0.9);
+
+    // System audio alone: loud in the second half of every second only.
+    const alone = await record('system-1', null);
+    expect(loudShare(alone, 10, 40)).toBeLessThan(0.1);
+    expect(loudShare(alone, 60, 90)).toBeGreaterThan(0.9);
+
+    expect((await host.shutdown()).code).toBe(0);
+  }, 120_000);
+
   it('rejects a client with the wrong token and closes the pipe', async () => {
     const { client, child } = await spawnUnauthenticated(stagingRoot);
     await expect(

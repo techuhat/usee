@@ -9,7 +9,7 @@
 namespace usee::recorder_host {
 
 inline constexpr int kProtocolMajor = 1;
-inline constexpr int kProtocolMinor = 3;
+inline constexpr int kProtocolMinor = 4;
 inline constexpr std::string_view kHostVersion = "0.4.0";
 
 struct Request {

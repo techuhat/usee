@@ -13,8 +13,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 add_library(recorder_host_core STATIC
-  src/audio/microphone_capture.cpp
+  src/audio/audio_mixer.cpp
   src/audio/synthetic_audio_source.cpp
+  src/audio/wasapi_capture.cpp
   src/capture/d3d_context.cpp
   src/capture/display_capture.cpp
   src/capture/displays.cpp
@@ -63,6 +64,7 @@ target_link_libraries(recorder-host PRIVATE recorder_host_core)
 enable_testing()
 add_executable(recorder-host-tests
   tests/test_main.cpp
+  tests/audio_tests.cpp
   tests/input_tests.cpp
   tests/media_tests.cpp
   tests/protocol_tests.cpp

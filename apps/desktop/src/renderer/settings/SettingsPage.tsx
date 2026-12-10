@@ -184,8 +184,8 @@ export function SettingsPage({
             }
           />
           <p className="field-note">
-            Stop with Ctrl+Shift+F10 or the red dot by the clock. The microphone stays off until you
-            pick one for a recording, every time.
+            Stop with Ctrl+Shift+F10 or the red dot by the clock. The microphone and system audio
+            stay off until you choose them for a recording; usee never saves that choice.
           </p>
         </Card>
 

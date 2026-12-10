@@ -37,7 +37,7 @@ You can also get the installer from the [latest release](https://github.com/tech
   <tr>
     <td width="50%" valign="top">
       <b>🎥 Record</b><br>
-      A whole screen, one window or an area you draw, at 30 or 60 fps, with your microphone. A three-second countdown starts it; stop from the tray or with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F10</kbd>.
+      A whole screen, one window or an area you draw, at 30 or 60 fps, with your microphone and the sound your computer plays. A three-second countdown starts it; stop from the tray or with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F10</kbd>.
     </td>
     <td width="50%" valign="top">
       <b>🔍 Auto zoom</b><br>

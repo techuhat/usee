@@ -71,6 +71,8 @@ export const startRecordingRequestSchema = z
   .object({
     source: captureSourceSchema,
     audioInputId: opaqueId.nullable(),
+    /** Record what the computer plays, mixed with the microphone (ADR-013); never remembered. */
+    systemAudio: z.boolean(),
     frameRate: z.union([z.literal(30), z.literal(60)]),
     /** Draw the OS cursor into the video; ignored when the pointer is recorded. */
     includeCursor: z.boolean(),
@@ -97,6 +99,7 @@ export const recordingStateSchema = z.discriminatedUnion('phase', [
       startedAt: isoTimestamp,
       metrics: recordingMetricsSchema,
       microphone: z.enum(['off', 'on', 'failed']),
+      systemAudio: z.boolean(),
       hardwareEncoder: z.boolean(),
     })
     .readonly(),

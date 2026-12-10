@@ -20,6 +20,8 @@ export interface RecordingSelection {
   readonly region: HostRegion | null;
   /** Off until the user picks a microphone (docs/security.md, "Permissions and user intent"). */
   readonly audioInputId: string | null;
+  /** Off until switched on for this recording, like the microphone (ADR-013). */
+  readonly systemAudio: boolean;
   readonly frameRate: 30 | 60;
   readonly includeCursor: boolean;
   /** Record pointer movement and clicks so the editor draws the cursor (never keystrokes). */
@@ -145,6 +147,7 @@ export function createRecordingStore(bridge: RecordingBridge): RecordingStore {
         windowId: null,
         region: null,
         audioInputId: null,
+        systemAudio: false,
         frameRate: 60,
         includeCursor: true,
         trackPointer: true,
@@ -200,6 +203,7 @@ export function createRecordingStore(bridge: RecordingBridge): RecordingStore {
           bridge.startRecording({
             source,
             audioInputId: selection.audioInputId,
+            systemAudio: selection.systemAudio,
             frameRate: selection.frameRate,
             includeCursor: selection.includeCursor,
             trackPointer: selection.trackPointer,

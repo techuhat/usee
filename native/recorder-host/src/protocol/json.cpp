@@ -67,6 +67,14 @@ bool require_bool(const JsonObject& object, std::wstring_view key) {
   return value.GetBoolean();
 }
 
+std::optional<bool> optional_bool(const JsonObject& object, std::wstring_view key) {
+  const winrt::hstring name{key};
+  if (!object.HasKey(name) || object.GetNamedValue(name).ValueType() == JsonValueType::Null) {
+    return std::nullopt;
+  }
+  return require_bool(object, key);
+}
+
 std::int64_t require_integer(const JsonObject& object, std::wstring_view key, std::int64_t min,
                              std::int64_t max) {
   const JsonValue value = named_value(object, key);

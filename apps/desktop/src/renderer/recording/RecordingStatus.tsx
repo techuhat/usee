@@ -17,6 +17,7 @@ export function RecordingStatus({ state }: { readonly state: RecordingState }) {
           : state.microphone === 'failed'
             ? 'Microphone stopped'
             : 'No microphone',
+        ...(state.systemAudio ? ['System audio on'] : []),
         state.hardwareEncoder ? 'Hardware encoder' : 'Software encoder',
         'Ctrl+Shift+F10 stops',
       ];

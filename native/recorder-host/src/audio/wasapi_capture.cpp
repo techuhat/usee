@@ -5,7 +5,7 @@
 #include <propkeydef.h>
 #include <functiondiscoverykeys_devpkey.h>
 
-#include "audio/microphone_capture.h"
+#include "audio/wasapi_capture.h"
 
 #include "capture/displays.h"
 #include "util/utf.h"
@@ -18,11 +18,11 @@ void check_audio(HRESULT hr, const char* code, bool retryable = true) {
   check_hr(hr, ErrorCategory::audio, code, retryable);
 }
 
-winrt::com_ptr<IMMDeviceEnumerator> device_enumerator() {
+winrt::com_ptr<IMMDeviceEnumerator> device_enumerator(const char* code) {
   winrt::com_ptr<IMMDeviceEnumerator> enumerator;
   check_audio(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL,
                                __uuidof(IMMDeviceEnumerator), enumerator.put_void()),
-              "audio.enumeration-failed");
+              code);
   return enumerator;
 }
 
@@ -66,7 +66,7 @@ WAVEFORMATEX pcm_format() {
 }  // namespace
 
 std::vector<AudioInputInfo> enumerate_audio_inputs() {
-  const auto enumerator = device_enumerator();
+  const auto enumerator = device_enumerator("audio.enumeration-failed");
   std::wstring default_id;
   winrt::com_ptr<IMMDevice> default_device;
   if (SUCCEEDED(enumerator->GetDefaultAudioEndpoint(eCapture, eConsole, default_device.put()))) {
@@ -98,41 +98,65 @@ std::vector<AudioInputInfo> enumerate_audio_inputs() {
   return inputs;
 }
 
-MicrophoneCapture::MicrophoneCapture(const std::wstring& endpoint_id, AudioPacketCallback on_packet,
-                                     AudioLostCallback on_lost)
-    : on_packet_(std::move(on_packet)), on_lost_(std::move(on_lost)) {
-  const auto enumerator = device_enumerator();
+std::unique_ptr<WasapiCapture> WasapiCapture::microphone(const std::wstring& endpoint_id,
+                                                         AudioPacketCallback on_packet,
+                                                         AudioLostCallback on_lost) {
+  constexpr Codes codes{"audio.device-unavailable", "audio.format-unsupported", "audio.device-lost"};
+  const auto enumerator = device_enumerator("audio.enumeration-failed");
   winrt::com_ptr<IMMDevice> device;
-  check_audio(enumerator->GetDevice(endpoint_id.c_str(), device.put()), "audio.device-unavailable");
-  check_audio(device->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, client_.put_void()),
-              "audio.device-unavailable");
+  check_audio(enumerator->GetDevice(endpoint_id.c_str(), device.put()), codes.unavailable);
+  return std::unique_ptr<WasapiCapture>(
+      new WasapiCapture(device.get(), false, codes, std::move(on_packet), std::move(on_lost)));
+}
 
+std::unique_ptr<WasapiCapture> WasapiCapture::system_audio(AudioPacketCallback on_packet,
+                                                           AudioLostCallback on_lost) {
+  constexpr Codes codes{"audio.system-unavailable", "audio.system-unavailable", "audio.system-lost"};
+  const auto enumerator = device_enumerator(codes.unavailable);
+  winrt::com_ptr<IMMDevice> device;
+  // No playback device at all is reported as an error, not an empty endpoint.
+  check_audio(enumerator->GetDefaultAudioEndpoint(eRender, eConsole, device.put()),
+              codes.unavailable);
+  return std::unique_ptr<WasapiCapture>(
+      new WasapiCapture(device.get(), true, codes, std::move(on_packet), std::move(on_lost)));
+}
+
+WasapiCapture::WasapiCapture(IMMDevice* device, bool loopback, Codes codes,
+                             AudioPacketCallback on_packet, AudioLostCallback on_lost)
+    : codes_(codes), on_packet_(std::move(on_packet)), on_lost_(std::move(on_lost)) {
+  check_audio(device->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, client_.put_void()),
+              codes_.unavailable);
+
+  // Loopback reads the playback device's mix; Windows converts either to 48 kHz
+  // stereo 16-bit. Event-driven loopback works since Windows 10 1703.
   const WAVEFORMATEX format = pcm_format();
   constexpr REFERENCE_TIME kBufferHns = 2'000'000;  // 200 ms
-  check_audio(client_->Initialize(AUDCLNT_SHAREMODE_SHARED,
-                                  AUDCLNT_STREAMFLAGS_EVENTCALLBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM |
-                                      AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
-                                  kBufferHns, 0, &format, nullptr),
-              "audio.format-unsupported", false);
+  DWORD flags = AUDCLNT_STREAMFLAGS_EVENTCALLBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM |
+                AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
+  if (loopback) {
+    flags |= AUDCLNT_STREAMFLAGS_LOOPBACK;
+  }
+  check_audio(client_->Initialize(AUDCLNT_SHAREMODE_SHARED, flags, kBufferHns, 0, &format, nullptr),
+              codes_.format, loopback);
 
   ready_event_.attach(CreateEventW(nullptr, FALSE, FALSE, nullptr));
   if (!ready_event_) {
-    check_audio(HRESULT_FROM_WIN32(GetLastError()), "audio.device-unavailable");
+    check_audio(HRESULT_FROM_WIN32(GetLastError()), codes_.unavailable);
   }
-  check_audio(client_->SetEventHandle(ready_event_.get()), "audio.device-unavailable");
+  check_audio(client_->SetEventHandle(ready_event_.get()), codes_.unavailable);
   check_audio(client_->GetService(__uuidof(IAudioCaptureClient), capture_.put_void()),
-              "audio.device-unavailable");
+              codes_.unavailable);
 }
 
-MicrophoneCapture::~MicrophoneCapture() { stop(); }
+WasapiCapture::~WasapiCapture() { stop(); }
 
-void MicrophoneCapture::start() {
-  check_audio(client_->Start(), "audio.device-unavailable");
+void WasapiCapture::start() {
+  check_audio(client_->Start(), codes_.unavailable);
   running_ = true;
   thread_ = std::thread([this] { run(); });
 }
 
-void MicrophoneCapture::stop() noexcept {
+void WasapiCapture::stop() noexcept {
   running_ = false;
   if (thread_.joinable()) {
     thread_.join();
@@ -142,7 +166,7 @@ void MicrophoneCapture::stop() noexcept {
   }
 }
 
-void MicrophoneCapture::run() {
+void WasapiCapture::run() {
   CoInitializeEx(nullptr, COINIT_MULTITHREADED);
   DWORD task_index = 0;
   const HANDLE task = AvSetMmThreadCharacteristicsW(L"Audio", &task_index);
@@ -150,11 +174,12 @@ void MicrophoneCapture::run() {
 
   try {
     while (running_) {
+      // Loopback signals nothing while nothing plays; the wait just times out.
       if (WaitForSingleObject(ready_event_.get(), 200) != WAIT_OBJECT_0) {
         continue;
       }
       UINT32 frames_available = 0;
-      check_audio(capture_->GetNextPacketSize(&frames_available), "audio.device-lost");
+      check_audio(capture_->GetNextPacketSize(&frames_available), codes_.lost);
       while (frames_available > 0) {
         BYTE* data = nullptr;
         UINT32 frames = 0;
@@ -162,7 +187,7 @@ void MicrophoneCapture::run() {
         UINT64 device_position = 0;
         UINT64 qpc_position = 0;
         check_audio(capture_->GetBuffer(&data, &frames, &flags, &device_position, &qpc_position),
-                    "audio.device-lost");
+                    codes_.lost);
 
         const std::int16_t* samples = reinterpret_cast<const std::int16_t*>(data);
         if ((flags & AUDCLNT_BUFFERFLAGS_SILENT) != 0) {
@@ -172,8 +197,8 @@ void MicrophoneCapture::run() {
         on_packet_(samples, frames, static_cast<std::int64_t>(qpc_position),
                    (flags & AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY) != 0);
 
-        check_audio(capture_->ReleaseBuffer(frames), "audio.device-lost");
-        check_audio(capture_->GetNextPacketSize(&frames_available), "audio.device-lost");
+        check_audio(capture_->ReleaseBuffer(frames), codes_.lost);
+        check_audio(capture_->GetNextPacketSize(&frames_available), codes_.lost);
       }
     }
   } catch (const HostError& error) {

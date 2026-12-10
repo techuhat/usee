@@ -31,7 +31,8 @@ export async function chooseSyntheticArea(
 
 /**
  * Records the synthetic test pattern (and, with `withTone`, the synthetic
- * test tone) through the recording panel, then waits for the editor that
+ * test tone, and with `systemAudio` the synthetic system tone, ADR-013)
+ * through the recording panel, then waits for the editor that
  * opens on the saved project. Returns the project bundle's path. `source`
  * picks the synthetic display (the default) or the synthetic window, or
  * keeps what the record card already has (`chosen`).
@@ -41,10 +42,12 @@ export async function recordSynthetic(
   {
     seconds,
     withTone,
+    systemAudio = false,
     source = 'display',
   }: {
     readonly seconds: number;
     readonly withTone: boolean;
+    readonly systemAudio?: boolean;
     readonly source?: 'display' | 'window' | 'chosen';
   },
 ): Promise<string> {
@@ -60,6 +63,9 @@ export async function recordSynthetic(
   }
   if (withTone) {
     await page.getByLabel('Microphone').selectOption('synthetic-audio');
+  }
+  if (systemAudio) {
+    await page.getByRole('switch', { name: 'Record what this computer plays' }).check();
   }
 
   await page.getByRole('button', { name: 'Start recording' }).click();

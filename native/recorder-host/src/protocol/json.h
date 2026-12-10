@@ -34,6 +34,8 @@ std::string require_string(const JsonObject& object, std::wstring_view key, size
 std::optional<std::string> optional_string(const JsonObject& object, std::wstring_view key,
                                            size_t max_length);
 bool require_bool(const JsonObject& object, std::wstring_view key);
+// Missing or null yields nullopt.
+std::optional<bool> optional_bool(const JsonObject& object, std::wstring_view key);
 std::int64_t require_integer(const JsonObject& object, std::wstring_view key, std::int64_t min,
                              std::int64_t max);
 JsonObject require_object(const JsonObject& object, std::wstring_view key);

@@ -74,6 +74,7 @@ describe.skipIf(!existsSync(hostPath))('recording pipeline end to end', () => {
       const started = await service.start({
         source: { kind: 'display', displayId: 'synthetic-0' },
         audioInputId: 'synthetic-audio',
+        systemAudio: false,
         frameRate: 30,
         includeCursor: false,
         trackPointer: true,

@@ -2,8 +2,8 @@
 
 #include "host_server.h"
 
-#include "audio/microphone_capture.h"
 #include "audio/synthetic_audio_source.h"
+#include "audio/wasapi_capture.h"
 #include "capture/display_capture.h"
 #include "capture/displays.h"
 #include "capture/synthetic_source.h"
@@ -194,6 +194,8 @@ json::JsonObject HostServer::handle_hello(const json::JsonObject& params) {
   json::JsonObject capabilities;
   json::set_bool(capabilities, L"displayCapture", DisplayCapture::is_supported());
   json::set_bool(capabilities, L"microphone", true);
+  // Since 1.4: what the default playback device plays, mixed in (ADR-013).
+  json::set_bool(capabilities, L"systemAudio", true);
   json::set_bool(capabilities, L"syntheticSource", config_.synthetic_source_enabled);
 
   json::JsonObject result;
@@ -305,6 +307,8 @@ json::JsonObject HostServer::handle_start_session(const json::JsonObject& params
   options.track_pointer = json::require_bool(params, L"trackPointer");
   options.segment_duration_ms = json::require_integer(params, L"segmentDurationMs", 2'000, 60'000);
   const auto audio_input_id = json::optional_string(params, L"audioInputId", 64);
+  // Since 1.4 (ADR-013); false when absent.
+  options.system_audio = json::optional_bool(params, L"systemAudio").value_or(false);
 
   if (source_kind == "window") {
     options.window_id = json::require_string(params, L"windowId", 64);
@@ -338,6 +342,10 @@ json::JsonObject HostServer::handle_start_session(const json::JsonObject& params
                              static_cast<unsigned>(match->bounds.bottom - match->bounds.top)});
   }
 
+  // A synthetic picture's system audio is the synthetic system tone: tests never
+  // record what the computer really plays.
+  options.synthetic_system_audio = options.system_audio && options.synthetic_source;
+
   if (audio_input_id && *audio_input_id == SyntheticAudioSource::kInputId &&
       config_.synthetic_source_enabled) {
     options.synthetic_audio = true;
@@ -358,6 +366,7 @@ json::JsonObject HostServer::handle_start_session(const json::JsonObject& params
   }
 
   const std::string session_id = options.session_id;
+  const bool system_audio = options.system_audio;
   auto session = std::make_unique<RecordingSession>(std::move(options), d3d(), *this);
   const SessionStartInfo started = session->start();
   session_ = std::move(session);
@@ -385,6 +394,7 @@ json::JsonObject HostServer::handle_start_session(const json::JsonObject& params
   json::set_int(context, L"height", started.size.height);
   json::set_bool(context, L"hardwareEncoder", started.encoder.hardware);
   json::set_bool(context, L"audio", started.audio);
+  json::set_bool(context, L"systemAudio", system_audio);
   log_event(LogLevel::info, "session.started", context);
   emit_state(session_id, "recording");
   return result;
@@ -413,6 +423,8 @@ json::JsonObject HostServer::handle_stop_session(const json::JsonObject& params)
   json::set_int(result, L"audioDiscontinuities",
                 static_cast<std::int64_t>(summary.audio_discontinuities));
   json::set_bool(result, L"audioFailed", summary.audio_failed);
+  // Since 1.4: system audio was lost while recording; the track went on.
+  json::set_bool(result, L"systemAudioFailed", summary.system_audio_failed);
   json::set_array(result, L"segments", segments);
   if (summary.failure) {
     json::set_object(result, L"failure", error_object(*summary.failure));

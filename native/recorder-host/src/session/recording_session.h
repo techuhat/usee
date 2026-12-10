@@ -3,6 +3,7 @@
 #include <atomic>
 #include <filesystem>
 #include <future>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -10,6 +11,7 @@
 #include <thread>
 #include <vector>
 
+#include "audio/audio_mixer.h"
 #include "audio/audio_source.h"
 #include "capture/d3d_context.h"
 #include "capture/frame_source.h"
@@ -68,6 +70,10 @@ struct SessionOptions {
   std::optional<std::wstring> audio_endpoint;
   // The synthetic test tone instead of a microphone (tests only).
   bool synthetic_audio = false;
+  // What the default playback device plays, mixed with any microphone (ADR-013).
+  bool system_audio = false;
+  // The synthetic system tone instead of the playback device (tests only).
+  bool synthetic_system_audio = false;
   // Records pointer position, clicks and cursor shape into pointer.ndjson.
   bool track_pointer = false;
   std::int64_t segment_duration_ms = 10'000;
@@ -87,6 +93,8 @@ struct SessionSummary {
   std::uint64_t frames_dropped = 0;
   std::uint64_t audio_discontinuities = 0;
   bool audio_failed = false;
+  // System audio was lost while recording; the rest of the track went on.
+  bool system_audio_failed = false;
   std::optional<HostError> failure;
 };
 
@@ -154,6 +162,13 @@ class RecordingSession {
   void finalize_audio_segment(const AudioSegmentState& state);
   void fail_audio(const HostError& error) noexcept;
 
+  // With system audio every source goes through the mixer (ADR-013).
+  void mixer_loop();
+  void mix_to(std::int64_t end_frame);
+  void stop_mixer() noexcept;
+  void lose_microphone(const HostError& error) noexcept;
+  void lose_system_audio(const HostError& error) noexcept;
+
   void record_segment(const SegmentInfo& segment);
   void fail(const HostError& error) noexcept;
   void report_metrics(std::int64_t now_hns);
@@ -167,6 +182,8 @@ class RecordingSession {
   std::unique_ptr<FrameStore> frame_store_;
   winrt::com_ptr<SamplePool> pool_;
   std::unique_ptr<AudioSource> audio_source_;
+  std::unique_ptr<AudioSource> system_source_;
+  std::unique_ptr<AudioMixer> mixer_;
   std::unique_ptr<PointerStreamWriter> pointer_writer_;
   std::unique_ptr<PointerSource> pointer_source_;
 
@@ -182,11 +199,16 @@ class RecordingSession {
   std::future<std::unique_ptr<VideoSegmentWriter>> prepared_video_;
   int prepared_ordinal_ = -1;
 
-  // Audio thread only (and stop(), after that thread has joined).
+  // Audio thread only, which is the mixer thread when there is a mixer (and
+  // stop(), after that thread has joined).
   std::unique_ptr<AacEncoder> aac_;
   AudioSegmentState audio_;
   int next_audio_ordinal_ = 0;
   std::int64_t audio_position_ = -1;
+  std::vector<std::int16_t> mixed_;
+
+  winrt::handle mixer_stop_;
+  std::thread mixer_thread_;
 
   // Encoder thread only (and stop(), after that thread has joined).
   CaptureLatencyMeter capture_latency_;
@@ -197,6 +219,11 @@ class RecordingSession {
   std::atomic<std::uint64_t> audio_frames_{0};
   std::atomic<std::uint64_t> audio_discontinuities_{0};
   std::atomic<bool> audio_failed_{false};
+  std::atomic<bool> microphone_lost_{false};
+  std::atomic<bool> system_audio_failed_{false};
+  // The session frame where Stop was asked for: no audio is written after it,
+  // so the audio ends with the video however long stopping takes.
+  std::atomic<std::int64_t> audio_end_frame_{std::numeric_limits<std::int64_t>::max()};
 
   std::mutex state_mutex_;
   std::vector<SegmentInfo> segments_;

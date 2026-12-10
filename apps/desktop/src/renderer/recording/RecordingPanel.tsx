@@ -24,7 +24,7 @@ const COUNTDOWN_SECONDS = 3;
 
 /**
  * Starts and stops a recording. What to record (a screen, one window or an
- * area of a screen) and the microphone are chosen for each recording; the frame rate and pointer choices are remembered as the
+ * area of a screen), the microphone and system audio are chosen for each recording; the frame rate and pointer choices are remembered as the
  * defaults (`onDefaults`). A countdown, which Escape or Cancel stops, gives
  * time to get to what will be recorded.
  */
@@ -210,6 +210,21 @@ export function RecordingPanel({
             ))}
           </select>
         </label>
+
+        <div className="field">
+          <span className="field-label">System audio</span>
+          <Switch
+            label="Record what this computer plays"
+            checked={selection.systemAudio}
+            disabled={active}
+            onChange={(systemAudio) => select({ systemAudio })}
+          />
+          {selection.systemAudio && selection.audioInputId !== null && (
+            <span className="field-note">
+              Use headphones, or the microphone records the speakers a second time.
+            </span>
+          )}
+        </div>
 
         <div className="field">
           <span className="field-label">Frame rate</span>

@@ -113,6 +113,7 @@ export class RecordingService {
       trackPointer: request.trackPointer,
       segmentDurationMs: this.#deps.segmentDurationMs ?? 10_000,
       audioInputId: request.audioInputId,
+      systemAudio: request.systemAudio,
     });
     if (!started.ok) {
       this.#fail(started.error, null);
@@ -128,7 +129,9 @@ export class RecordingService {
       sessionId,
       startedAt: this.#deps.now().toISOString(),
       metrics: { elapsedUs: 0, framesEncoded: 0, framesDropped: 0 },
-      microphone: started.value.audio === null ? 'off' : 'on',
+      // The track may hold system audio alone (ADR-013).
+      microphone: request.audioInputId === null || started.value.audio === null ? 'off' : 'on',
+      systemAudio: request.systemAudio,
       hardwareEncoder: started.value.video.hardwareEncoder,
     });
     return ok(this.#state);
