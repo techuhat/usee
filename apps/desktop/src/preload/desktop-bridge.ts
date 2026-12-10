@@ -79,6 +79,9 @@ export function createDesktopBridge(
     getRecordingState: () => invoke(channels.getRecordingState, undefined),
     startRecording: (request) => invoke(channels.startRecording, request),
     stopRecording: () => invoke(channels.stopRecording, undefined),
+    pauseRecording: () => invoke(channels.pauseRecording, undefined),
+    resumeRecording: () => invoke(channels.resumeRecording, undefined),
+    takeRecordingScreenshot: () => invoke(channels.takeRecordingScreenshot, undefined),
     chooseRecordingRegion: (request) => invoke(channels.chooseRecordingRegion, request),
     finishRegionChoice: (request) => invoke(channels.finishRegionChoice, request),
     onRecordingStateChanged: (listener) =>

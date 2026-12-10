@@ -23,8 +23,9 @@ export function RecordingStatus({ state }: { readonly state: RecordingState }) {
       ];
       return (
         <p className="status status-live" data-testid="recording-status">
-          <span className="live-dot" aria-hidden="true" />
-          Recording {formatDuration(state.metrics.elapsedUs)} · {details.join(' · ')}
+          <span className={state.paused ? 'live-dot paused' : 'live-dot'} aria-hidden="true" />
+          {state.paused ? 'Paused' : 'Recording'} {formatDuration(state.metrics.elapsedUs)} ·{' '}
+          {details.join(' · ')}
         </p>
       );
     }

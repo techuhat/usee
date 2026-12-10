@@ -35,6 +35,7 @@ describe.skipIf(!existsSync(hostPath))('recording pipeline end to end', () => {
   it('records the synthetic sources and imports one playable recording', async () => {
     const stagingRoot = path.join(root, 'staging');
     const projectsRoot = path.join(root, 'projects');
+    const screenshotsRoot = path.join(root, 'screenshots');
     await mkdir(stagingRoot);
     const correlationId = () => asCorrelationId(randomUUID());
     // The host's own warnings explain most failures; print them if this test fails.
@@ -55,6 +56,7 @@ describe.skipIf(!existsSync(hostPath))('recording pipeline end to end', () => {
       store: createRecordingStore({
         stagingRoot,
         projectsRoot,
+        screenshotsRoot,
         now: () => new Date(),
         createProjectId: () => asProjectId(randomUUID()),
         createCorrelationId: correlationId,
@@ -84,7 +86,12 @@ describe.skipIf(!existsSync(hostPath))('recording pipeline end to end', () => {
       }
       expect(started.value).toMatchObject({ phase: 'recording', microphone: 'on' });
 
-      await new Promise((resolve) => setTimeout(resolve, 4_500));
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      // A screenshot leaves the session for the screenshots folder at once.
+      const screenshot = await service.takeScreenshot();
+      expect(screenshot.ok && path.dirname(screenshot.value.path)).toBe(screenshotsRoot);
+      await expect(readdir(screenshotsRoot)).resolves.toHaveLength(1);
+      await new Promise((resolve) => setTimeout(resolve, 2_500));
       const stopped = await service.stop();
       expect(stopped).toMatchObject({ ok: true, value: { phase: 'completed' } });
       if (!stopped.ok || stopped.value.phase !== 'completed') return;

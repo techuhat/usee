@@ -90,8 +90,11 @@ export function Sidebar({
             onClick={() => onNavigate('home')}
             title="Go to the recording"
           >
-            <span className="live-dot" aria-hidden="true" />
-            Live {formatDuration(recording.metrics.elapsedUs)}
+            <span
+              className={recording.paused ? 'live-dot paused' : 'live-dot'}
+              aria-hidden="true"
+            />
+            {recording.paused ? 'Paused' : 'Live'} {formatDuration(recording.metrics.elapsedUs)}
           </button>
         )}
         <RuntimeSummary state={runtime} />

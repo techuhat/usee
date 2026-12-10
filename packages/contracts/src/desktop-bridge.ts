@@ -27,6 +27,7 @@ import type {
   RecordingState,
   RecoveredRecording,
   RegionDrawing,
+  SavedScreenshot,
   SessionReference,
   StartRecordingRequest,
 } from './recording';
@@ -51,6 +52,11 @@ export interface DesktopBridge {
   getRecordingState(): Promise<Result<RecordingState>>;
   startRecording(request: StartRecordingRequest): Promise<Result<RecordingState>>;
   stopRecording(): Promise<Result<RecordingState>>;
+  /** Hold and continue the recording, as the recording bar does (ADR-014). */
+  pauseRecording(): Promise<Result<RecordingState>>;
+  resumeRecording(): Promise<Result<RecordingState>>;
+  /** Saves what is being recorded, as it is now, as a PNG in the screenshots folder. */
+  takeRecordingScreenshot(): Promise<Result<SavedScreenshot>>;
   /** Opens the area picker over a display and replies with the area drawn, or null (ADR-009). */
   chooseRecordingRegion(request: ChooseRegionRequest): Promise<Result<ChosenRegion>>;
   /** The area picker page's answer; nothing else calls it. */

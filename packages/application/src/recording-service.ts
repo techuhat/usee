@@ -15,6 +15,7 @@ import {
   type RecordingState,
   type RecoveredRecording,
   type Result,
+  type SavedScreenshot,
   type StartRecordingRequest,
 } from '@usee/contracts';
 import {
@@ -133,8 +134,30 @@ export class RecordingService {
       microphone: request.audioInputId === null || started.value.audio === null ? 'off' : 'on',
       systemAudio: request.systemAudio,
       hardwareEncoder: started.value.video.hardwareEncoder,
+      paused: false,
     });
     return ok(this.#state);
+  }
+
+  /** Holds the active recording until `resume` (ADR-014). Pausing a paused one changes nothing. */
+  pause(): Promise<Result<RecordingState>> {
+    return this.#hold(true);
+  }
+
+  resume(): Promise<Result<RecordingState>> {
+    return this.#hold(false);
+  }
+
+  /** Saves what is being recorded, as it is now, as a PNG in the screenshots folder (ADR-014). */
+  async takeScreenshot(): Promise<Result<SavedScreenshot>> {
+    const state = this.#state;
+    if (state.phase !== 'recording') {
+      return err(this.#error('capture', 'capture.session-not-active'));
+    }
+    const taken = await this.#deps.host.takeScreenshot(state.sessionId);
+    return taken.ok
+      ? this.#deps.store.keepScreenshot(state.sessionId, taken.value.fileName)
+      : taken;
   }
 
   /** Stops and imports the active recording. Calling it again while finalizing is a no-op. */
@@ -164,6 +187,33 @@ export class RecordingService {
       return Promise.resolve(err(this.#error('capture', 'capture.session-active')));
     }
     return this.#deps.store.discardSession(sessionId);
+  }
+
+  async #hold(paused: boolean): Promise<Result<RecordingState>> {
+    const state = this.#state;
+    if (state.phase !== 'recording') {
+      return err(this.#error('capture', 'capture.session-not-active'));
+    }
+    if (state.paused === paused) {
+      return ok(state);
+    }
+    const elapsedUs = paused
+      ? await this.#deps.host.pauseSession(state.sessionId)
+      : await this.#deps.host.resumeSession(state.sessionId);
+    if (!elapsedUs.ok) {
+      return elapsedUs;
+    }
+    // The recording may have stopped or failed while the host answered.
+    const current = this.#state;
+    if (current.phase !== 'recording' || current.sessionId !== state.sessionId) {
+      return ok(current);
+    }
+    this.#publish({
+      ...current,
+      paused,
+      metrics: { ...current.metrics, elapsedUs: elapsedUs.value },
+    });
+    return ok(this.#state);
   }
 
   #finalize(failure: AppError | undefined): Promise<Result<RecordingState>> {
@@ -245,7 +295,8 @@ export class RecordingService {
     const state = this.#state;
     switch (event.type) {
       case 'metrics':
-        if (state.phase === 'recording' && state.sessionId === event.sessionId) {
+        // While paused the time stands where the host said it stopped.
+        if (state.phase === 'recording' && state.sessionId === event.sessionId && !state.paused) {
           this.#publish({ ...state, metrics: event.metrics });
         }
         return;

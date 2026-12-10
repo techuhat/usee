@@ -450,6 +450,133 @@ describe.skipIf(!existsSync(hostPath))('recorder host with the synthetic source'
     expect((await host.shutdown()).code).toBe(0);
   }, 120_000);
 
+  it('leaves a pause out of every stream and takes screenshots of what is recorded', async () => {
+    const hostWarnings: unknown[] = [];
+    onTestFailed(() => console.error('recorder host warnings:', JSON.stringify(hostWarnings)));
+    const host = await launchRecorderHost({
+      executablePath: hostPath,
+      stagingRoot,
+      enableSyntheticSource: true,
+      onLog: (record) => {
+        if ((record as { level?: string }).level !== 'INFO') hostWarnings.push(record);
+      },
+    });
+    expect(host.hello.capabilities).toMatchObject({ pause: true, screenshots: true });
+    const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    const sessionId = 'pause-1';
+    await host.client.request('startSession', {
+      sessionId,
+      displayId: 'synthetic-0',
+      frameRateNumerator: 30,
+      frameRateDenominator: 1,
+      includeCursor: false,
+      trackPointer: true,
+      segmentDurationMs: 2_000,
+      audioInputId: 'synthetic-audio',
+    });
+
+    await wait(1_500);
+    const paused = await host.client.request('pauseSession', { sessionId });
+    expect(paused).toMatchObject({ sessionId, paused: true });
+    expect(paused.elapsedUs).toBeGreaterThanOrEqual(1_400_000);
+    expect(paused.elapsedUs).toBeLessThan(2_500_000);
+    // Pausing again changes nothing, and the clock stands still while paused.
+    await wait(500);
+    const again = await host.client.request('pauseSession', { sessionId });
+    expect(again.elapsedUs).toBe(paused.elapsedUs);
+
+    await wait(1_500);
+    const still = await host.client.request('takeScreenshot', { sessionId });
+    expect(still).toEqual({
+      sessionId,
+      fileName: 'screenshot-00000.png',
+      width: 1280,
+      height: 720,
+    });
+    const resumed = await host.client.request('resumeSession', { sessionId });
+    expect(resumed).toMatchObject({ sessionId, paused: false });
+    expect(Math.abs(resumed.elapsedUs - paused.elapsedUs)).toBeLessThan(50_000);
+
+    await wait(1_500);
+    const later = await host.client.request('takeScreenshot', { sessionId });
+    expect(later.fileName).toBe('screenshot-00001.png');
+    await expect(host.client.request('pauseSession', { sessionId: 'nope' })).rejects.toMatchObject({
+      hostError: { code: 'capture.session-not-found' },
+    });
+    await expect(
+      host.client.request('takeScreenshot', { sessionId: 'nope' }),
+    ).rejects.toMatchObject({ hostError: { code: 'capture.session-not-found' } });
+    const summary = await host.client.request('stopSession', { sessionId }, 30_000);
+    expect(summary.failure).toBeNull();
+
+    // About three seconds were recorded around a pause of two: with the pause, five or more.
+    expect(summary.durationUs).toBeGreaterThan(2_600_000);
+    expect(summary.durationUs).toBeLessThan(4_500_000);
+    const end = (segment: HostSegment) => segment.startUs + segment.durationUs;
+    const audio = summary.segments.filter((segment) => segment.stream === 'audio');
+    const video = summary.segments.filter((segment) => segment.stream === 'video');
+    expect(audio[0]?.startUs).toBe(0);
+    for (const [position, segment] of audio.entries()) {
+      const previous = audio[position - 1];
+      if (previous !== undefined) expect(segment.startUs).toBe(end(previous));
+    }
+    // Video segments never overlap, and tile the clock unless frames were dropped.
+    for (const [position, segment] of video.entries()) {
+      const previous = video[position - 1];
+      if (previous === undefined) continue;
+      expect(segment.startUs).toBeGreaterThanOrEqual(end(previous));
+      if (summary.framesDropped === 0) expect(segment.startUs).toBe(end(previous));
+    }
+    const videoEndUs = Math.max(...video.map(end));
+    expect(Math.abs(Math.max(...audio.map(end)) - videoEndUs)).toBeLessThan(150_000);
+
+    const directory = path.join(stagingRoot, sessionId);
+    const journal = (await readFile(path.join(directory, 'journal.ndjson'), 'utf8'))
+      .trim()
+      .split('\n')
+      .map((line) => journalRecordSchema.parse(JSON.parse(line)));
+    expect(journal.filter((entry) => entry.record.startsWith('session-'))).toEqual([
+      expect.objectContaining({ record: 'session-started' }),
+      { record: 'session-paused', atUs: paused.elapsedUs },
+      { record: 'session-resumed', atUs: resumed.elapsedUs },
+      expect.objectContaining({ record: 'session-finalized' }),
+    ]);
+    // A picture's age is measured on the recording's clock, which a pause does not stretch.
+    const finalized = journal.at(-1);
+    const latency = finalized?.record === 'session-finalized' ? finalized.captureLatencyUs : -1;
+    expect(latency).toBeGreaterThanOrEqual(500);
+    expect(latency).toBeLessThan(20_000);
+
+    // Screenshots are opaque PNGs at the size of the video.
+    for (const fileName of [still.fileName, later.fileName]) {
+      const png = await readFile(path.join(directory, fileName));
+      expect(png.subarray(0, 8)).toEqual(Buffer.from('89504e470d0a1a0a', 'hex'));
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1280, 720]);
+    }
+
+    const merged = await host.client.request(
+      'mergeSession',
+      { sessionId, verifyHashes: true },
+      60_000,
+    );
+    const mp4 = readMp4(await readFile(path.join(directory, merged.fileName)));
+    for (const track of mp4.tracks) {
+      expect(Math.abs((track.durationSeconds ?? 0) - videoEndUs / 1e6)).toBeLessThan(0.15);
+    }
+
+    // The pointer keeps moving through the recording's time: the pause left no gap of its length.
+    const pointer = decodePointerStream(
+      await readFile(path.join(directory, 'pointer.ndjson'), 'utf8'),
+    );
+    if (!pointer.ok) throw new Error('The pointer stream did not decode.');
+    const times = pointer.value.stream.events.map((event) => event.timeUs);
+    for (const [position, time] of times.entries()) {
+      expect(time).toBeLessThanOrEqual(summary.durationUs + 100_000);
+      expect(time - (times[position - 1] ?? time)).toBeLessThan(1_000_000);
+    }
+    expect((await host.shutdown()).code).toBe(0);
+  }, 90_000);
+
   it('rejects a client with the wrong token and closes the pipe', async () => {
     const { client, child } = await spawnUnauthenticated(stagingRoot);
     await expect(

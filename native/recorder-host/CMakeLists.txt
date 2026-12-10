@@ -31,6 +31,7 @@ add_library(recorder_host_core STATIC
   src/input/pointer_stream_writer.cpp
   src/input/synthetic_pointer.cpp
   src/ipc/named_pipe_server.cpp
+  src/media/png_writer.cpp
   src/media/segment_merger.cpp
   src/media/waveform.cpp
   src/protocol/framing.cpp
@@ -39,6 +40,7 @@ add_library(recorder_host_core STATIC
   src/session/frame_store.cpp
   src/session/journal.cpp
   src/session/media_clock.cpp
+  src/session/pause_clock.cpp
   src/session/recording_session.cpp
   src/session/task_queue.cpp
   src/util/host_config.cpp
@@ -55,7 +57,7 @@ target_compile_options(recorder_host_core PUBLIC
   /W4 /WX /permissive- /utf-8 /Zc:__cplusplus /EHsc /bigobj /external:anglebrackets /external:W0)
 target_precompile_headers(recorder_host_core PRIVATE src/pch.h)
 target_link_libraries(recorder_host_core PUBLIC
-  advapi32 avrt bcrypt d3d11 dwmapi dxgi mfplat mfreadwrite mfuuid ole32 oleaut32 shcore user32 windowsapp)
+  advapi32 avrt bcrypt d3d11 dwmapi dxgi mfplat mfreadwrite mfuuid ole32 oleaut32 shcore user32 windowsapp windowscodecs)
 
 add_executable(recorder-host src/main.cpp)
 target_precompile_headers(recorder-host PRIVATE src/pch.h)

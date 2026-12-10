@@ -1,12 +1,13 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { REGION_PICKER_HASH } from '@usee/contracts';
+import { RECORDING_BAR_HASH, REGION_PICKER_HASH } from '@usee/contracts';
 
 import { App } from './App';
 import { createPlaybackStore } from './editor/playback-store';
 import { createProjectStore } from './editor/project-store';
 import { startExportFrameRenderer } from './editor/export-frame-renderer';
+import { RecordingBar } from './recording/RecordingBar';
 import { createRecordingStore } from './recording/recording-store';
 import { RegionPicker } from './recording/RegionPicker';
 import { createSettingsStore } from './settings/settings-store';
@@ -25,6 +26,14 @@ if (window.location.hash === REGION_PICKER_HASH) {
   createRoot(rootElement).render(
     <StrictMode>
       <RegionPicker bridge={window.desktop} />
+    </StrictMode>,
+  );
+} else if (window.location.hash === RECORDING_BAR_HASH) {
+  // The recording bar's own window while recording (ADR-014): no stores, no export renderer.
+  document.documentElement.classList.add('recording-bar-page');
+  createRoot(rootElement).render(
+    <StrictMode>
+      <RecordingBar bridge={window.desktop} />
     </StrictMode>,
   );
 } else {

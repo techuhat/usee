@@ -2,8 +2,11 @@
 
 #include <cstdlib>
 
+#include <wincodec.h>
+
 #include "audio/synthetic_audio_source.h"
 #include "encode/aac_encoder.h"
+#include "media/png_writer.h"
 #include "media/segment_merger.h"
 #include "media/waveform.h"
 #include "test_harness.h"
@@ -151,4 +154,52 @@ TEST(merge_plans_order_segments_and_require_tiled_audio) {
                     segment(StreamKind::audio, 0, 0, 2'005'333),
                     segment(StreamKind::audio, 2, 4'010'666, 2'005'333)}) == "encoding.merge-gap");
   CHECK(plan_error({segment(StreamKind::audio, 0, 0, 2'005'333)}) == "storage.nothing-to-merge");
+}
+
+TEST(screenshots_are_opaque_pngs_of_the_picture) {
+  // 3 x 2 BGRA with rows 16 bytes apart and no alpha, as a window may leave it.
+  constexpr unsigned kPitch = 16;
+  std::vector<std::uint8_t> bgra(kPitch * 2, 0xEE);
+  for (unsigned y = 0; y < 2; ++y) {
+    for (unsigned x = 0; x < 3; ++x) {
+      std::uint8_t* pixel = &bgra[y * kPitch + x * 4];
+      pixel[0] = static_cast<std::uint8_t>(x * 50);
+      pixel[1] = static_cast<std::uint8_t>(y * 100);
+      pixel[2] = 200;
+      pixel[3] = 0;
+    }
+  }
+  const auto path = std::filesystem::temp_directory_path() / L"usee-screenshot-test.png";
+  write_png(path, bgra.data(), 3, 2, kPitch);
+
+  std::vector<std::uint8_t> decoded(3 * 2 * 4);
+  {
+    winrt::com_ptr<IWICImagingFactory> factory;
+    winrt::check_hresult(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
+                                          IID_PPV_ARGS(factory.put())));
+    winrt::com_ptr<IWICBitmapDecoder> decoder;
+    winrt::check_hresult(factory->CreateDecoderFromFilename(
+        path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, decoder.put()));
+    GUID container{};
+    winrt::check_hresult(decoder->GetContainerFormat(&container));
+    CHECK(IsEqualGUID(container, GUID_ContainerFormatPng));
+    winrt::com_ptr<IWICBitmapFrameDecode> frame;
+    winrt::check_hresult(decoder->GetFrame(0, frame.put()));
+    UINT width = 0;
+    UINT height = 0;
+    winrt::check_hresult(frame->GetSize(&width, &height));
+    CHECK(width == 3 && height == 2);
+    winrt::com_ptr<IWICBitmapSource> converted;
+    winrt::check_hresult(
+        WICConvertBitmapSource(GUID_WICPixelFormat32bppBGRA, frame.get(), converted.put()));
+    winrt::check_hresult(converted->CopyPixels(nullptr, 3 * 4, static_cast<UINT>(decoded.size()),
+                                               decoded.data()));
+  }
+  std::filesystem::remove(path);
+  for (unsigned y = 0; y < 2; ++y) {
+    for (unsigned x = 0; x < 3; ++x) {
+      const std::uint8_t* pixel = &decoded[(y * 3 + x) * 4];
+      CHECK(pixel[0] == x * 50 && pixel[1] == y * 100 && pixel[2] == 200 && pixel[3] == 255);
+    }
+  }
 }

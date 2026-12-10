@@ -149,6 +149,12 @@ void HostServer::dispatch(const Request& request) {
       result = handle_start_session(request.params);
     } else if (request.method == "stopSession") {
       result = handle_stop_session(request.params);
+    } else if (request.method == "pauseSession") {
+      result = handle_pause_session(request.params, true);
+    } else if (request.method == "resumeSession") {
+      result = handle_pause_session(request.params, false);
+    } else if (request.method == "takeScreenshot") {
+      result = handle_take_screenshot(request.params);
     } else if (request.method == "mergeSession") {
       result = handle_merge_session(request.params);
     } else if (request.method == "shutdown") {
@@ -196,6 +202,9 @@ json::JsonObject HostServer::handle_hello(const json::JsonObject& params) {
   json::set_bool(capabilities, L"microphone", true);
   // Since 1.4: what the default playback device plays, mixed in (ADR-013).
   json::set_bool(capabilities, L"systemAudio", true);
+  // Since 1.5: pause and resume, and screenshots while recording.
+  json::set_bool(capabilities, L"pause", true);
+  json::set_bool(capabilities, L"screenshots", true);
   json::set_bool(capabilities, L"syntheticSource", config_.synthetic_source_enabled);
 
   json::JsonObject result;
@@ -305,6 +314,8 @@ json::JsonObject HostServer::handle_start_session(const json::JsonObject& params
   }
   options.include_cursor = json::require_bool(params, L"includeCursor");
   options.track_pointer = json::require_bool(params, L"trackPointer");
+  // Clicks on usee's own windows, the recording bar among them, are left out.
+  options.own_process = parent_process_id();
   options.segment_duration_ms = json::require_integer(params, L"segmentDurationMs", 2'000, 60'000);
   const auto audio_input_id = json::optional_string(params, L"audioInputId", 64);
   // Since 1.4 (ADR-013); false when absent.
@@ -440,6 +451,33 @@ json::JsonObject HostServer::handle_stop_session(const json::JsonObject& params)
   log_event(LogLevel::info, "session.finalized", context);
   emit_state(session_id, summary.failure ? "failed" : "completed",
              summary.failure ? &*summary.failure : nullptr);
+  return result;
+}
+
+json::JsonObject HostServer::handle_pause_session(const json::JsonObject& params, bool pause) {
+  const std::string session_id = json::require_string(params, L"sessionId", 64);
+  if (!session_ || session_->id() != session_id) {
+    throw HostError(ErrorCategory::capture, "capture.session-not-found", false);
+  }
+  const std::int64_t elapsed_us = pause ? session_->pause() : session_->resume();
+  json::JsonObject result;
+  json::set_string(result, L"sessionId", session_id);
+  json::set_bool(result, L"paused", pause);
+  json::set_int(result, L"elapsedUs", elapsed_us);
+  return result;
+}
+
+json::JsonObject HostServer::handle_take_screenshot(const json::JsonObject& params) {
+  const std::string session_id = json::require_string(params, L"sessionId", 64);
+  if (!session_ || session_->id() != session_id) {
+    throw HostError(ErrorCategory::capture, "capture.session-not-found", false);
+  }
+  const ScreenshotInfo screenshot = session_->take_screenshot();
+  json::JsonObject result;
+  json::set_string(result, L"sessionId", session_id);
+  json::set_string(result, L"fileName", screenshot.file_name);
+  json::set_int(result, L"width", screenshot.size.width);
+  json::set_int(result, L"height", screenshot.size.height);
   return result;
 }
 

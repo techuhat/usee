@@ -158,6 +158,17 @@ export function createRecorderHostSupervisor(
     stopSession(sessionId) {
       return call('stopSession', { sessionId }, STOP_TIMEOUT_MS);
     },
+    async pauseSession(sessionId) {
+      const result = await call('pauseSession', { sessionId });
+      return result.ok ? ok(result.value.elapsedUs) : result;
+    },
+    async resumeSession(sessionId) {
+      const result = await call('resumeSession', { sessionId });
+      return result.ok ? ok(result.value.elapsedUs) : result;
+    },
+    takeScreenshot(sessionId) {
+      return call('takeScreenshot', { sessionId });
+    },
     mergeSession(sessionId, { verifyHashes }) {
       return call('mergeSession', { sessionId, verifyHashes }, MERGE_TIMEOUT_MS);
     },

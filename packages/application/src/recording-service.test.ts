@@ -73,6 +73,13 @@ function setup() {
     ),
     stopSession: vi.fn<RecorderHostPort['stopSession']>(() => Promise.resolve(ok(summary))),
     mergeSession: vi.fn<RecorderHostPort['mergeSession']>(() => Promise.resolve(ok(merged))),
+    pauseSession: vi.fn<RecorderHostPort['pauseSession']>(() => Promise.resolve(ok(2_500_000))),
+    resumeSession: vi.fn<RecorderHostPort['resumeSession']>(() => Promise.resolve(ok(2_500_100))),
+    takeScreenshot: vi.fn<RecorderHostPort['takeScreenshot']>(() =>
+      Promise.resolve(
+        ok({ sessionId: SESSION, fileName: 'screenshot-00000.png', width: 1920, height: 1080 }),
+      ),
+    ),
     subscribe: vi.fn((listener: (event: RecorderHostEvent) => void) => {
       emit = listener;
       return () => undefined;
@@ -86,6 +93,9 @@ function setup() {
     listInterrupted: vi.fn<RecordingStorePort['listInterrupted']>(() => Promise.resolve(ok([]))),
     recoverSession: vi.fn<RecordingStorePort['recoverSession']>(),
     discardSession: vi.fn<RecordingStorePort['discardSession']>(),
+    keepScreenshot: vi.fn<RecordingStorePort['keepScreenshot']>(() =>
+      Promise.resolve(ok({ path: 'C:/Pictures/usee/usee screenshot.png' })),
+    ),
   } satisfies RecordingStorePort;
 
   const service = new RecordingService({
@@ -135,6 +145,7 @@ describe('RecordingService', () => {
         microphone: 'on',
         systemAudio: false,
         hardwareEncoder: true,
+        paused: false,
       }),
     );
     expect(states).toEqual(['preparing', 'recording']);
@@ -303,6 +314,70 @@ describe('RecordingService', () => {
       metrics: { elapsedUs: 9, framesEncoded: 9, framesDropped: 9 },
     });
     expect(service.state).toMatchObject({ metrics: { framesEncoded: 3 } });
+  });
+
+  it('pauses and resumes through the host, keeping the time where the pause began', async () => {
+    const { service, host, emit } = setup();
+    await service.start(request);
+
+    await expect(service.pause()).resolves.toMatchObject({
+      ok: true,
+      value: { phase: 'recording', paused: true, metrics: { elapsedUs: 2_500_000 } },
+    });
+    expect(host.pauseSession).toHaveBeenCalledWith(SESSION);
+    // A late report from before the pause does not move the time.
+    emit({
+      type: 'metrics',
+      sessionId: SESSION,
+      metrics: { elapsedUs: 2_400_000, framesEncoded: 150, framesDropped: 0 },
+    });
+    expect(service.state).toMatchObject({ metrics: { elapsedUs: 2_500_000 } });
+    // Pausing again asks the host nothing.
+    await service.pause();
+    expect(host.pauseSession).toHaveBeenCalledOnce();
+
+    await expect(service.resume()).resolves.toMatchObject({
+      ok: true,
+      value: { paused: false, metrics: { elapsedUs: 2_500_100 } },
+    });
+    expect(host.resumeSession).toHaveBeenCalledWith(SESSION);
+  });
+
+  it('stops a paused recording', async () => {
+    const { service, host } = setup();
+    await service.start(request);
+    await service.pause();
+    await expect(service.stop()).resolves.toMatchObject({ value: { phase: 'completed' } });
+    expect(host.stopSession).toHaveBeenCalledWith(SESSION);
+  });
+
+  it('keeps a screenshot the host took in the screenshots folder', async () => {
+    const { service, host, store } = setup();
+    await service.start(request);
+    await expect(service.takeScreenshot()).resolves.toEqual(
+      ok({ path: 'C:/Pictures/usee/usee screenshot.png' }),
+    );
+    expect(host.takeScreenshot).toHaveBeenCalledWith(SESSION);
+    expect(store.keepScreenshot).toHaveBeenCalledWith(SESSION, 'screenshot-00000.png');
+
+    host.takeScreenshot.mockResolvedValueOnce(err(appError('capture.screenshot-unavailable')));
+    await expect(service.takeScreenshot()).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'capture.screenshot-unavailable' },
+    });
+    expect(store.keepScreenshot).toHaveBeenCalledOnce();
+  });
+
+  it('refuses to pause, resume or take a screenshot when nothing is recording', async () => {
+    const { service, host } = setup();
+    for (const call of [service.pause(), service.resume(), service.takeScreenshot()]) {
+      await expect(call).resolves.toMatchObject({
+        ok: false,
+        error: { code: 'capture.session-not-active' },
+      });
+    }
+    expect(host.pauseSession).not.toHaveBeenCalled();
+    expect(host.takeScreenshot).not.toHaveBeenCalled();
   });
 
   it('saves what was recorded when the host reports a failure mid-session', async () => {

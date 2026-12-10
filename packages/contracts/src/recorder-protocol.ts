@@ -4,12 +4,12 @@ import { createAppError, type AppError } from './errors';
 import type { CorrelationId } from './ids';
 
 /**
- * Electron main ↔ native recorder host protocol, version 1.4
+ * Electron main ↔ native recorder host protocol, version 1.5
  * (docs/recorder-host-protocol.md). Frames are a 4-byte little-endian length
  * followed by UTF-8 JSON. These schemas are the canonical definition; the C++
  * host is checked against them by the host integration tests.
  */
-export const RECORDER_PROTOCOL_VERSION = Object.freeze({ major: 1, minor: 4 });
+export const RECORDER_PROTOCOL_VERSION = Object.freeze({ major: 1, minor: 5 });
 export const RECORDER_MAX_FRAME_BYTES = 64 * 1024;
 
 const opaqueId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/);
@@ -93,6 +93,9 @@ export type HostSegment = z.output<typeof hostSegmentSchema>;
 
 /** Since 1.2: the pointer stream a session with `trackPointer` writes beside its segments. */
 export const POINTER_FILE_NAME = 'pointer.ndjson';
+
+/** Since 1.5: a screenshot `takeScreenshot` wrote into the session directory, numbered from 0. */
+export const SCREENSHOT_FILE_PATTERN = /^screenshot-\d{5}\.png$/;
 
 /** What `mergeSession` writes into the session directory: the recording and its waveform. */
 export const MERGED_RECORDING_FILE_NAME = 'recording.mp4';
@@ -179,6 +182,10 @@ export const recorderMethods = Object.freeze({
             microphone: z.boolean(),
             /** Since 1.4 (ADR-013). */
             systemAudio: z.boolean().optional(),
+            /** Since 1.5: `pauseSession` and `resumeSession`. */
+            pause: z.boolean().optional(),
+            /** Since 1.5: `takeScreenshot`. */
+            screenshots: z.boolean().optional(),
             syntheticSource: z.boolean(),
           })
           .readonly(),
@@ -239,6 +246,35 @@ export const recorderMethods = Object.freeze({
   stopSession: {
     params: z.object({ sessionId: opaqueId }),
     result: hostSessionSummarySchema,
+  },
+  /**
+   * Since 1.5: holds the recording until `resumeSession`; nothing captured
+   * meanwhile is written, and what follows continues from the pause. Both
+   * answer with the session's time then, without its pauses.
+   */
+  pauseSession: {
+    params: z.object({ sessionId: opaqueId }),
+    result: z
+      .object({ sessionId: opaqueId, paused: z.literal(true), elapsedUs: microseconds })
+      .readonly(),
+  },
+  resumeSession: {
+    params: z.object({ sessionId: opaqueId }),
+    result: z
+      .object({ sessionId: opaqueId, paused: z.literal(false), elapsedUs: microseconds })
+      .readonly(),
+  },
+  /** Since 1.5: the newest frame, as the recording has it, as a PNG in the session directory. */
+  takeScreenshot: {
+    params: z.object({ sessionId: opaqueId }),
+    result: z
+      .object({
+        sessionId: opaqueId,
+        fileName: z.string().regex(SCREENSHOT_FILE_PATTERN),
+        width: z.number().int().positive(),
+        height: z.number().int().positive(),
+      })
+      .readonly(),
   },
   /** Since 1.1: joins a finished session's journaled segments into one MP4. */
   mergeSession: {
@@ -385,6 +421,9 @@ export const journalRecordSchema = z.discriminatedUnion('record', [
     code: z.string(),
   }),
   z.object({ record: z.literal('session-failed'), code: z.string() }),
+  /** Since 1.5: where on the session clock the recording was paused, and resumed. */
+  z.object({ record: z.literal('session-paused'), atUs: microseconds }),
+  z.object({ record: z.literal('session-resumed'), atUs: microseconds }),
   z.object({
     record: z.literal('session-finalized'),
     durationUs: microseconds,

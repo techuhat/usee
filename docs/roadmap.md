@@ -19,6 +19,7 @@ Status: **Done**; **Partial**; **Next**, buildable without an open decision; **L
 | System audio                                                    | Done           | ADR-013; mixed with the microphone, chosen per recording |
 | Three-second countdown                                          | Done           |                                                          |
 | The app hides while recording; stop from the tray or a shortcut | Done           |                                                          |
+| A recording bar out of the picture: pause, screenshot, stop     | Done           | ADR-014                                                  |
 | Start a recording from the tray                                 | Later          |                                                          |
 | Teleprompter                                                    | Later          |                                                          |
 | Webcam                                                          | Decision first | Camera access, layouts                                   |

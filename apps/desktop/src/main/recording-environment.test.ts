@@ -14,13 +14,14 @@ const base: RecordingEnvironmentInput = {
   localAppData: path.join('C:', 'Users', 'u', 'AppData', 'Local'),
   tempDirectory: path.join('C:', 'Temp'),
   videosDirectory: path.join('C:', 'Users', 'u', 'Videos'),
+  picturesDirectory: path.join('C:', 'Users', 'u', 'Pictures'),
   logsDirectory: path.join('C:', 'Users', 'u', 'AppData', 'Roaming', 'usee', 'logs'),
   testDataDirectory: undefined,
   syntheticSource: undefined,
 };
 
 describe('resolveRecordingEnvironment', () => {
-  it('uses LocalAppData for staging and Videos for projects', () => {
+  it('uses LocalAppData for staging, Videos for projects and Pictures for screenshots', () => {
     const local = path.join('C:', 'Users', 'u', 'AppData', 'Local');
     const videos = path.join('C:', 'Users', 'u', 'Videos');
     expect(resolveRecordingEnvironment(base)).toEqual({
@@ -35,6 +36,7 @@ describe('resolveRecordingEnvironment', () => {
       ),
       stagingRoot: path.join(local, 'usee', 'staging'),
       projectsRoot: path.join(videos, 'usee'),
+      screenshotsRoot: path.join('C:', 'Users', 'u', 'Pictures', 'usee'),
       logsDirectory: base.logsDirectory,
       enableSyntheticSource: false,
     });
@@ -56,6 +58,7 @@ describe('resolveRecordingEnvironment', () => {
     expect(environment).toMatchObject({
       stagingRoot: path.join(testData, 'staging'),
       projectsRoot: path.join(testData, 'projects'),
+      screenshotsRoot: path.join(testData, 'screenshots'),
       enableSyntheticSource: true,
     });
   });

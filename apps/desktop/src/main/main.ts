@@ -18,6 +18,7 @@ import { composeExports, type Exports } from './export-composition';
 import { resolveExportRuntimeSource } from './export-runtime-source';
 import type { ExportFrameRequestDto } from '@usee/contracts';
 import { composeProjects, type Projects } from './project-composition';
+import { openRecordingBar } from './recording-bar';
 import { composeRecording, type Recording } from './recording-composition';
 import { createRegionPicker } from './region-picker';
 import { resolveRecordingEnvironment } from './recording-environment';
@@ -92,6 +93,7 @@ async function start(): Promise<void> {
     localAppData: process.env['LOCALAPPDATA'],
     tempDirectory: app.getPath('temp'),
     videosDirectory: app.getPath('videos'),
+    picturesDirectory: app.getPath('pictures'),
     logsDirectory: app.getPath('logs'),
     testDataDirectory,
     syntheticSource: process.env['USEE_ENABLE_SYNTHETIC_SOURCE'],
@@ -144,16 +146,13 @@ async function start(): Promise<void> {
     hideWhileRecording: () =>
       settings.current().recording.hideWhileRecording !== false &&
       !(app.isPackaged === false && process.env['USEE_KEEP_WINDOW_WHILE_RECORDING'] === '1'),
+    openBar: () => openRecordingBar(environment),
   });
   recording.service.subscribe((state) => {
     recordingControls?.update(state.phase);
-    if (mainWindow !== undefined && !mainWindow.isDestroyed()) {
-      sendEvent(
-        mainWindow.webContents,
-        desktopEventChannels.recordingStateChanged,
-        state,
-        isTrusted,
-      );
+    // The main window and the recording bar both follow the recording.
+    for (const window of BrowserWindow.getAllWindows()) {
+      sendEvent(window.webContents, desktopEventChannels.recordingStateChanged, state, isTrusted);
     }
   });
 

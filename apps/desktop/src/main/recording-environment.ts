@@ -11,6 +11,7 @@ export interface RecordingEnvironmentInput {
   readonly localAppData: string | undefined;
   readonly tempDirectory: string;
   readonly videosDirectory: string;
+  readonly picturesDirectory: string;
   readonly logsDirectory: string;
   /** `USEE_TEST_DATA_DIR`: redirects all data for automated tests. */
   readonly testDataDirectory: string | undefined;
@@ -23,6 +24,8 @@ export interface RecordingEnvironment {
   /** Media is large and machine-local, so staging lives in LocalAppData, not the roaming profile. */
   readonly stagingRoot: string;
   readonly projectsRoot: string;
+  /** Screenshots taken while recording (ADR-014), beside the user's other pictures. */
+  readonly screenshotsRoot: string;
   readonly logsDirectory: string;
   readonly enableSyntheticSource: boolean;
 }
@@ -59,6 +62,7 @@ export function resolveRecordingEnvironment(
       hostExecutablePath,
       stagingRoot: path.join(testData, 'staging'),
       projectsRoot: path.join(testData, 'projects'),
+      screenshotsRoot: path.join(testData, 'screenshots'),
       logsDirectory: path.join(testData, 'logs'),
       enableSyntheticSource: input.syntheticSource === '1',
     };
@@ -69,6 +73,7 @@ export function resolveRecordingEnvironment(
     hostExecutablePath,
     stagingRoot: path.join(local, FOLDER_NAME, 'staging'),
     projectsRoot: path.join(input.videosDirectory, FOLDER_NAME),
+    screenshotsRoot: path.join(input.picturesDirectory, FOLDER_NAME),
     logsDirectory: input.logsDirectory,
     enableSyntheticSource: !input.isPackaged && input.syntheticSource === '1',
   };

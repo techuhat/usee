@@ -37,7 +37,7 @@ You can also get the installer from the [latest release](https://github.com/tech
   <tr>
     <td width="50%" valign="top">
       <b>🎥 Record</b><br>
-      A whole screen, one window or an area you draw, at 30 or 60 fps, with your microphone and the sound your computer plays. A three-second countdown starts it; stop from the tray or with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F10</kbd>.
+      A whole screen, one window or an area you draw, at 30 or 60 fps, with your microphone and the sound your computer plays. A three-second countdown starts it, and a small bar that stays out of the recording pauses it, takes screenshots and stops it (so do the tray and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F10</kbd>).
     </td>
     <td width="50%" valign="top">
       <b>🔍 Auto zoom</b><br>
@@ -111,7 +111,7 @@ npm run dev            # starts usee in development mode
 
 ## 🗺️ Roadmap
 
-Coming next, in this order: system audio, image backgrounds, more annotations (shapes, callouts, a magnifier, spotlights, motion), cursor styles and click sounds, per-clip volume and background music, GIF and more export sizes, and named presets.
+Coming next, in this order: image backgrounds, more annotations (shapes, callouts, a magnifier, spotlights, motion), cursor styles and click sounds, per-clip volume and background music, GIF and more export sizes, and named presets.
 
 Webcam, captions, noise reduction and anything that reads keystrokes each wait for a privacy and licence review first. [docs/roadmap.md](docs/roadmap.md) lists every feature and where it stands.
 

@@ -37,6 +37,8 @@ class HostServer final : public SessionObserver {
   json::JsonObject handle_list_audio_inputs();
   json::JsonObject handle_start_session(const json::JsonObject& params);
   json::JsonObject handle_stop_session(const json::JsonObject& params);
+  json::JsonObject handle_pause_session(const json::JsonObject& params, bool pause);
+  json::JsonObject handle_take_screenshot(const json::JsonObject& params);
   json::JsonObject handle_merge_session(const json::JsonObject& params);
 
   const D3DContext& d3d();

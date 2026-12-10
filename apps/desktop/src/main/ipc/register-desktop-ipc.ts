@@ -17,7 +17,16 @@ export interface DesktopIpcDependencies {
   readonly readRuntimeInfo: () => RuntimeInfo;
   readonly recording: Pick<
     RecordingService,
-    'state' | 'listSources' | 'start' | 'stop' | 'listInterrupted' | 'recover' | 'discard'
+    | 'state'
+    | 'listSources'
+    | 'start'
+    | 'stop'
+    | 'pause'
+    | 'resume'
+    | 'takeScreenshot'
+    | 'listInterrupted'
+    | 'recover'
+    | 'discard'
   >;
   readonly projects: Pick<
     Projects,
@@ -58,6 +67,9 @@ export function registerDesktopIpc(
   router.handle(channels.getRecordingState, () => ok(recording.state));
   router.handle(channels.startRecording, (request) => recording.start(request));
   router.handle(channels.stopRecording, () => recording.stop());
+  router.handle(channels.pauseRecording, () => recording.pause());
+  router.handle(channels.resumeRecording, () => recording.resume());
+  router.handle(channels.takeRecordingScreenshot, () => recording.takeScreenshot());
   router.handle(channels.chooseRecordingRegion, ({ displayId }, { correlationId }) =>
     dependencies.regionPicker.choose(displayId, correlationId),
   );

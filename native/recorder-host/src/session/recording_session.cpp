@@ -8,6 +8,7 @@
 #include "capture/synthetic_source.h"
 #include "input/display_pointer_tracker.h"
 #include "input/synthetic_pointer.h"
+#include "media/png_writer.h"
 #include "protocol/messages.h"
 #include "session/media_clock.h"
 #include "util/log.h"
@@ -81,7 +82,8 @@ RecordingSession::RecordingSession(SessionOptions options, const D3DContext& d3d
     : options_(std::move(options)), d3d_(d3d), observer_(observer) {
   stop_event_.attach(CreateEventW(nullptr, TRUE, FALSE, nullptr));
   mixer_stop_.attach(CreateEventW(nullptr, TRUE, FALSE, nullptr));
-  if (!stop_event_ || !mixer_stop_) {
+  resume_event_.attach(CreateEventW(nullptr, FALSE, FALSE, nullptr));
+  if (!stop_event_ || !mixer_stop_ || !resume_event_) {
     check_hr(HRESULT_FROM_WIN32(GetLastError()), ErrorCategory::native, "native.event-failed");
   }
 }
@@ -160,7 +162,12 @@ SessionStartInfo RecordingSession::start() {
       const auto into_mixer = [this](std::size_t index) -> AudioPacketCallback {
         return [this, index](const std::int16_t* samples, std::uint32_t frames,
                              std::int64_t qpc_hns, bool discontinuity) {
-          mixer_->push(index, samples, frames, qpc_hns, discontinuity);
+          // Nothing captured while paused is mixed (protocol 1.5).
+          const auto kept = pause_clock_.keep_audio(qpc_hns, frames);
+          if (kept.count > 0) {
+            mixer_->push(index, samples + std::size_t{kept.skip} * kAudioChannels, kept.count,
+                         kept.unpaused_hns, discontinuity);
+          }
         };
       };
       if (options_.synthetic_system_audio) {
@@ -205,7 +212,12 @@ SessionStartInfo RecordingSession::start() {
       pointer_writer_ = std::make_unique<PointerStreamWriter>(
           options_.directory / kPointerFileName, header, epoch_hns_);
       PointerEventCallback on_event = [this](const PointerEvent& event) {
-        pointer_writer_->append(event);
+        // Nothing done while paused is recorded (protocol 1.5).
+        if (const auto at = pause_clock_.recorded(event.qpc_hns)) {
+          PointerEvent recorded = event;
+          recorded.qpc_hns = *at;
+          pointer_writer_->append(recorded);
+        }
       };
       if (options_.synthetic_source && options_.region) {
         // The synthetic pointer moves over the whole pattern; a region sees it from its corner.
@@ -218,10 +230,11 @@ SessionStartInfo RecordingSession::start() {
       if (options_.synthetic_source) {
         pointer_source_ = std::make_unique<SyntheticPointer>(on_event, epoch_hns_);
       } else if (options_.window != nullptr) {
-        pointer_source_ = std::make_unique<DisplayPointerTracker>(options_.window, on_event);
+        pointer_source_ = std::make_unique<DisplayPointerTracker>(options_.window, on_event,
+                                                                  options_.own_process);
       } else {
-        pointer_source_ =
-            std::make_unique<DisplayPointerTracker>(options_.monitor, on_event, options_.region);
+        pointer_source_ = std::make_unique<DisplayPointerTracker>(
+            options_.monitor, on_event, options_.region, options_.own_process);
       }
     }
 
@@ -375,9 +388,25 @@ void RecordingSession::encoder_loop() {
   std::int64_t next_metrics = epoch_hns_ + kMetricsIntervalHns;
 
   try {
-    while (wait_until(timer.get(), epoch_hns_ + frame_time_hns(index, numerator, denominator))) {
+    for (;;) {
+      const auto due = pause_clock_.when(epoch_hns_ + frame_time_hns(index, numerator, denominator));
+      if (!due) {
+        // Paused: no frame is due until the Resume.
+        const HANDLE handles[] = {stop_event_.get(), resume_event_.get()};
+        if (WaitForMultipleObjects(2, handles, FALSE, INFINITE) != WAIT_OBJECT_0 + 1) {
+          break;
+        }
+        continue;
+      }
+      if (!wait_until(timer.get(), *due)) {
+        break;
+      }
+      if (pause_clock_.when(epoch_hns_ + frame_time_hns(index, numerator, denominator)) != due) {
+        continue;  // paused while waiting
+      }
       const std::int64_t now = qpc_now_hns();
-      const std::int64_t latest = frame_index_at(now - epoch_hns_, numerator, denominator);
+      const std::int64_t latest =
+          frame_index_at(pause_clock_.unpaused(now) - epoch_hns_, numerator, denominator);
       if (latest > index) {
         // The encoder fell behind real time; skipped ticks are dropped frames.
         if (video_.writer) {
@@ -457,9 +486,10 @@ void RecordingSession::encode_frame(std::int64_t index) {
   }
 
   if (stored->fresh) {
-    // A new picture: how long before its frame time Windows composed it.
+    // A new picture: how long before its frame time Windows composed it, on
+    // the session's clock, so a picture composed while paused is not "old".
     capture_latency_.add(epoch_hns_ + frame_time_hns(index, numerator, denominator) -
-                         stored->capture_hns);
+                         pause_clock_.unpaused(stored->capture_hns));
   }
   video_.last_index = index;
   ++video_.frames;
@@ -570,8 +600,17 @@ void RecordingSession::on_audio_packet(const std::int16_t* samples, std::uint32_
   if (audio_failed_ || frames == 0) {
     return;
   }
+  // Nothing captured while paused is recorded (protocol 1.5).
+  const auto kept = pause_clock_.keep_audio(qpc_hns, frames);
+  if (kept.count == 0) {
+    return;
+  }
+  samples += std::size_t{kept.skip} * kAudioChannels;
+  frames = kept.count;
   try {
-    const std::int64_t anchored = (qpc_hns - epoch_hns_) * kAudioSampleRate / kHnsPerSecond;
+    const std::int64_t anchored =
+        (kept.unpaused_hns - epoch_hns_) * kAudioSampleRate / kHnsPerSecond;
+    const bool resumed = audio_resumed_.exchange(false);
     if (audio_position_ < 0) {
       // First packet: drop any audio captured before the epoch, and start the
       // stream at the epoch with silence up to this packet, so audio and video
@@ -588,9 +627,12 @@ void RecordingSession::on_audio_packet(const std::int16_t* samples, std::uint32_
       }
       audio_position_ = 0;
       write_silence(start);
-    } else if (discontinuity) {
-      ++audio_discontinuities_;
-      // Fill the reported gap with silence so audio stays in sync with video.
+    } else if (discontinuity || resumed) {
+      if (discontinuity) {
+        ++audio_discontinuities_;
+      }
+      // Fill the reported gap, or one around a pause, with silence so audio
+      // stays in sync with video.
       const std::int64_t gap = anchored - audio_position_;
       if (gap > 0) {
         write_silence(std::min(gap, kMaxSilencePadFrames));
@@ -719,8 +761,9 @@ void RecordingSession::fail_audio(const HostError& error) noexcept {
 void RecordingSession::mixer_loop() {
   CoInitializeEx(nullptr, COINIT_MULTITHREADED);
   while (WaitForSingleObject(mixer_stop_.get(), kMixIntervalMs) == WAIT_TIMEOUT) {
-    mix_to(std::min<std::int64_t>(audio_frame_at(qpc_now_hns() - kMixLatencyHns, epoch_hns_),
-                                  audio_end_frame_));
+    mix_to(std::min<std::int64_t>(
+        audio_frame_at(pause_clock_.unpaused(qpc_now_hns() - kMixLatencyHns), epoch_hns_),
+        audio_end_frame_));
   }
   CoUninitialize();
 }
@@ -799,9 +842,76 @@ void RecordingSession::fail(const HostError& error) noexcept {
   observer_.on_session_failed(options_.session_id, error);
 }
 
+std::int64_t RecordingSession::elapsed_us() const {
+  return hns_to_us(pause_clock_.unpaused(qpc_now_hns()) - epoch_hns_);
+}
+
+std::int64_t RecordingSession::pause() {
+  if (started_ && !stopped_ && pause_clock_.pause(qpc_now_hns())) {
+    auto paused = record("session-paused");
+    json::set_int(paused, L"atUs", elapsed_us());
+    journal_->append(paused);
+    log_event(LogLevel::info, "session.paused");
+  }
+  return elapsed_us();
+}
+
+std::int64_t RecordingSession::resume() {
+  if (started_ && !stopped_ && pause_clock_.resume(qpc_now_hns())) {
+    // Where the recording picks up again: the journal and the reply say the same.
+    const std::int64_t at_us = elapsed_us();
+    audio_resumed_ = true;
+    SetEvent(resume_event_.get());
+    auto resumed = record("session-resumed");
+    json::set_int(resumed, L"atUs", at_us);
+    journal_->append(resumed);
+    log_event(LogLevel::info, "session.resumed");
+    return at_us;
+  }
+  return elapsed_us();
+}
+
+ScreenshotInfo RecordingSession::take_screenshot() {
+  if (!started_ || stopped_) {
+    throw HostError(ErrorCategory::capture, "capture.session-not-found", false);
+  }
+  // The newest frame as the recording has it: cropped to a region and no
+  // larger than the video, so taking one costs the recording nothing.
+  const FrameSize size = video_format_.size;
+  D3D11_TEXTURE2D_DESC description{};
+  description.Width = size.width;
+  description.Height = size.height;
+  description.MipLevels = 1;
+  description.ArraySize = 1;
+  description.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+  description.SampleDesc.Count = 1;
+  description.Usage = D3D11_USAGE_STAGING;
+  description.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+  winrt::com_ptr<ID3D11Texture2D> staging;
+  check_hr(d3d_.device->CreateTexture2D(&description, nullptr, staging.put()),
+           ErrorCategory::capture, "capture.screenshot-unavailable", true);
+  if (!frame_store_->copy_still_to(staging.get())) {
+    throw HostError(ErrorCategory::capture, "capture.screenshot-unavailable", true);
+  }
+  D3D11_MAPPED_SUBRESOURCE mapped{};
+  check_hr(d3d_.context->Map(staging.get(), 0, D3D11_MAP_READ, 0, &mapped),
+           ErrorCategory::capture, "capture.screenshot-unavailable", true);
+  ScreenshotInfo info{screenshot_file_name(next_screenshot_++), size};
+  try {
+    write_png(options_.directory / to_wide(info.file_name),
+              static_cast<const std::uint8_t*>(mapped.pData), size.width, size.height,
+              mapped.RowPitch);
+  } catch (...) {
+    d3d_.context->Unmap(staging.get(), 0);
+    throw;
+  }
+  d3d_.context->Unmap(staging.get(), 0);
+  return info;
+}
+
 void RecordingSession::report_metrics(std::int64_t now_hns) {
   SessionMetrics metrics;
-  metrics.elapsed_us = hns_to_us(now_hns - epoch_hns_);
+  metrics.elapsed_us = hns_to_us(pause_clock_.unpaused(now_hns) - epoch_hns_);
   metrics.frames_captured = frames_captured_;
   metrics.frames_encoded = frames_encoded_;
   metrics.frames_dropped = frames_dropped_;
@@ -815,8 +925,9 @@ SessionSummary RecordingSession::stop() {
     return summary_;
   }
   stopped_ = true;
-  // The recording's audio ends where Stop was asked for, as its video does.
-  audio_end_frame_ = audio_frame_at(qpc_now_hns(), epoch_hns_);
+  // The recording's audio ends where Stop was asked for, as its video does;
+  // while paused, where the pause began.
+  audio_end_frame_ = audio_frame_at(pause_clock_.unpaused(qpc_now_hns()), epoch_hns_);
 
   SetEvent(stop_event_.get());
   source_->stop();

@@ -17,7 +17,7 @@ import type { RecordingState } from '@usee/contracts';
 export const STOP_RECORDING_SHORTCUT = 'CommandOrControl+Shift+F10';
 
 export interface RecordingControls {
-  /** Follows the recording: the controls appear as it starts and go as it ends. */
+  /** Follows the recording: the controls appear as it starts and go as it ends, after saving. */
   update(phase: RecordingState['phase']): void;
   dispose(): void;
 }
@@ -25,8 +25,13 @@ export interface RecordingControls {
 export interface RecordingControlsOptions {
   readonly window: () => BrowserWindow | undefined;
   readonly stop: () => void;
-  /** Whether the window gets out of the way of what is recorded, as the settings say now. */
+  /**
+   * Whether the window gets out of the way of what is recorded, and out of the
+   * recording itself, as the settings say now. Off, usee can record itself.
+   */
   readonly hideWhileRecording: () => boolean;
+  /** Opens the recording bar (ADR-014), which closes with the recording. */
+  readonly openBar: () => BrowserWindow;
 }
 
 /** A red dot for the tray, drawn here so no image ships for it. */
@@ -46,22 +51,41 @@ function recordingDot(): NativeImage {
 }
 
 /**
- * While a recording runs: a shortcut and a tray icon to stop it, and the
- * window minimized so it is not in the picture. As it ends, the window comes
- * back for the editor that opens on it.
+ * While a recording runs: the recording bar, a shortcut and a tray icon to
+ * stop it, and the window minimized and left out of the recording, so it is
+ * not in the picture even when brought back. The bar stays while the
+ * recording is saved; then the window comes back for the editor that opens on
+ * it.
  */
 export function createRecordingControls(options: RecordingControlsOptions): RecordingControls {
   let tray: Tray | undefined;
+  let bar: BrowserWindow | undefined;
+  /** The window that was open as the bar opened: closing it closes the bar. */
+  let owner: BrowserWindow | undefined;
   let active = false;
-  let hidden = false;
+  /** The window hidden for this recording, which `end` brings back. */
+  let hidden: BrowserWindow | undefined;
 
   /** As capture is prepared, so the window has gone before the first frame. */
   const hide = () => {
     const window = options.window();
-    if (!hidden && options.hideWhileRecording() && window !== undefined && !window.isDestroyed()) {
+    if (
+      hidden === undefined &&
+      options.hideWhileRecording() &&
+      window !== undefined &&
+      !window.isDestroyed()
+    ) {
+      window.setContentProtection(true);
       window.minimize();
-      hidden = true;
+      hidden = window;
     }
+  };
+
+  const closeBar = () => {
+    if (bar !== undefined && !bar.isDestroyed()) {
+      bar.close();
+    }
+    bar = undefined;
   };
 
   const begin = () => {
@@ -77,22 +101,31 @@ export function createRecordingControls(options: RecordingControlsOptions): Reco
     const menu = Menu.buildFromTemplate([{ label: 'Stop recording', click: options.stop }]);
     tray.setContextMenu(menu);
     tray.on('click', () => tray?.popUpContextMenu());
+    bar = options.openBar();
+    // Closing the window still quits usee, which saves the recording first.
+    owner = options.window();
+    owner?.once('closed', closeBar);
   };
 
   const end = (restore: boolean) => {
-    if (!active && !hidden) {
+    if (!active && hidden === undefined) {
       return;
     }
     active = false;
     globalShortcut.unregister(STOP_RECORDING_SHORTCUT);
     tray?.destroy();
     tray = undefined;
-    const window = options.window();
-    if (restore && hidden && window !== undefined && !window.isDestroyed()) {
-      window.restore();
-      window.focus();
+    closeBar();
+    owner?.removeListener('closed', closeBar);
+    owner = undefined;
+    if (hidden !== undefined && !hidden.isDestroyed()) {
+      hidden.setContentProtection(false);
+      if (restore) {
+        hidden.restore();
+        hidden.focus();
+      }
     }
-    hidden = false;
+    hidden = undefined;
   };
 
   return {

@@ -21,4 +21,11 @@ inline std::string segment_file_name(StreamKind stream, int ordinal) {
   return buffer;
 }
 
+// "screenshot-00000.png": a screenshot taken while recording (protocol 1.5).
+inline std::string screenshot_file_name(int ordinal) {
+  char buffer[32]{};
+  std::snprintf(buffer, sizeof(buffer), "screenshot-%05d.png", ordinal);
+  return buffer;
+}
+
 }  // namespace usee::recorder_host

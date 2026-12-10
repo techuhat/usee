@@ -37,6 +37,11 @@ class FrameStore {
   // first frame has arrived.
   std::optional<StoredFrame> copy_latest_to(ID3D11Texture2D* target);
 
+  // Any thread: copies the newest frame into `target`, a texture of the
+  // output's size, for a screenshot; the encoder still sees it as new.
+  // False until the first frame has arrived.
+  bool copy_still_to(ID3D11Texture2D* target);
+
   std::uint64_t frames_published() const noexcept { return published_; }
 
  private:

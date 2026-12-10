@@ -51,4 +51,13 @@ std::optional<StoredFrame> FrameStore::copy_latest_to(ID3D11Texture2D* target) {
   return stored;
 }
 
+bool FrameStore::copy_still_to(ID3D11Texture2D* target) {
+  std::lock_guard lock(mutex_);
+  if (!has_frame_) {
+    return false;
+  }
+  context_->CopyResource(target, latest_.get());
+  return true;
+}
+
 }  // namespace usee::recorder_host

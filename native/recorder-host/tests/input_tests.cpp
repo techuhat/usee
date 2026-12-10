@@ -59,6 +59,22 @@ TEST(cursor_shapes_map_standard_cursors_and_default_to_the_arrow) {
   CHECK(std::string_view(cursor_shape_name(nullptr)) == "arrow");
 }
 
+TEST(clicks_are_left_out_only_on_own_windows_left_out_of_capture) {
+  // A top-level window of this process stands in for the recording bar.
+  const HWND window = CreateWindowExW(WS_EX_TOOLWINDOW, L"STATIC", L"", WS_POPUP, 0, 0, 64, 64,
+                                      nullptr, nullptr, nullptr, nullptr);
+  CHECK(window != nullptr);
+  const DWORD self = GetCurrentProcessId();
+  // Shown in captures, like usee's window when it does not hide: its clicks are recorded.
+  CHECK(!is_own_window_left_out_of_capture(window, self));
+  CHECK(SetWindowDisplayAffinity(window, WDA_EXCLUDEFROMCAPTURE) != FALSE);
+  CHECK(is_own_window_left_out_of_capture(window, self));
+  // Another app's window is never usee's to leave out.
+  CHECK(!is_own_window_left_out_of_capture(window, self + 1));
+  CHECK(!is_own_window_left_out_of_capture(nullptr, self));
+  DestroyWindow(window);
+}
+
 TEST(pointer_stream_has_a_header_and_drops_events_before_the_epoch) {
   wchar_t temp[MAX_PATH]{};
   CHECK(GetTempPathW(MAX_PATH, temp) > 0);

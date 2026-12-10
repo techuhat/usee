@@ -184,8 +184,10 @@ export function SettingsPage({
             }
           />
           <p className="field-note">
-            Stop with Ctrl+Shift+F10 or the red dot by the clock. The microphone and system audio
-            stay off until you choose them for a recording; usee never saves that choice.
+            While hidden, usee also stays out of its own recordings. Pause, take screenshots and
+            stop from the recording bar; Ctrl+Shift+F10 and the red dot by the clock stop too. The
+            microphone and system audio stay off until you choose them for a recording; usee never
+            saves that choice.
           </p>
         </Card>
 

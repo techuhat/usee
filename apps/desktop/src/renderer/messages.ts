@@ -11,6 +11,9 @@ const MESSAGES: Readonly<Record<string, string>> = {
   'errors.capture.source-unavailable':
     'That screen or window is no longer available. Choose another one.',
   'errors.capture.source-closed': 'The screen or window being recorded closed.',
+  'errors.capture.session-not-found': 'That recording is no longer running.',
+  'errors.capture.screenshot-unavailable':
+    'Nothing has been recorded to take a screenshot of yet. Try again in a moment.',
   'errors.capture.device-unavailable': 'The graphics device is not available.',
   'errors.capture.out-of-video-memory': 'The graphics card ran out of memory.',
   'errors.audio.device-unavailable':
@@ -34,6 +37,10 @@ const MESSAGES: Readonly<Record<string, string>> = {
   'errors.storage.settings-invalid': 'That setting is not one usee can use.',
   'errors.storage.settings-write-failed': 'usee could not save your settings. Try again.',
   'errors.storage.folder-open-failed': 'usee could not open the recordings folder.',
+  'errors.storage.screenshot-failed': 'usee could not save the screenshot.',
+  'errors.storage.invalid-screenshot': 'usee could not save the screenshot.',
+  'errors.storage.screenshot-name-unavailable':
+    'usee could not find a free name for the screenshot. Try again.',
   'errors.native.host-unavailable': 'The recording engine could not be started.',
   'errors.native.host-crashed':
     'The recording engine stopped unexpectedly. The recording can be recovered.',

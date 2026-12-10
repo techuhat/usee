@@ -45,6 +45,9 @@ export type CaptureSource = z.output<typeof captureSourceSchema>;
 /** The location hash of the area picker, a page of its own window over a display (ADR-009). */
 export const REGION_PICKER_HASH = '#region-picker';
 
+/** The location hash of the recording bar, a page of its own window while recording (ADR-014). */
+export const RECORDING_BAR_HASH = '#recording-bar';
+
 export const chooseRegionRequestSchema = z.object({ displayId: opaqueId }).strict().readonly();
 export type ChooseRegionRequest = z.output<typeof chooseRegionRequestSchema>;
 
@@ -101,6 +104,8 @@ export const recordingStateSchema = z.discriminatedUnion('phase', [
       microphone: z.enum(['off', 'on', 'failed']),
       systemAudio: z.boolean(),
       hardwareEncoder: z.boolean(),
+      /** Held by Pause until Resume; `metrics.elapsedUs` leaves pauses out (ADR-014). */
+      paused: z.boolean(),
     })
     .readonly(),
   z.object({ phase: z.literal('finalizing'), sessionId: opaqueId }).readonly(),
@@ -144,3 +149,7 @@ export type RecoveredRecording = z.output<typeof recoveredRecordingSchema>;
 
 export const sessionReferenceSchema = z.object({ sessionId: opaqueId }).strict().readonly();
 export type SessionReference = z.output<typeof sessionReferenceSchema>;
+
+/** Where a screenshot taken while recording was saved, shown to the user only (ADR-014). */
+export const savedScreenshotSchema = z.object({ path: projectPath }).readonly();
+export type SavedScreenshot = z.output<typeof savedScreenshotSchema>;

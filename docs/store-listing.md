@@ -38,7 +38,7 @@ Everything stays on your computer. usee has no account and no telemetry, and it 
 Record
 • A whole screen, one window or an area you draw, at 30 or 60 fps
 • Your microphone, when you pick one for that recording
-• A three-second countdown first, and Ctrl+Shift+F10 to stop
+• A three-second countdown first, then a small bar, never in the recording, to pause, take screenshots and stop
 
 Edit
 • Automatic zoom on clicks and where the pointer rests, and zooms of your own
@@ -142,5 +142,5 @@ usee is a desktop app built with Electron and packaged from its Win32 build. It 
 ### Notes for certification
 
 ```text
-No account is needed, and usee makes no network connections. To try it: on Home, keep Screen selected and choose Start recording. After a three-second countdown usee records and moves out of the way; stop it from the red dot in the notification area (Stop recording) or with Ctrl+Shift+F10. The editor opens on the recording; Export, at the top right, saves an MP4.
+No account is needed, and usee makes no network connections. To try it: on Home, keep Screen selected and choose Start recording. After a three-second countdown usee records and moves out of the way; stop it with Stop on the small bar at the bottom of the screen, from the red dot in the notification area (Stop recording) or with Ctrl+Shift+F10. The editor opens on the recording; Export, at the top right, saves an MP4.
 ```

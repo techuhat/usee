@@ -58,8 +58,9 @@ const char* cursor_shape_name(HCURSOR cursor) noexcept {
 }
 
 DisplayPointerTracker::DisplayPointerTracker(HMONITOR monitor, PointerEventCallback on_event,
-                                             std::optional<FrameRegion> region)
-    : on_event_(std::move(on_event)) {
+                                             std::optional<FrameRegion> region,
+                                             DWORD own_process)
+    : on_event_(std::move(on_event)), own_process_(own_process) {
   MONITORINFO info{};
   info.cbSize = sizeof(info);
   if (!GetMonitorInfoW(monitor, &info)) {
@@ -77,8 +78,9 @@ DisplayPointerTracker::DisplayPointerTracker(HMONITOR monitor, PointerEventCallb
   create_stop_event();
 }
 
-DisplayPointerTracker::DisplayPointerTracker(HWND window, PointerEventCallback on_event)
-    : on_event_(std::move(on_event)), window_(window) {
+DisplayPointerTracker::DisplayPointerTracker(HWND window, PointerEventCallback on_event,
+                                             DWORD own_process)
+    : on_event_(std::move(on_event)), window_(window), own_process_(own_process) {
   bounds_ = window_frame_bounds(window);
   if (bounds_.right <= bounds_.left || bounds_.bottom <= bounds_.top) {
     throw HostError(ErrorCategory::capture, "capture.source-unavailable", true);
@@ -166,17 +168,43 @@ void DisplayPointerTracker::poll(std::int64_t now_hns) {
   first_poll_ = false;
 }
 
+bool is_own_window_left_out_of_capture(HWND window, DWORD own_process) noexcept {
+  const HWND root = window == nullptr ? nullptr : GetAncestor(window, GA_ROOT);
+  DWORD process = 0;
+  DWORD affinity = WDA_NONE;
+  return root != nullptr && GetWindowThreadProcessId(root, &process) != 0 &&
+         process == own_process && GetWindowDisplayAffinity(root, &affinity) != FALSE &&
+         affinity == WDA_EXCLUDEFROMCAPTURE;
+}
+
+bool DisplayPointerTracker::over_own_window_left_out() const {
+  POINT position{};
+  return own_process_ != 0 && GetCursorPos(&position) != FALSE &&
+         is_own_window_left_out_of_capture(WindowFromPoint(position), own_process_);
+}
+
 void DisplayPointerTracker::emit_buttons(USHORT flags, std::int64_t now_hns) {
-  for (const ButtonFlag& button : kButtons) {
+  for (unsigned index = 0; index < std::size(kButtons); ++index) {
+    const ButtonFlag& button = kButtons[index];
+    const unsigned bit = 1u << index;
     if ((flags & button.down) != 0) {
-      PointerEvent event = at_cursor(PointerEventType::down, now_hns);
-      event.button = button.name;
-      on_event_(event);
+      if (over_own_window_left_out()) {
+        own_presses_ |= bit;
+      } else {
+        own_presses_ &= ~bit;
+        PointerEvent event = at_cursor(PointerEventType::down, now_hns);
+        event.button = button.name;
+        on_event_(event);
+      }
     }
     if ((flags & button.up) != 0) {
-      PointerEvent event = at_cursor(PointerEventType::up, now_hns);
-      event.button = button.name;
-      on_event_(event);
+      if ((own_presses_ & bit) != 0) {
+        own_presses_ &= ~bit;
+      } else {
+        PointerEvent event = at_cursor(PointerEventType::up, now_hns);
+        event.button = button.name;
+        on_event_(event);
+      }
     }
   }
 }

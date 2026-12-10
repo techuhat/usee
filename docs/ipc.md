@@ -26,6 +26,10 @@ The renderer is not trusted with native authority, even though it ships with the
 
 `desktop.recording.choose-region` takes a display ID, opens the area picker over that display and replies when it closes: with the area in the display's pixels, or null when it was cancelled (ADR-009). The picker is another window of the app's own page (`#region-picker`), with the same preload, sandbox and content security policy; its only call is `desktop.recording.finish-region`, which carries the rectangle drawn in the picker's CSS pixels, or null. Main converts that to the display's pixels and keeps it inside the display; the area then reaches the recorder only as part of a `desktop.recording.start` request, whose schema bounds it and whose display the host checks it against.
 
+## Recording bar (Phase 8)
+
+While a recording runs, the recording bar (ADR-014) controls it from another window of the app's own page (`#recording-bar`), with the same preload, sandbox and content security policy. `desktop.recording.pause` and `desktop.recording.resume` hold and continue the recording and reply with its state, which carries `paused`. `desktop.recording.take-screenshot` saves the newest frame as a PNG in the screenshots folder and replies with the file's path, shown to the user only. None of them takes a parameter. Main sends `desktop.recording.state-changed` to every usee window, so the bar and the main window follow the same recording.
+
 ## Projects (Phase 2)
 
 The `desktop.project.*` channels list, open, close and edit the open project: `list`, `open`, `get`, `close`, `edit` (one `TimelineCommand`), `undo`, `redo`, `save` (a retry after a failed background save) and `get-waveform`, plus the `desktop.project.changed` event. They carry a `ProjectSnapshot` (`packages/contracts/src/project.ts`): the timeline and the assets, with no filesystem paths. The only path the renderer ever sends is a `projectPath` from the project list or a finished recording, and the repository opens it only if it resolves to a bundle directly inside the projects folder (`project.outside-projects-folder` otherwise).

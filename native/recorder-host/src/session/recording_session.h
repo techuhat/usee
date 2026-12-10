@@ -24,6 +24,7 @@
 #include "session/capture_latency.h"
 #include "session/frame_store.h"
 #include "session/journal.h"
+#include "session/pause_clock.h"
 #include "session/segment_info.h"
 #include "session/task_queue.h"
 #include "util/host_error.h"
@@ -76,6 +77,9 @@ struct SessionOptions {
   bool synthetic_system_audio = false;
   // Records pointer position, clicks and cursor shape into pointer.ndjson.
   bool track_pointer = false;
+  // usee's own process: clicks on its windows, such as the recording bar,
+  // control the recording and are left out of the pointer stream.
+  DWORD own_process = 0;
   std::int64_t segment_duration_ms = 10'000;
 };
 
@@ -83,6 +87,12 @@ struct SessionStartInfo {
   FrameSize size;
   EncoderInfo encoder;
   bool audio = false;
+};
+
+// A screenshot written to the session directory (protocol 1.5).
+struct ScreenshotInfo {
+  std::string file_name;
+  FrameSize size;
 };
 
 struct SessionSummary {
@@ -116,6 +126,17 @@ class RecordingSession {
 
   // Drains and finalizes everything. Idempotent.
   SessionSummary stop();
+
+  // Holds the recording until resume(): nothing captured meanwhile is written,
+  // and what follows continues from the moment of the pause (protocol 1.5).
+  // Each returns the session's time then, in microseconds, and does nothing
+  // when the session already is that way.
+  std::int64_t pause();
+  std::int64_t resume();
+
+  // Writes the newest frame, as the recording has it, to a PNG in the session
+  // directory. Throws HostError.
+  ScreenshotInfo take_screenshot();
 
   const std::string& id() const noexcept { return options_.session_id; }
 
@@ -169,6 +190,8 @@ class RecordingSession {
   void lose_microphone(const HostError& error) noexcept;
   void lose_system_audio(const HostError& error) noexcept;
 
+  // The session's time now, in microseconds, without its pauses.
+  std::int64_t elapsed_us() const;
   void record_segment(const SegmentInfo& segment);
   void fail(const HostError& error) noexcept;
   void report_metrics(std::int64_t now_hns);
@@ -190,6 +213,12 @@ class RecordingSession {
   VideoFormat video_format_;
   std::int64_t frames_per_segment_ = 600;
   std::int64_t epoch_hns_ = 0;
+  // Every timestamp written has the pauses before it taken out.
+  PauseClock pause_clock_;
+  // Wakes the encoder thread as a pause ends.
+  winrt::handle resume_event_;
+  // The microphone's next packet after a pause lines up with the session clock again.
+  std::atomic<bool> audio_resumed_{false};
   std::atomic<VideoInputMode> input_mode_{VideoInputMode::gpu};
 
   // Encoder thread only.
@@ -233,6 +262,8 @@ class RecordingSession {
   std::thread encoder_thread_;
   bool started_ = false;
   bool stopped_ = false;
+  // The request thread only.
+  int next_screenshot_ = 0;
   SessionSummary summary_;
 
   // Declared last so it is destroyed first: queued tasks may still use the

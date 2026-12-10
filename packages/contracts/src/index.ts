@@ -185,6 +185,7 @@ export type {
   RecordingState,
   RecoveredRecording,
   RegionDrawing,
+  SavedScreenshot,
   SessionReference,
   StartRecordingRequest,
 } from './recording';
@@ -196,9 +197,11 @@ export {
   recordingMetricsSchema,
   recordingSourcesSchema,
   recordingStateSchema,
+  RECORDING_BAR_HASH,
   recoveredRecordingSchema,
   REGION_PICKER_HASH,
   regionDrawingSchema,
+  savedScreenshotSchema,
   sessionReferenceSchema,
   startRecordingRequestSchema,
 } from './recording';
@@ -240,6 +243,7 @@ export {
   RECORDER_PROTOCOL_VERSION,
   recorderEvents,
   recorderMethods,
+  SCREENSHOT_FILE_PATTERN,
   SEGMENT_FILE_NAME_PATTERN,
   WAVEFORM_FILE_NAME,
 } from './recorder-protocol';

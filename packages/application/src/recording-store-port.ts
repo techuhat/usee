@@ -4,6 +4,7 @@ import type {
   InterruptedRecording,
   RecoveredRecording,
   Result,
+  SavedScreenshot,
 } from '@usee/contracts';
 
 export interface ImportedRecording {
@@ -29,4 +30,6 @@ export interface RecordingStorePort {
   recoverSession(sessionId: string): Promise<Result<RecoveredRecording>>;
   /** Deletes an interrupted session's staged files. */
   discardSession(sessionId: string): Promise<Result<void>>;
+  /** Moves a screenshot the host wrote for a session into the screenshots folder (ADR-014). */
+  keepScreenshot(sessionId: string, fileName: string): Promise<Result<SavedScreenshot>>;
 }

@@ -1,4 +1,6 @@
 import { existsSync } from 'node:fs';
+import { readdir } from 'node:fs/promises';
+import path from 'node:path';
 
 import { expect, test, type ElectronApplication } from '@playwright/test';
 
@@ -8,15 +10,33 @@ import { hostExecutable, launchDesktopApp } from './launch-app';
 
 test.skip(!existsSync(hostExecutable), 'The native recorder host has not been built.');
 
-/** The window's state and whether the stop shortcut is held, as main sees them. */
+/**
+ * The main window's state, the recording bar's and whether the stop shortcut
+ * is held, as main sees them. "Excluded" is left out of every capture.
+ */
 function controls(app: ElectronApplication) {
-  return app.evaluate(({ BrowserWindow, globalShortcut }) => ({
-    minimized: BrowserWindow.getAllWindows()[0]?.isMinimized() ?? false,
-    shortcut: globalShortcut.isRegistered('CommandOrControl+Shift+F10'),
-  }));
+  return app.evaluate(({ BrowserWindow, globalShortcut }) => {
+    const windows = BrowserWindow.getAllWindows();
+    const main = windows.find((window) => !window.webContents.getURL().endsWith('#recording-bar'));
+    const bar = windows.find((window) => window.webContents.getURL().endsWith('#recording-bar'));
+    return {
+      minimized: main?.isMinimized() ?? false,
+      excluded: main?.isContentProtected() ?? false,
+      shortcut: globalShortcut.isRegistered('CommandOrControl+Shift+F10'),
+      bar:
+        bar === undefined
+          ? null
+          : {
+              visible: bar.isVisible(),
+              focusable: bar.isFocusable(),
+              excluded: bar.isContentProtected(),
+              onTop: bar.isAlwaysOnTop(),
+            },
+    };
+  });
 }
 
-test('a recording gets out of the way, and the window comes back with the editor', async () => {
+test('a recording gets out of the way and out of the picture, its bar controls it, and the window comes back with the editor', async () => {
   test.setTimeout(120_000);
   const launched = await launchDesktopApp({ hideWhileRecording: true });
   try {
@@ -24,22 +44,55 @@ test('a recording gets out of the way, and the window comes back with the editor
     const screen = page.getByLabel('Screen');
     await expect(screen.locator('option[value="synthetic-0"]')).toHaveCount(1);
     await screen.selectOption('synthetic-0');
-    expect(await controls(launched.app)).toEqual({ minimized: false, shortcut: false });
+    expect(await controls(launched.app)).toEqual({
+      minimized: false,
+      excluded: false,
+      shortcut: false,
+      bar: null,
+    });
 
     await page.getByRole('button', { name: 'Start recording' }).click();
-    // After the countdown: out of the picture, and stoppable from any app while it runs.
+    // After the countdown: the window is out of the way and out of the recording, the
+    // shortcut stops it from any app, and the bar is in front without taking the focus.
     await expect
       .poll(() => controls(launched.app), { timeout: 20_000 })
-      .toEqual({ minimized: true, shortcut: true });
-    await page.waitForTimeout(1_500);
+      .toEqual({
+        minimized: true,
+        excluded: true,
+        shortcut: true,
+        bar: { visible: true, focusable: false, excluded: true, onTop: true },
+      });
+    const bar = launched.app.windows().find((window) => window.url().endsWith('#recording-bar'));
+    if (bar === undefined) throw new Error('The recording bar has no page.');
+    const readout = bar.getByTestId('recording-bar-readout');
+    await expect(readout).toContainText(/\d:\d\d/);
 
-    // A test cannot press a global shortcut: it stops as the shortcut does, through main.
-    await page.evaluate(() =>
-      (window as unknown as { desktop: DesktopBridge }).desktop.stopRecording(),
-    );
+    // Paused, the time stands still, here and in the window.
+    await bar.getByRole('button', { name: 'Pause recording' }).click();
+    await expect(readout).toContainText('Paused');
+    await expect(page.getByTestId('recording-status')).toContainText('Paused');
+    const held = await readout.textContent();
+    await page.waitForTimeout(1_200);
+    await expect(readout).toHaveText(held ?? '');
+
+    await bar.getByRole('button', { name: 'Take a screenshot' }).click();
+    await expect(readout).toContainText('Screenshot saved');
+    await expect(readdir(path.join(launched.dataDirectory, 'screenshots'))).resolves.toEqual([
+      expect.stringMatching(/^usee screenshot .+\.png$/),
+    ]);
+    await bar.getByRole('button', { name: 'Resume recording' }).click();
+    await expect(bar.getByRole('button', { name: 'Pause recording' })).toBeEnabled();
+    await page.waitForTimeout(1_000);
+
+    await bar.getByRole('button', { name: 'Stop recording' }).click();
     await expect
       .poll(() => controls(launched.app), { timeout: 60_000 })
-      .toEqual({ minimized: false, shortcut: false });
+      .toEqual({
+        minimized: false,
+        excluded: false,
+        shortcut: false,
+        bar: null,
+      });
     await expect(page.getByRole('heading', { level: 2, name: /^Recording / })).toBeVisible({
       timeout: 60_000,
     });

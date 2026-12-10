@@ -19,12 +19,14 @@ import { createRecordingStore } from './recording-store';
 let root = '';
 let stagingRoot = '';
 let projectsRoot = '';
+let screenshotsRoot = '';
 const warnings: string[] = [];
 
 beforeEach(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'recording-store-'));
   stagingRoot = path.join(root, 'staging');
   projectsRoot = path.join(root, 'projects');
+  screenshotsRoot = path.join(root, 'pictures', 'usee');
   await mkdir(stagingRoot);
   warnings.length = 0;
 });
@@ -37,6 +39,7 @@ function store(now = new Date(2026, 9, 17, 10, 30, 0)) {
   return createRecordingStore({
     stagingRoot,
     projectsRoot,
+    screenshotsRoot,
     now: () => now,
     createProjectId: () => asProjectId('project-1'),
     createCorrelationId: () => asCorrelationId('corr'),
@@ -338,9 +341,60 @@ describe('recording store', () => {
     expect(warnings).toEqual(['recording.recovery.segment-skipped']);
   });
 
+  it('keeps screenshots in the screenshots folder, never over another file', async () => {
+    const { directory } = await stageSession('session-1');
+    await writeFile(path.join(directory, 'screenshot-00000.png'), 'first');
+    await writeFile(path.join(directory, 'screenshot-00001.png'), 'second');
+    const kept = store();
+
+    const first = await kept.keepScreenshot('session-1', 'screenshot-00000.png');
+    const second = await kept.keepScreenshot('session-1', 'screenshot-00001.png');
+    expect(first).toEqual({
+      ok: true,
+      value: { path: path.join(screenshotsRoot, 'usee screenshot 2026-10-17 10-30-00.png') },
+    });
+    expect(second).toEqual({
+      ok: true,
+      value: { path: path.join(screenshotsRoot, 'usee screenshot 2026-10-17 10-30-00 (2).png') },
+    });
+    await expect(
+      readFile(path.join(screenshotsRoot, 'usee screenshot 2026-10-17 10-30-00.png'), 'utf8'),
+    ).resolves.toBe('first');
+    expect((await readdir(directory)).some((name) => name.startsWith('screenshot-'))).toBe(false);
+  });
+
+  it('keeps only files named as the host names screenshots', async () => {
+    await stageSession('session-1');
+    for (const fileName of ['journal.ndjson', '../screenshot-00000.png', 'screenshot-1.png']) {
+      await expect(store().keepScreenshot('session-1', fileName)).resolves.toMatchObject({
+        ok: false,
+        error: { code: 'storage.invalid-screenshot' },
+      });
+    }
+    await expect(store().keepScreenshot('..', 'screenshot-00000.png')).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'storage.invalid-session' },
+    });
+  });
+
+  it('says a screenshot was not saved, not a recording, when it cannot be moved', async () => {
+    await stageSession('session-1');
+    await expect(
+      store().keepScreenshot('session-1', 'screenshot-00007.png'),
+    ).resolves.toMatchObject({
+      ok: false,
+      error: {
+        code: 'storage.screenshot-failed',
+        userMessageKey: 'errors.storage.screenshot-failed',
+      },
+    });
+  });
+
   it('discards only the files the host wrote', async () => {
     const { directory } = await stageSession('session-1');
     await writeFile(path.join(directory, 'notes.txt'), 'not ours');
+    // A screenshot that could not be kept goes with the session.
+    await writeFile(path.join(directory, 'screenshot-00000.png'), 'png');
 
     await expect(store().discardSession('session-1')).resolves.toEqual({
       ok: true,

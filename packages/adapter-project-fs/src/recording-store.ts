@@ -1,4 +1,13 @@
-import { copyFile, mkdir, readdir, readFile, rmdir, stat, unlink } from 'node:fs/promises';
+import {
+  constants,
+  copyFile,
+  mkdir,
+  readdir,
+  readFile,
+  rmdir,
+  stat,
+  unlink,
+} from 'node:fs/promises';
 import path from 'node:path';
 
 import type { ImportedRecording, RecordingStorePort } from '@usee/application';
@@ -11,6 +20,7 @@ import {
   MERGED_RECORDING_FILE_NAME,
   ok,
   POINTER_FILE_NAME,
+  SCREENSHOT_FILE_PATTERN,
   SEGMENT_FILE_NAME_PATTERN,
   WAVEFORM_FILE_NAME,
   type AppError,
@@ -20,6 +30,7 @@ import {
   type InterruptedRecording,
   type ProjectId,
   type Result,
+  type SavedScreenshot,
 } from '@usee/contracts';
 import {
   createRecordingProject,
@@ -45,6 +56,8 @@ const IMPORT_TARGET_FILE = 'import-target.json';
 export interface RecordingStoreOptions {
   readonly stagingRoot: string;
   readonly projectsRoot: string;
+  /** Where screenshots taken while recording are kept (ADR-014). */
+  readonly screenshotsRoot: string;
   readonly now: () => Date;
   readonly createProjectId: () => ProjectId;
   readonly createCorrelationId: () => CorrelationId;
@@ -154,6 +167,28 @@ export function createRecordingStore(options: RecordingStoreOptions): RecordingS
     return path.join(options.stagingRoot, sessionId);
   }
 
+  /** Moves a screenshot out of staging under a name of its own, never over another file. */
+  async function moveScreenshot(source: string): Promise<string> {
+    await mkdir(options.screenshotsRoot, { recursive: true });
+    const base = `usee screenshot ${localTimestamp(options.now())}`;
+    for (let attempt = 1; attempt < 100; attempt += 1) {
+      // Two screenshots in one second: the second gets a number.
+      const name = attempt === 1 ? base : `${base} (${attempt})`;
+      const target = path.join(options.screenshotsRoot, `${name}.png`);
+      try {
+        await copyFile(source, target, constants.COPYFILE_EXCL);
+      } catch (error) {
+        if (errnoOf(error) === 'EEXIST') {
+          continue;
+        }
+        throw error;
+      }
+      await unlink(source);
+      return target;
+    }
+    throw new StoreError('storage.screenshot-name-unavailable');
+  }
+
   async function readSessionJournal(directory: string): Promise<ParsedJournal> {
     try {
       return parseJournal(await readFile(path.join(directory, JOURNAL_FILE_NAME), 'utf8'));
@@ -227,6 +262,8 @@ export function createRecordingStore(options: RecordingStoreOptions): RecordingS
     for (const entry of await readdir(staging)) {
       if (
         SEGMENT_FILE_NAME_PATTERN.test(entry) ||
+        // A screenshot that could not be kept goes with the session.
+        SCREENSHOT_FILE_PATTERN.test(entry) ||
         MERGE_OUTPUT_FILE_NAMES.includes(entry) ||
         entry === POINTER_FILE_NAME ||
         entry === JOURNAL_FILE_NAME ||
@@ -491,6 +528,23 @@ export function createRecordingStore(options: RecordingStoreOptions): RecordingS
         const staging = stagingDirectory(sessionId);
         await readSessionJournal(staging); // only ever delete a real session directory
         await removeStagedSession(staging);
+      });
+    },
+
+    keepScreenshot(sessionId, fileName) {
+      return guard(async (): Promise<SavedScreenshot> => {
+        if (!SCREENSHOT_FILE_PATTERN.test(fileName)) {
+          throw new StoreError('storage.invalid-screenshot');
+        }
+        const source = path.join(stagingDirectory(sessionId), fileName);
+        try {
+          return { path: await moveScreenshot(source) };
+        } catch (error) {
+          // A full disk says so; anything else is about the screenshot, not a recording.
+          throw error instanceof StoreError || errnoOf(error) === 'ENOSPC'
+            ? error
+            : new StoreError('storage.screenshot-failed', true);
+        }
       });
     },
   };

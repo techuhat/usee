@@ -8,6 +8,7 @@
 #include "session/capture_latency.h"
 #include "session/frame_store.h"
 #include "session/media_clock.h"
+#include "session/pause_clock.h"
 #include "session/segment_naming.h"
 #include "util/host_config.h"
 #include "test_harness.h"
@@ -239,4 +240,69 @@ TEST(output_size_fits_1080p_and_keeps_the_aspect_ratio) {
   check({1281, 721}, {1280, 720});  // odd sizes round down to even
   check({3440, 1440}, {1920, 802});  // ultrawide: width-bound
   check({1080, 1920}, {606, 1080});  // portrait: height-bound
+}
+
+TEST(pause_clock_takes_each_pause_out_of_later_times) {
+  PauseClock clock;
+  CHECK(!clock.paused());
+  CHECK(clock.unpaused(1'000) == 1'000);
+  CHECK(clock.pause(2'000));
+  CHECK(!clock.pause(2'500));  // already paused
+  CHECK(clock.paused());
+  // Time stands still inside a pause and is not recorded there.
+  CHECK(clock.unpaused(2'000) == 2'000);
+  CHECK(clock.unpaused(4'000) == 2'000);
+  CHECK(!clock.recorded(4'000).has_value());
+  CHECK(clock.recorded(1'999) == 1'999);
+  CHECK(clock.resume(5'000));
+  CHECK(!clock.resume(5'500));  // not paused
+  CHECK(!clock.paused());
+  // After the Resume it follows straight on from the Pause.
+  CHECK(clock.unpaused(5'000) == 2'000);
+  CHECK(clock.recorded(6'000) == 3'000);
+  CHECK(clock.pause(8'000));
+  CHECK(clock.resume(9'000));
+  CHECK(clock.unpaused(10'000) == 6'000);
+  // Times before a pause keep their place.
+  CHECK(clock.unpaused(1'500) == 1'500);
+  CHECK(clock.unpaused(7'000) == 4'000);
+}
+
+TEST(pause_clock_says_when_a_moment_comes_only_while_recording) {
+  PauseClock clock;
+  CHECK(clock.when(3'000) == 3'000);
+  CHECK(clock.pause(2'000));
+  CHECK(!clock.when(3'000).has_value());
+  CHECK(clock.resume(7'000));
+  CHECK(clock.when(3'000) == 8'000);
+  CHECK(clock.unpaused(*clock.when(3'000)) == 3'000);
+}
+
+TEST(pause_clock_keeps_the_audio_captured_outside_pauses) {
+  constexpr std::int64_t kFrame = kHnsPerSecond / 48'000;  // about 208 hns
+  PauseClock clock;
+  // No pause: all of it, where it was captured.
+  auto kept = clock.keep_audio(10'000'000, 480);
+  CHECK(kept.skip == 0 && kept.count == 480 && kept.unpaused_hns == 10'000'000);
+
+  // A packet that runs into the pause keeps the frames before it.
+  CHECK(clock.pause(20'000'000));
+  kept = clock.keep_audio(20'000'000 - 100 * kFrame, 480);
+  CHECK(kept.skip == 0);
+  CHECK(kept.count >= 100 && kept.count <= 101);
+  // A packet inside the pause keeps nothing.
+  CHECK(clock.keep_audio(25'000'000, 480).count == 0);
+
+  // After the Resume, the frames captured before it are skipped and the rest
+  // follow on from the Pause.
+  CHECK(clock.resume(30'000'000));
+  kept = clock.keep_audio(30'000'000 - 200 * kFrame, 480);
+  CHECK(kept.skip >= 199 && kept.skip <= 201);
+  CHECK(kept.skip + kept.count == 480);
+  CHECK(kept.unpaused_hns >= 20'000'000 && kept.unpaused_hns < 20'000'000 + kFrame);
+  kept = clock.keep_audio(31'000'000, 480);
+  CHECK(kept.skip == 0 && kept.count == 480 && kept.unpaused_hns == 21'000'000);
+  // A late packet from before the pause keeps its place too.
+  kept = clock.keep_audio(15'000'000, 480);
+  CHECK(kept.skip == 0 && kept.count == 480 && kept.unpaused_hns == 15'000'000);
 }

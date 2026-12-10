@@ -38,6 +38,14 @@ export interface RecorderHostPort {
   ): Promise<Result<RecorderResult<'startSession'>>>;
   stopSession(sessionId: string): Promise<Result<HostSessionSummary>>;
   /**
+   * Holds the session until `resumeSession` (protocol 1.5). Each answers the
+   * session's time then, in microseconds, without its pauses.
+   */
+  pauseSession(sessionId: string): Promise<Result<number>>;
+  resumeSession(sessionId: string): Promise<Result<number>>;
+  /** Writes the newest frame, as the recording has it, as a PNG in the session directory. */
+  takeScreenshot(sessionId: string): Promise<Result<RecorderResult<'takeScreenshot'>>>;
+  /**
    * Joins a finished session's journaled segments into one MP4 and derives its
    * waveform. `verifyHashes` re-checks every segment, for recovery.
    */

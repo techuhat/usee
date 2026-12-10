@@ -19,6 +19,7 @@ import {
   recordingStateSchema,
   recoveredRecordingSchema,
   regionDrawingSchema,
+  savedScreenshotSchema,
   sessionReferenceSchema,
   startRecordingRequestSchema,
 } from './recording';
@@ -154,6 +155,23 @@ export const desktopInvokeChannels = Object.freeze({
     channel: 'desktop.recording.stop',
     request: z.undefined(),
     response: recordingStateSchema,
+  }),
+  /** Holds the recording until Resume (ADR-014). */
+  pauseRecording: defineInvokeChannel({
+    channel: 'desktop.recording.pause',
+    request: z.undefined(),
+    response: recordingStateSchema,
+  }),
+  resumeRecording: defineInvokeChannel({
+    channel: 'desktop.recording.resume',
+    request: z.undefined(),
+    response: recordingStateSchema,
+  }),
+  /** Saves what is being recorded, as it is now, to the screenshots folder (ADR-014). */
+  takeRecordingScreenshot: defineInvokeChannel({
+    channel: 'desktop.recording.take-screenshot',
+    request: z.undefined(),
+    response: savedScreenshotSchema,
   }),
   /** Opens the area picker over a display; replies once an area is chosen or it is cancelled. */
   chooseRecordingRegion: defineInvokeChannel({

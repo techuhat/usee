@@ -59,6 +59,7 @@ export async function composeRecording(
   const store = createRecordingStore({
     stagingRoot: environment.stagingRoot,
     projectsRoot: environment.projectsRoot,
+    screenshotsRoot: environment.screenshotsRoot,
     now: () => new Date(),
     createProjectId: () => asProjectId(randomUUID()),
     createCorrelationId,
