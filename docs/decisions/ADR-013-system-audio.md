@@ -26,7 +26,7 @@ A microphone alone keeps the path it has today. Either way the track ends where 
 
 ### Choosing it
 
-The record card has a System audio switch, off unless switched on for that recording and never remembered, like the microphone (docs/security.md, "Permissions and user intent"). When both are on, it suggests headphones: a microphone near speakers records the system's sound a second time, late.
+The record card has a System audio switch, off on a first start. The settings remember it, like the frame rate: once switched on, on the record card or in Settings, it stays on for the next recordings until it is switched off. The settings hold that on or off alone, never a device. The owner chose this on 2026-12-10: in the first real recording the switch had been left off, so no sound was recorded. The microphone is still chosen for each recording and never remembered (docs/security.md, "Permissions and user intent"). When both are on, the record card suggests headphones, because a microphone near speakers records the system's sound a second time, late.
 
 Recorder protocol 1.4 adds an optional `systemAudio` to `startSession` (false when absent) and a `systemAudio` capability to `hello`. The journal's `session-started` record lists the audio's sources, and `stopSession` reports `systemAudioFailed`.
 
@@ -42,7 +42,7 @@ Automated tests never capture what the computer really plays. When a session rec
 
 ## Privacy and security review
 
-- System audio can hold anything the computer plays: a call, a notification, another person's voice. It is recorded only when switched on for that recording, never by default and never from a remembered setting, and the record card shows it before Start.
+- System audio can hold anything the computer plays: a call, a notification, another person's voice. It is never on by default: it is recorded once the user switches it on, and until they switch it off. The record card shows the switch before every Start, and Settings shows it too.
 - The host opens the default playback device itself. No device name or endpoint ID crosses the pipe or reaches a log, and the renderer gets no new list.
 - Recordings stay on the computer as before; PRIVACY.md and docs/security.md list system audio.
 - No new IPC channel: one boolean in the existing start request, checked by its schema in main and by the host.
@@ -53,4 +53,4 @@ Loopback is one more shared-mode capture stream, and mixing 96,000 samples a sec
 
 ## Consequences
 
-A recording can carry what the computer plays, with or without a voice over it. Speakers and a microphone together record an echo, which the switch's hint warns about. Audio that Windows protects, such as some streamed video, may be silent in the recording, as it is to any loopback capture (docs/recording-pipeline.md). Only the default device is recorded and only the whole mix: Windows' process loopback (Windows 10 2004 and later) could later record one app alone, or leave one out.
+A recording can carry what the computer plays, with or without a voice over it. Once switched on, it stays on for the next recordings too. Without a playback device, every start then fails with `audio.system-unavailable` until one is connected or the switch is turned off, and the error message says so. Speakers and a microphone together record an echo, which the switch's hint warns about. Audio that Windows protects, such as some streamed video, may be silent in the recording, as it is to any loopback capture (docs/recording-pipeline.md). Only the default device is recorded and only the whole mix: Windows' process loopback (Windows 10 2004 and later) could later record one app alone, or leave one out.

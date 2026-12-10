@@ -25,7 +25,7 @@ If you installed usee from the Microsoft Store, Windows may keep its temporary f
 
 - **Your screen** only after you start a recording and its countdown ends, and only the screen, window or area you chose. It stops when you stop it.
 - **Your microphone** only when you pick one for a recording. The choice is never saved, so usee always opens without one.
-- **What your computer plays** (system audio) only when you switch it on for a recording: everything your speakers or headphones play, such as an app, a video or a call. Like the microphone, the choice is never saved.
+- **What your computer plays** (system audio) only while you have it switched on: everything your speakers or headphones play, such as an app, a video or a call. It is off until you switch it on. usee remembers the switch, so it stays on for your next recordings until you switch it off, on the record card or in Settings.
 - **The pointer** (where it moves, its clicks and its shape) only while "Record it for cursor effects" is on, to draw the cursor in the editor. usee never reads what you type.
 - **Window titles** appear in the window picker alone; they are never saved.
 

@@ -37,6 +37,15 @@ describe('app settings', () => {
     });
   });
 
+  it('remembers that system audio is on, and reads files from before it was remembered', () => {
+    const on = { ...settings, recording: { ...settings.recording, systemAudio: true } };
+    expect(appSettingsSchema.parse(on)).toEqual(on);
+    expect(appSettingsSchema.parse(settings).recording.systemAudio).toBeUndefined();
+    // An on/off switch alone: never a playback device.
+    const device = { ...settings.recording, systemAudio: 'speakers-1' };
+    expect(appSettingsSchema.safeParse({ ...settings, recording: device }).success).toBe(false);
+  });
+
   it('refuses another version, so a newer file is never misread', () => {
     expect(appSettingsSchema.safeParse({ ...settings, settingsVersion: 2 }).success).toBe(false);
   });

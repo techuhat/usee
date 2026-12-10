@@ -51,7 +51,8 @@ function startApp(root: HTMLElement): void {
     const defaults = state.settings?.recording;
     if (defaults !== undefined && defaults !== previous.settings?.recording) {
       const { frameRate, trackPointer, includeCursor } = defaults;
-      recordingStore.getState().select({ frameRate, trackPointer, includeCursor });
+      const systemAudio = defaults.systemAudio === true;
+      recordingStore.getState().select({ frameRate, trackPointer, includeCursor, systemAudio });
     }
   });
   void settingsStore.getState().initialize();

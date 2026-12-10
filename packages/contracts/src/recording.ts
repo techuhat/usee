@@ -74,7 +74,7 @@ export const startRecordingRequestSchema = z
   .object({
     source: captureSourceSchema,
     audioInputId: opaqueId.nullable(),
-    /** Record what the computer plays, mixed with the microphone (ADR-013); never remembered. */
+    /** Record what the computer plays, mixed with the microphone (ADR-013); the switch is remembered. */
     systemAudio: z.boolean(),
     frameRate: z.union([z.literal(30), z.literal(60)]),
     /** Draw the OS cursor into the video; ignored when the pointer is recorded. */

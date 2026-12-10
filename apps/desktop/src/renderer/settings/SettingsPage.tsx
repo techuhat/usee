@@ -172,6 +172,11 @@ export function SettingsPage({
             }
           />
           <Switch
+            label="Record what this computer plays"
+            checked={recording.systemAudio === true}
+            onChange={(systemAudio) => void update({ recording: { ...recording, systemAudio } })}
+          />
+          <Switch
             label="Count down 3 seconds first"
             checked={recording.countdown !== false}
             onChange={(countdown) => void update({ recording: { ...recording, countdown } })}
@@ -186,8 +191,7 @@ export function SettingsPage({
           <p className="field-note">
             While hidden, usee also stays out of its own recordings. Pause, take screenshots and
             stop from the recording bar; Ctrl+Shift+F10 and the red dot by the clock stop too. The
-            microphone and system audio stay off until you choose them for a recording; usee never
-            saves that choice.
+            microphone stays off until you choose one for a recording; usee never saves that choice.
           </p>
         </Card>
 

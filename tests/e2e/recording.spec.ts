@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { expect, test } from '@playwright/test';
@@ -38,26 +39,57 @@ test('records from the UI and saves one recording as a project', async () => {
   }
 });
 
-test('records what the computer plays when System audio is switched on', async () => {
-  const launched = await launchDesktopApp();
+test('records what the computer plays when System audio is switched on, and remembers it', async () => {
+  test.setTimeout(120_000);
+  const dataDirectory = await mkdtemp(path.join(tmpdir(), 'usee-e2e-system-audio-'));
   try {
-    const page = await launched.app.firstWindow();
-    const systemAudio = page.getByRole('switch', { name: 'Record what this computer plays' });
-    await expect(systemAudio).not.toBeChecked();
+    const first = await launchDesktopApp({ dataDirectory });
+    try {
+      const page = await first.app.firstWindow();
+      const systemAudio = page.getByRole('switch', { name: 'Record what this computer plays' });
+      await expect(systemAudio).not.toBeChecked();
 
-    // With the synthetic display the host records the synthetic system tone, never real sound.
-    const bundle = await recordSynthetic(page, { seconds: 3, withTone: false, systemAudio: true });
-    const manifest = decodeManifest(await readFile(path.join(bundle, 'manifest.json'), 'utf8'));
-    if (!manifest.ok) throw new Error('The manifest did not decode.');
-    expect(manifest.value.project.assets[0]).toMatchObject({ kind: 'video', hasAudio: true });
-    const session = manifest.value.project.recordingSessions[0];
-    const journal = await readFile(
-      path.join(bundle, 'metadata', 'sessions', `${session?.id ?? ''}.journal.ndjson`),
-      'utf8',
-    );
-    expect(journal).toContain('"sources":["system"]');
+      // With the synthetic display the host records the synthetic system tone, never real sound.
+      const bundle = await recordSynthetic(page, {
+        seconds: 3,
+        withTone: false,
+        systemAudio: true,
+      });
+      const manifest = decodeManifest(await readFile(path.join(bundle, 'manifest.json'), 'utf8'));
+      if (!manifest.ok) throw new Error('The manifest did not decode.');
+      expect(manifest.value.project.assets[0]).toMatchObject({ kind: 'video', hasAudio: true });
+      const session = manifest.value.project.recordingSessions[0];
+      const journal = await readFile(
+        path.join(bundle, 'metadata', 'sessions', `${session?.id ?? ''}.journal.ndjson`),
+        'utf8',
+      );
+      expect(journal).toContain('"sources":["system"]');
+
+      // The switch is remembered as on, and only that: never a device.
+      const settingsFile = path.join(dataDirectory, 'user-data', 'settings.json');
+      await expect
+        .poll(async () =>
+          existsSync(settingsFile)
+            ? (JSON.parse(await readFile(settingsFile, 'utf8')) as Record<string, unknown>)
+            : null,
+        )
+        .toMatchObject({ recording: { systemAudio: true } });
+    } finally {
+      await first.close();
+    }
+
+    // The next start, after a restart too, records what the computer plays until it is switched off.
+    const again = await launchDesktopApp({ dataDirectory });
+    try {
+      const page = await again.app.firstWindow();
+      await expect(
+        page.getByRole('switch', { name: 'Record what this computer plays' }),
+      ).toBeChecked();
+    } finally {
+      await again.close();
+    }
   } finally {
-    await launched.close();
+    await rm(dataDirectory, { recursive: true, force: true });
   }
 });
 

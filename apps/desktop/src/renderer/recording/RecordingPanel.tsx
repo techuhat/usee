@@ -24,7 +24,8 @@ const COUNTDOWN_SECONDS = 3;
 
 /**
  * Starts and stops a recording. What to record (a screen, one window or an
- * area of a screen), the microphone and system audio are chosen for each recording; the frame rate and pointer choices are remembered as the
+ * area of a screen) and the microphone are chosen for each recording; the
+ * system audio, frame rate and pointer choices are remembered as the
  * defaults (`onDefaults`). A countdown, which Escape or Cancel stops, gives
  * time to get to what will be recorded.
  */
@@ -83,7 +84,9 @@ export function RecordingPanel({
     !active && !busy && captureSourceOf(selection) !== undefined && counting === null;
 
   const remember = (
-    patch: Partial<Pick<RecordingSelection, 'frameRate' | 'trackPointer' | 'includeCursor'>>,
+    patch: Partial<
+      Pick<RecordingSelection, 'frameRate' | 'trackPointer' | 'includeCursor' | 'systemAudio'>
+    >,
   ) => {
     select(patch);
     const next = { ...selection, ...patch };
@@ -91,6 +94,7 @@ export function RecordingPanel({
       frameRate: next.frameRate,
       trackPointer: next.trackPointer,
       includeCursor: next.includeCursor,
+      systemAudio: next.systemAudio,
     });
   };
 
@@ -217,7 +221,7 @@ export function RecordingPanel({
             label="Record what this computer plays"
             checked={selection.systemAudio}
             disabled={active}
-            onChange={(systemAudio) => select({ systemAudio })}
+            onChange={(systemAudio) => remember({ systemAudio })}
           />
           {selection.systemAudio && selection.audioInputId !== null && (
             <span className="field-note">

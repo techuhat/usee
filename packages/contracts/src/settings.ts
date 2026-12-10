@@ -12,15 +12,20 @@ import { exportPresetIdSchema } from './desktop-export';
 export const SETTINGS_VERSION = 1;
 
 /**
- * What a new recording starts with. The microphone and system audio are
- * deliberately absent: they stay off until the user chooses them for a
- * recording (docs/security.md, "Permissions and user intent"; ADR-013).
+ * What a new recording starts with. The microphone is deliberately absent: it
+ * stays off until the user chooses one for a recording (docs/security.md,
+ * "Permissions and user intent").
  */
 export const recordingDefaultsSchema = z
   .object({
     frameRate: z.union([z.literal(30), z.literal(60)]),
     trackPointer: z.boolean(),
     includeCursor: z.boolean(),
+    /**
+     * What the computer plays is recorded (ADR-013): the switch stays as the
+     * user last set it, never a device; absent means off.
+     */
+    systemAudio: z.boolean().exactOptional(),
     /** The window minimizes while recording, out of the picture; absent means it does. */
     hideWhileRecording: z.boolean().exactOptional(),
     /** Three seconds are counted down before a recording starts; absent means they are. */

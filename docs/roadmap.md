@@ -16,7 +16,7 @@ Status: **Done**; **Partial**; **Next**, buildable without an open decision; **L
 | One window                                                      | Done           | ADR-009                                                  |
 | An area drawn on the screen                                     | Done           | ADR-009                                                  |
 | Microphone                                                      | Done           | Never remembered between recordings                      |
-| System audio                                                    | Done           | ADR-013; mixed with the microphone, chosen per recording |
+| System audio                                                    | Done           | ADR-013; mixed with the microphone; switch is remembered |
 | Three-second countdown                                          | Done           |                                                          |
 | The app hides while recording; stop from the tray or a shortcut | Done           |                                                          |
 | A recording bar out of the picture: pause, screenshot, stop     | Done           | ADR-014                                                  |

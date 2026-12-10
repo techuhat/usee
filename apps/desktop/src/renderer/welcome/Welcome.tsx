@@ -47,8 +47,9 @@ const STEPS: readonly Step[] = [
     body: (
       <p>
         Everything stays on this computer: no account, no upload, no telemetry. You choose the
-        microphone and system audio for each recording, and usee never saves that choice. usee
-        records where the pointer moves and clicks, never what you type.
+        microphone for each recording, and usee never saves that choice; what the computer plays is
+        recorded only once you switch it on. usee records where the pointer moves and clicks, never
+        what you type.
       </p>
     ),
     scene: () => <PrivacyScene />,
