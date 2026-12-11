@@ -11,7 +11,7 @@ What usee's Store submission says, field by field, for the product "Usee 3D Moti
 ## Properties
 
 - Category: Photo & video; secondary category: Productivity.
-- Does it access, collect or transmit personal information: yes. Recordings of the screen and the microphone can hold it, even though usee keeps them on the computer and sends nothing. Privacy policy: https://techuhat.github.io/usee/privacy.html
+- Does it access, collect or transmit personal information: yes. Recordings of the screen, the microphone and the computer's sound can hold it, even though usee keeps them on the computer and sends nothing. Privacy policy: https://techuhat.github.io/usee/privacy.html
 - Website: https://techuhat.github.io/usee/
 - Support contact: https://github.com/techuhat/usee/issues. No phone number or address.
 - Display mode: none; usee is not a Mixed Reality app.
@@ -38,6 +38,7 @@ Everything stays on your computer. usee has no account and no telemetry, and it 
 Record
 • A whole screen, one window or an area you draw, at 30 or 60 fps
 • Your microphone, when you pick one for that recording
+• The sound your computer plays, once you switch it on
 • A three-second countdown first, then a small bar, never in the recording, to pause, take screenshots and stop
 
 Edit
@@ -56,7 +57,13 @@ usee is free software under the MIT License. Its source code, issues and roadmap
 
 ### What's new in this version
 
-Blank on the first submission, as Partner Center asks. From the next one on, the changes in that version's CHANGELOG section, in plain words.
+Blank on the first submission, as Partner Center asks. From the next one on, the changes in that version's CHANGELOG section, in plain words. For 0.1.3:
+
+```text
+• Record the sound your computer plays, alone or with your microphone. The switch stays as you last set it.
+• A small bar to pause, take screenshots and stop. Neither the bar nor using it shows in the recording.
+• A recording's sound now ends where you press Stop.
+```
 
 ### Short description
 
@@ -68,7 +75,7 @@ A free, open-source screen recorder for Windows. It zooms in where you click, fo
 
 ### Product features
 
-1. Records a screen, a window or an area, at 30 or 60 fps
+1. Records a screen, a window or an area, at 30 or 60 fps, with your microphone and the sound your computer plays
 2. Zooms in where you click and follows the pointer
 3. 3D camera moves with presets, drag to turn and a lens setting
 4. A smooth cursor with click effects and a spotlight

@@ -4,6 +4,8 @@ Notable changes to usee are listed here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-11
+
 ### Added
 
 - System audio: a switch on the record card records what the computer plays, alone or mixed with the microphone. It is off until you switch it on, and then stays on for the next recordings until you switch it off, on the record card or in Settings.
@@ -13,6 +15,7 @@ Notable changes to usee are listed here. The format follows [Keep a Changelog](h
 ### Fixed
 
 - A recording's sound no longer runs on past its picture when stopping takes a moment; it ends where Stop was pressed.
+- The installer's details describe usee as its Store listing does, a free, open-source screen recorder and editor for Windows, instead of "Electron shell and React renderer for usee."
 
 ## [0.1.2] - 2026-11-22
 
@@ -53,7 +56,8 @@ The first release: usee's first installer, built from the public source by GitHu
 - A welcome tour on the first start, a short intro as the window opens, and an icon drawn for every size Windows shows.
 - A per-user Windows installer, not signed yet.
 
-[Unreleased]: https://github.com/techuhat/usee/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/techuhat/usee/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/techuhat/usee/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/techuhat/usee/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/techuhat/usee/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/techuhat/usee/releases/tag/v0.1.0
