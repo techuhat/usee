@@ -68,7 +68,7 @@ test('edits a recording, saves the edit and opens it again', async () => {
     const manifest = decodeManifest(await readFile(path.join(bundle, 'manifest.json'), 'utf8'));
     expect(manifest.ok).toBe(true);
     if (!manifest.ok) return;
-    const [asset] = manifest.value.project.assets;
+    const asset = manifest.value.project.assets.find((candidate) => candidate.kind === 'video');
     const savedClips = manifest.value.project.timeline.tracks[0]?.clips ?? [];
     expect(savedClips).toHaveLength(1);
     expect(asset?.durationUs).toBeGreaterThan(3_000_000);

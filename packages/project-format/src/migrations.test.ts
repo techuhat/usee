@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { asProjectId, asRecordingSessionId, err, ok } from '@usee/contracts';
+import {
+  asAssetId,
+  asProjectId,
+  asRecordingSessionId,
+  asTimestampUs,
+  err,
+  ok,
+} from '@usee/contracts';
 
 import { MANIFEST_V1 } from './fixtures/manifest-v1';
 import { MANIFEST_V2 } from './fixtures/manifest-v2';
@@ -84,7 +91,7 @@ describe('readManifest', () => {
     if (!read.ok) return;
     const { manifest: migrated } = read.value;
     const original = JSON.parse(MANIFEST_V1) as { project: { settings: object } };
-    expect(migrated.manifestVersion).toBe(11);
+    expect(migrated.manifestVersion).toBe(12);
     expect(migrated.project.settings).toEqual({
       ...original.project.settings,
       cursor: { visible: true, size: 1.5, smoothing: 0.5, clickEffect: 'ripple' },
@@ -132,7 +139,7 @@ describe('readManifest', () => {
     const v4 = (shown: boolean) =>
       readManifest(
         text
-          .replace('"manifestVersion": 11', '"manifestVersion": 4')
+          .replace('"manifestVersion": 12', '"manifestVersion": 4')
           .replace('"clickEffect": "ripple"', `"clickEffect": ${String(shown)}`),
       );
     expect(v4(true)).toMatchObject({ ok: true, value: { migratedFrom: 4 } });
@@ -146,9 +153,45 @@ describe('readManifest', () => {
     expect(readManifest(text)).toEqual(ok({ manifest, migratedFrom: null }));
   });
 
+  it('opens a version 11 project as it is: images are only allowed from version 12', () => {
+    expect(readManifest(text.replace('"manifestVersion": 12', '"manifestVersion": 11'))).toEqual(
+      ok({ manifest, migratedFrom: 11 }),
+    );
+  });
+
+  it('keeps an image, and the blur of an image background', () => {
+    const image = {
+      id: asAssetId('image-1'),
+      kind: 'image',
+      createdAtUs: asTimestampUs(0),
+      relativePath: 'media/originals/images/1.png',
+    } as const;
+    const { project } = manifest;
+    const styled = {
+      ...manifest,
+      project: {
+        ...project,
+        assets: [...project.assets, image],
+        settings: {
+          ...project.settings,
+          canvas: {
+            ...project.settings.canvas,
+            background: { kind: 'image', assetId: 'image-1', blur: 0.05 },
+          },
+        },
+      },
+    } as const;
+    const written = encodeManifest(styled);
+    expect(written.ok && readManifest(written.value)).toEqual(
+      ok({ manifest: styled, migratedFrom: null }),
+    );
+    const unsafe = written.ok ? written.value.replace('images/1.png', '../../1.png') : '';
+    expect(readManifest(unsafe)).toMatchObject({ ok: false, error: { reason: 'invalid' } });
+  });
+
   it('refuses manifests from a newer build, and damaged ones', () => {
-    expect(readManifest(text.replace('"manifestVersion": 11', '"manifestVersion": 12'))).toEqual(
-      err({ reason: 'version-newer', version: 12 }),
+    expect(readManifest(text.replace('"manifestVersion": 12', '"manifestVersion": 13'))).toEqual(
+      err({ reason: 'version-newer', version: 13 }),
     );
     expect(readManifest('{"manifestVersion": 1')).toMatchObject({
       ok: false,

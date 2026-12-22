@@ -269,7 +269,7 @@ function segmentLayout(input: RecordingProjectInput, segments: readonly HostSegm
   return { assets, tracks, durationUs };
 }
 
-function clipFor(asset: MediaAsset, segment: HostSegment, clipId: string): Clip {
+function clipFor(asset: AudioAsset | VideoAsset, segment: HostSegment, clipId: string): Clip {
   return {
     id: asClipId(clipId),
     assetId: asset.id,

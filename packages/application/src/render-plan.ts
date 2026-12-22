@@ -56,6 +56,8 @@ function toRenderAsset(asset: Project['assets'][number]): RenderAsset {
         durationUs: asset.durationUs,
         eventEncoding: asset.eventEncoding,
       };
+    case 'image':
+      return { id: asset.id, kind: asset.kind };
   }
 }
 
@@ -95,7 +97,10 @@ export function compileRenderPlan(
     }
     for (const assetId of [...session.videoAssetIds, ...session.audioAssetIds]) {
       const asset = assetsById.get(assetId);
-      if (asset?.kind !== 'event' && asset?.sessionStartUs !== undefined) {
+      if (
+        (asset?.kind === 'video' || asset?.kind === 'audio') &&
+        asset.sessionStartUs !== undefined
+      ) {
         pointerByMediaAsset.set(assetId, {
           streamAssetId: stream,
           sessionId: session.id,
@@ -115,7 +120,7 @@ export function compileRenderPlan(
     const clips: RenderTrack['clips'][number][] = [];
     for (const clip of track.clips) {
       const asset = assetsById.get(clip.assetId);
-      if (asset === undefined || asset.kind === 'event') {
+      if (asset?.kind !== 'video' && asset?.kind !== 'audio') {
         return failure('export.asset-missing', correlationId);
       }
       if (

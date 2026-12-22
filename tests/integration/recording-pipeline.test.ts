@@ -115,7 +115,7 @@ describe.skipIf(!existsSync(hostPath))('recording pipeline end to end', () => {
       );
       expect(pointer.ok && pointer.value.stream.events.length).toBeGreaterThan(100);
       const asset = assets[0];
-      if (asset === undefined) return;
+      if (asset?.kind !== 'video') return;
       expect(timeline.tracks).toHaveLength(1);
       expect(timeline.tracks[0]?.clips).toEqual([
         expect.objectContaining({

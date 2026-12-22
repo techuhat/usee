@@ -164,7 +164,7 @@ describe('createRecordingProject', () => {
     // Each segment file starts at its own zero, at the segment's session time.
     expect(
       manifest.project.assets.map((asset) =>
-        asset.kind === 'event' ? null : asset.sessionStartUs,
+        'sessionStartUs' in asset ? asset.sessionStartUs : null,
       ),
     ).toEqual([0, 0, 10_000_000, 10_000_000]);
     expect(audio?.kind).toBe('audio');
@@ -219,7 +219,7 @@ describe('createRecordingProject', () => {
 
   it('rejects manifests from unknown versions and with unsafe paths', () => {
     const manifest = createRecordingProject(input);
-    expect(decodeManifest(JSON.stringify({ ...manifest, manifestVersion: 12 })).ok).toBe(false);
+    expect(decodeManifest(JSON.stringify({ ...manifest, manifestVersion: 13 })).ok).toBe(false);
     expect(decodeManifest(JSON.stringify({ ...manifest, manifestVersion: 1 })).ok).toBe(false);
     expect(
       decodeManifest(JSON.stringify({ ...manifest, managedAssetPaths: { a: '../../secret.mp4' } }))

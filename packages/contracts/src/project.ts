@@ -162,6 +162,13 @@ export const projectSnapshotSchema = z
       )
       .max(10_000)
       .readonly(),
+    /** Pictures the user added, for the canvas background. */
+    images: z
+      .array(
+        z.object({ id: assetIdSchema, mediaUrl: z.string().regex(MEDIA_URL_PATTERN) }).readonly(),
+      )
+      .max(10_000)
+      .readonly(),
     tracks: z
       .array(
         z

@@ -73,6 +73,10 @@ export const renderAssetSchema = z.discriminatedUnion('kind', [
     })
     .strict()
     .readonly(),
+  z
+    .object({ id: assetIdSchema, kind: z.literal('image') })
+    .strict()
+    .readonly(),
 ]);
 
 export const renderClipSchema = z

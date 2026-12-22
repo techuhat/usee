@@ -59,4 +59,16 @@ describe('canvas style', () => {
       'backdrop blur must be 0.01-0.15',
     );
   });
+
+  it('accepts an image backdrop, sharp or with a bounded blur', () => {
+    const image = { kind: 'image', assetId: 'image-1' } as const;
+    expect(canvasStyleProblem(style({ background: image }))).toBeUndefined();
+    expect(canvasStyleProblem(style({ background: { ...image, blur: 0 } }))).toBeUndefined();
+    expect(canvasStyleProblem(style({ background: { ...image, blur: 0.15 } }))).toBeUndefined();
+    for (const blur of [-0.01, 0.151, Number.NaN]) {
+      expect(canvasStyleProblem(style({ background: { ...image, blur } }))).toBe(
+        'image blur must be 0-0.15',
+      );
+    }
+  });
 });

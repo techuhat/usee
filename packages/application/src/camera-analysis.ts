@@ -6,6 +6,7 @@ import {
   pointerTrackFromStream,
   restFocusCandidates,
   type CameraAnalysisRun,
+  type EventAsset,
   type FocusCandidate,
   type PictureChange,
   type PointerStream,
@@ -157,7 +158,8 @@ export async function staleCameraRuns(
       break;
     }
     const asset = project.assets.find(
-      (candidate) => candidate.id === session.interactionAssetId && candidate.kind === 'event',
+      (candidate): candidate is EventAsset =>
+        candidate.id === session.interactionAssetId && candidate.kind === 'event',
     );
     if (asset === undefined) {
       continue;

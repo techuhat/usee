@@ -63,6 +63,7 @@ const MESSAGES: Readonly<Record<string, string>> = {
   'errors.project.effect-outside-clip': 'An effect has to cover part of its clip.',
   'errors.project.effect-invalid': 'That effect’s settings are out of range.',
   'errors.project.settings-invalid': 'Those settings are out of range.',
+  'errors.project.image-not-found': 'That image is not in this project.',
   'errors.project.generated-zoom-not-found': 'That automatic zoom is no longer there.',
   'errors.project.speed-invalid':
     'A clip can play from a quarter of its speed to four times as fast.',

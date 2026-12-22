@@ -22,7 +22,14 @@ export const canvasBackgroundSchema = z.discriminatedUnion('kind', [
     })
     .readonly(),
   z.object({ kind: z.literal('blurred-source'), blur: z.number().min(0.01).max(0.15) }).readonly(),
-  z.object({ kind: z.literal('image'), assetId: opaqueIdSchema }).readonly(),
+  z
+    .object({
+      kind: z.literal('image'),
+      assetId: opaqueIdSchema,
+      /** Absent, or 0, shows the image sharp. Since manifest v12. */
+      blur: z.number().min(0).max(0.15).exactOptional(),
+    })
+    .readonly(),
 ]);
 
 export const canvasStyleSchema = z

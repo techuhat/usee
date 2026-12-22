@@ -236,6 +236,16 @@ const allowAnnotations: ProjectMigration = {
   migrate: (manifest) => ok({ ...manifest, manifestVersion: 11 }),
 };
 
+/**
+ * v11 → v12 (Phase 8): a project may hold images, and an image background
+ * may be blurred (ADR-015). Existing assets and backgrounds remain valid; the
+ * version makes an older build refuse a project with an asset it cannot read.
+ */
+const allowImages: ProjectMigration = {
+  fromVersion: 11,
+  migrate: (manifest) => ok({ ...manifest, manifestVersion: 12 }),
+};
+
 /** Every migration, oldest first. */
 export const PROJECT_MIGRATIONS: readonly ProjectMigration[] = Object.freeze([
   addCursorSettings,
@@ -248,6 +258,7 @@ export const PROJECT_MIGRATIONS: readonly ProjectMigration[] = Object.freeze([
   holdExistingKeyframes,
   allowBlurredSourceBackdrop,
   allowAnnotations,
+  allowImages,
 ]);
 
 export type MigrationFailure =

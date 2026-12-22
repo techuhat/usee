@@ -16,8 +16,9 @@ import type { ProjectSessionState } from './project-session';
 
 /**
  * What the renderer sees of the open project: no filesystem paths, and media
- * only as the URLs `mediaUrl` hands out. Assets without one (interaction
- * streams, unplayable files) are left out; their clips stay, unplayable.
+ * and images only as the URLs `mediaUrl` hands out. Assets without one
+ * (interaction streams, unplayable files) are left out; their clips stay,
+ * unplayable.
  */
 export function toProjectSnapshot(
   state: ProjectSessionState,
@@ -67,8 +68,11 @@ export function toProjectSnapshot(
     canvas: project.settings.canvas,
     hasPointer: pointerStreams.size > 0,
     assets: project.assets.flatMap((asset) => {
-      const url = asset.kind === 'event' ? undefined : mediaUrl(asset.id);
-      if (asset.kind === 'event' || url === undefined) {
+      if (asset.kind === 'event' || asset.kind === 'image') {
+        return [];
+      }
+      const url = mediaUrl(asset.id);
+      if (url === undefined) {
         return [];
       }
       return [
@@ -81,6 +85,10 @@ export function toProjectSnapshot(
           pointer: pointerFor(asset),
         },
       ];
+    }),
+    images: project.assets.flatMap((asset) => {
+      const url = asset.kind === 'image' ? mediaUrl(asset.id) : undefined;
+      return url === undefined ? [] : [{ id: asset.id, mediaUrl: url }];
     }),
     tracks: project.timeline.tracks.map((track) => ({
       id: track.id,

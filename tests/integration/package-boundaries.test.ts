@@ -14,7 +14,7 @@ describe('workspace packages', () => {
     expect(CONTRACTS_API_VERSION).toBe(1);
     expect(DOMAIN_MODEL_VERSION).toBe(1);
     expect(APPLICATION_API_VERSION).toBe(1);
-    expect(PROJECT_FORMAT_VERSION).toBe(11);
+    expect(PROJECT_FORMAT_VERSION).toBe(12);
   });
 
   it('expose the foundation contracts the shell relies on', () => {

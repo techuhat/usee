@@ -39,7 +39,8 @@ export type ProjectCommand =
       readonly effects: readonly { readonly clipId: ClipId; readonly effect: Effect }[];
     };
 
-export type ProjectEditError = TimelineEditError | 'settings-invalid' | 'generated-zoom-not-found';
+export type ProjectEditError =
+  TimelineEditError | 'settings-invalid' | 'image-not-found' | 'generated-zoom-not-found';
 
 /** The project with `zoomId` turned off or on; the same project when nothing changes. */
 function withGeneratedZoom(project: Project, zoomId: string, enabled: boolean): Project {
@@ -52,6 +53,14 @@ function withGeneratedZoom(project: Project, zoomId: string, enabled: boolean): 
     ? autoZoom.disabled.filter((id) => id !== zoomId)
     : [...autoZoom.disabled, zoomId];
   return { ...project, settings: { ...project.settings, autoZoom: { ...autoZoom, disabled } } };
+}
+
+/** False when the canvas shows an image the project does not have. */
+function hasBackground(project: Project, { background }: CanvasStyle): boolean {
+  return (
+    background.kind !== 'image' ||
+    project.assets.some((asset) => asset.kind === 'image' && asset.id === background.assetId)
+  );
 }
 
 function sameCanvas(a: CanvasStyle, b: CanvasStyle): boolean {
@@ -90,6 +99,9 @@ export function applyProjectCommand(
     case 'set-canvas':
       if (canvasStyleProblem(command.style) !== undefined) {
         return err('settings-invalid');
+      }
+      if (!hasBackground(project, command.style)) {
+        return err('image-not-found');
       }
       if (sameCanvas(project.settings.canvas, command.style)) {
         return ok(project);

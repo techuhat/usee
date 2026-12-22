@@ -63,6 +63,7 @@ const snapshot: ProjectSnapshot = {
   },
   hasPointer: false,
   assets: [],
+  images: [],
   tracks: [
     { id: asTrackId('audio'), kind: 'audio', muted: false, clips: [clip('x', 0, 1, 0)] },
     { id: asTrackId('video'), kind: 'video', muted: false, clips: [second, first] },

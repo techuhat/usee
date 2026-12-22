@@ -216,6 +216,30 @@ describe('toProjectSnapshot', () => {
     expect(toProjectSnapshot(unplaced, () => url).assets[0]?.pointer).toBeNull();
   });
 
+  it('lists the project’s images apart from its media', () => {
+    const urlFor = (id: string) => `app://media/${'a'.repeat(32)}/${id}`;
+    const withImage: ProjectSessionState = {
+      ...state,
+      project: {
+        ...state.project,
+        assets: [
+          ...state.project.assets,
+          {
+            id: asAssetId('image-1'),
+            kind: 'image',
+            createdAtUs: asTimestampUs(0),
+            relativePath: 'media/originals/images/1.png',
+          },
+        ],
+      },
+    };
+    const snapshot = toProjectSnapshot(withImage, urlFor);
+    expect(projectSnapshotSchema.parse(snapshot)).toEqual(snapshot);
+    expect(snapshot.assets.map((asset) => asset.id)).toEqual(['recording']);
+    expect(snapshot.images).toEqual([{ id: 'image-1', mediaUrl: urlFor('image-1') }]);
+    expect(toProjectSnapshot(withImage, () => undefined).images).toEqual([]);
+  });
+
   it('leaves out assets the media server does not serve', () => {
     expect(toProjectSnapshot(state, () => undefined).assets).toEqual([]);
   });

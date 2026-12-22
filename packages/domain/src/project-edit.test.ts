@@ -308,6 +308,35 @@ describe('canvas style', () => {
       ),
     ).toEqual({ ok: false, error: 'settings-invalid' });
   });
+
+  it('puts only one of the project’s own images behind the picture', () => {
+    const withImage: Project = {
+      ...project,
+      assets: [
+        ...project.assets,
+        {
+          id: asAssetId('image-1'),
+          kind: 'image',
+          createdAtUs: asTimestampUs(0),
+          relativePath: 'media/originals/images/1.png',
+        },
+      ],
+    };
+    const image = (assetId: string) =>
+      applyProjectCommand(
+        withImage,
+        { type: 'set-canvas', style: { ...style, background: { kind: 'image', assetId } } },
+        context,
+      );
+    const set = image('image-1');
+    expect(set.ok && set.value.settings.canvas.background).toEqual({
+      kind: 'image',
+      assetId: 'image-1',
+    });
+    // Neither an image of another project nor this one's recording.
+    expect(image('image-2')).toEqual({ ok: false, error: 'image-not-found' });
+    expect(image('recording')).toEqual({ ok: false, error: 'image-not-found' });
+  });
 });
 
 describe('cursor look', () => {

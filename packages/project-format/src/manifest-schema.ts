@@ -44,13 +44,13 @@ const relativePath = z
 const assetBase = {
   id: assetIdSchema,
   createdAtUs: timestampUsSchema,
-  durationUs: durationUsSchema,
   relativePath,
 };
+const timedAsset = { ...assetBase, durationUs: durationUsSchema };
 
 const mediaAssetSchema = z.discriminatedUnion('kind', [
   z.object({
-    ...assetBase,
+    ...timedAsset,
     kind: z.literal('video'),
     dimensions: pixelSizeSchema,
     frameRate: frameRateSchema,
@@ -60,17 +60,19 @@ const mediaAssetSchema = z.discriminatedUnion('kind', [
     captureLatencyUs: z.number().int().min(-250_000).max(250_000).exactOptional(),
   }),
   z.object({
-    ...assetBase,
+    ...timedAsset,
     kind: z.literal('audio'),
     channels: z.number().int().positive(),
     sampleRateHz: z.number().int().positive(),
     sessionStartUs: timestampUsSchema.optional(),
   }),
   z.object({
-    ...assetBase,
+    ...timedAsset,
     kind: z.literal('event'),
     eventEncoding: z.enum(['jsonl', 'protobuf']),
   }),
+  /** A picture for the canvas background (since v12). */
+  z.object({ ...assetBase, kind: z.literal('image') }),
 ]);
 
 const recordingSourceSchema = z.discriminatedUnion('kind', [
@@ -111,7 +113,7 @@ const clipSchema = z.object({
  * shape through PROJECT_MIGRATIONS.
  */
 export const projectManifestSchema = z.object({
-  manifestVersion: z.literal(11).transform((version) => version as SchemaVersion),
+  manifestVersion: z.literal(12).transform((version) => version as SchemaVersion),
   project: z.object({
     id: projectIdSchema,
     schemaVersion: schemaVersionSchema,
@@ -166,7 +168,7 @@ type DeepReadonly<T> = T extends readonly (infer Element)[]
     : T;
 export type ManifestMatchesSchema = AssertAssignable<
   DeepReadonly<z.input<typeof projectManifestSchema>>,
-  Omit<ProjectManifest, 'manifestVersion'> & { readonly manifestVersion: 11 }
+  Omit<ProjectManifest, 'manifestVersion'> & { readonly manifestVersion: 12 }
 >;
 
 export function encodeManifest(manifest: ProjectManifest): Result<string> {

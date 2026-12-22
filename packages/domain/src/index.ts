@@ -13,7 +13,14 @@ export type {
   CameraAnalysisRun,
 } from './analysis';
 export { DEFAULT_AUTO_ZOOM_SETTINGS, findGeneratedZoom, withAnalysisRun } from './analysis';
-export type { AssetBase, AudioAsset, EventAsset, MediaAsset, VideoAsset } from './assets';
+export type {
+  AssetBase,
+  AudioAsset,
+  EventAsset,
+  ImageAsset,
+  MediaAsset,
+  VideoAsset,
+} from './assets';
 export type {
   AspectRatio,
   CanvasBackground,

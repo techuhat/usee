@@ -183,7 +183,7 @@ describe('project repository', () => {
   });
 
   it('refuses a project from a newer build, a damaged one and a missing one', async () => {
-    const text = JSON.stringify({ ...manifestFor('New'), manifestVersion: 12 });
+    const text = JSON.stringify({ ...manifestFor('New'), manifestVersion: 13 });
     const newer = await writeBundle('Newer', text);
     const damaged = await writeBundle('Damaged', '{"manifestVersion": 1, "proj');
 

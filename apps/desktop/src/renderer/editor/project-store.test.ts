@@ -36,6 +36,7 @@ function snapshot(projectId: string, revision: number): ProjectSnapshot {
     },
     hasPointer: false,
     assets: [],
+    images: [],
     tracks: [],
   };
 }

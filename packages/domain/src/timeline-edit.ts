@@ -146,7 +146,7 @@ export function applyTimelineCommand(
     }
     case 'trim': {
       const asset = context.assets.find((candidate) => candidate.id === clip.assetId);
-      if (asset === undefined) {
+      if (asset === undefined || asset.kind === 'image') {
         return err('asset-not-found');
       }
       // The edge moved by timeline time; at the clip's speed that is more or less source.

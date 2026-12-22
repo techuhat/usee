@@ -7,8 +7,12 @@ import type { AssetId, DurationUs, FrameRate, PixelSize, TimestampUs } from '@us
 export interface AssetBase {
   readonly id: AssetId;
   readonly createdAtUs: TimestampUs;
-  readonly durationUs: DurationUs;
   readonly relativePath: string;
+}
+
+/** Everything a session records lasts for some time; an image does not. */
+interface TimedAsset extends AssetBase {
+  readonly durationUs: DurationUs;
 }
 
 /**
@@ -20,7 +24,7 @@ interface RecordedMedia {
   readonly sessionStartUs?: TimestampUs;
 }
 
-export interface VideoAsset extends AssetBase, RecordedMedia {
+export interface VideoAsset extends TimedAsset, RecordedMedia {
   readonly kind: 'video';
   /**
    * How much older than its timestamp the picture in a frame is, as the
@@ -34,16 +38,21 @@ export interface VideoAsset extends AssetBase, RecordedMedia {
   readonly hasAudio: boolean;
 }
 
-export interface AudioAsset extends AssetBase, RecordedMedia {
+export interface AudioAsset extends TimedAsset, RecordedMedia {
   readonly kind: 'audio';
   readonly channels: number;
   readonly sampleRateHz: number;
 }
 
 /** Pointer and click streams recorded beside the media. */
-export interface EventAsset extends AssetBase {
+export interface EventAsset extends TimedAsset {
   readonly kind: 'event';
   readonly eventEncoding: 'jsonl' | 'protobuf';
 }
 
-export type MediaAsset = AudioAsset | EventAsset | VideoAsset;
+/** A picture the user added, for the canvas background; no clip plays it (since v12). */
+export interface ImageAsset extends AssetBase {
+  readonly kind: 'image';
+}
+
+export type MediaAsset = AudioAsset | EventAsset | ImageAsset | VideoAsset;

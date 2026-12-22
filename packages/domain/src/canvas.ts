@@ -38,7 +38,12 @@ export type CanvasBackground =
       readonly blur: number;
     }
   /** An image asset covering the canvas (its ID among the project's assets). */
-  | { readonly kind: 'image'; readonly assetId: string };
+  | {
+      readonly kind: 'image';
+      readonly assetId: string;
+      /** Blur radius as a fraction of the output's smaller side (0-0.15); absent is sharp. */
+      readonly blur?: number;
+    };
 
 export interface CanvasShadow {
   /** 0 hides the shadow; up to 1 is the strongest. */
@@ -93,6 +98,13 @@ export function canvasStyleProblem(style: CanvasStyle): string | undefined {
   }
   if (background.kind === 'blurred-source' && !inRange(background.blur, 0.01, 0.15)) {
     return 'backdrop blur must be 0.01-0.15';
+  }
+  if (
+    background.kind === 'image' &&
+    background.blur !== undefined &&
+    !inRange(background.blur, 0, 0.15)
+  ) {
+    return 'image blur must be 0-0.15';
   }
   return undefined;
 }

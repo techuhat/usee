@@ -11,7 +11,7 @@ import type {
 } from '@usee/contracts';
 
 import type { AutoZoomSettings, AnalysisRun } from './analysis';
-import type { AudioAsset, EventAsset, VideoAsset } from './assets';
+import type { AudioAsset, EventAsset, ImageAsset, VideoAsset } from './assets';
 import { outputAspect, type CanvasStyle } from './canvas';
 import type { CursorSettings, Effect } from './effects';
 
@@ -109,7 +109,8 @@ export function exportDimensions(
 export type RenderAsset =
   | Pick<VideoAsset, 'id' | 'kind' | 'durationUs' | 'dimensions' | 'frameRate' | 'hasAudio'>
   | Pick<AudioAsset, 'id' | 'kind' | 'durationUs' | 'channels' | 'sampleRateHz'>
-  | Pick<EventAsset, 'id' | 'kind' | 'durationUs' | 'eventEncoding'>;
+  | Pick<EventAsset, 'id' | 'kind' | 'durationUs' | 'eventEncoding'>
+  | Pick<ImageAsset, 'id' | 'kind'>;
 
 export interface RenderClip {
   readonly id: ClipId;

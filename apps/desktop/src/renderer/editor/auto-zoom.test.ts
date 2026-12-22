@@ -75,6 +75,7 @@ const snapshot: ProjectSnapshot = {
   },
   hasPointer: true,
   assets: [asset],
+  images: [],
   tracks: [
     {
       id: asTrackId('video'),
