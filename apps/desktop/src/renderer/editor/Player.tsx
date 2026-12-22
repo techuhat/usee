@@ -43,23 +43,12 @@ import {
   type SnapshotClip,
   type SnapshotTrack,
 } from './timeline-math';
+import { grabFrame, isFrameAt } from './video-frame';
 
 type SnapshotAsset = ProjectSnapshot['assets'][number];
 
 /** How many animation frames a paused seek may take to reach its frame. */
 const SETTLE_ATTEMPTS = 12;
-
-/** The frame the video holds now, with its media time; undefined until it has one. */
-function grabFrame(video: HTMLVideoElement): VideoFrame | undefined {
-  if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
-    return undefined;
-  }
-  try {
-    return new VideoFrame(video);
-  } catch {
-    return undefined;
-  }
-}
 
 /** Where a picture of `source`'s shape sits in the 16:9 player, in percent of it. */
 function stageStyle(source: { readonly width: number; readonly height: number }): CSSProperties {
@@ -233,8 +222,7 @@ export function Player({
       }
       canvas.dataset['sourceUs'] = String(Math.round(sourceUs));
       canvas.dataset['frameUs'] = String(frameUs);
-      const positionUs = video.currentTime * 1_000_000;
-      return frameUs <= positionUs + 1_000 && frameUs > positionUs - 2 * halfFrameUs;
+      return isFrameAt(frameUs, video.currentTime * 1_000_000, 2 * halfFrameUs);
     } finally {
       source.close();
     }

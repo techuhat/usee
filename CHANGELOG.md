@@ -4,6 +4,10 @@ Notable changes to usee are listed here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Fixed
+
+- Exporting a recording that this computer cannot decode in order, only seek through, no longer fails now and then with "A video frame could not be rendered", and no longer shows some frames late.
+
 ## [0.1.3] - 2026-12-11
 
 ### Added

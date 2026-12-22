@@ -7,6 +7,8 @@ import type {
 
 import { decodePointerTrack } from './project-store';
 import { describeVideoFrame } from './export-render-model';
+import { frameDurationUs } from './timeline-math';
+import { soughtFrame } from './video-frame';
 
 interface RenderWorkerResponse {
   readonly requestId: string;
@@ -88,7 +90,8 @@ async function videoFrame(
     video.load();
   }
   await waitForVideoEvent(video, 'loadedmetadata', session.abort.signal);
-  const seconds = sourceUs / 1_000_000;
+  // Half a millisecond into the frame, as a time rounded to just before it shows the last one.
+  const seconds = (sourceUs + 500) / 1_000_000;
   const currentTimeMatches = Math.abs(video.currentTime - seconds) <= 0.000_5;
   if (currentTimeMatches && video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
     await waitForVideoEvent(video, 'loadeddata', session.abort.signal);
@@ -97,7 +100,12 @@ async function videoFrame(
     video.currentTime = seconds;
     await seeked;
   }
-  return createImageBitmap(video);
+  const frame = await soughtFrame(video, frameDurationUs(asset.frameRate), session.abort.signal);
+  try {
+    return await createImageBitmap(frame);
+  } finally {
+    frame.close();
+  }
 }
 
 function dispose(session: RenderSession): void {

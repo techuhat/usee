@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
@@ -93,6 +93,46 @@ test('exports a recording to an MP4 that decodes cleanly, and cancels an export'
     await panel.getByRole('button', { name: 'Cancel' }).first().click();
     await expect(panel.getByText('Canceled')).toBeVisible({ timeout: 60_000 });
     expect(existsSync(canceled)).toBe(false);
+  } finally {
+    await launched.close();
+  }
+});
+
+test('exports a recording it can only seek through, trimmed at its start', async () => {
+  test.setTimeout(120_000);
+  const launched = await launchDesktopApp();
+  try {
+    const page = await launched.app.firstWindow();
+    const bundle = await recordSynthetic(page, { seconds: 1, withTone: false });
+    // Its index now runs "to the end of the file" (size 0). A video element
+    // takes that, the export worker's own reader does not: it seeks instead.
+    const originals = path.join(bundle, 'media', 'originals');
+    const entries = await readdir(originals, { recursive: true });
+    const recording = path.join(originals, entries.find((name) => name.endsWith('.mp4')) ?? '');
+    const bytes = await readFile(recording);
+    bytes.writeUInt32BE(0, bytes.lastIndexOf('moov') - 4);
+    await writeFile(recording, bytes);
+    // So the first frame is a seek away in a video just opened.
+    const trimmed = await page.evaluate(async () => {
+      const { desktop } = window as unknown as { desktop: DesktopBridge };
+      const project = await desktop.getProject();
+      const clip = project.ok ? project.value?.tracks[0]?.clips[0] : undefined;
+      if (clip === undefined) return false;
+      const command = { type: 'trim', clipId: clip.id, edge: 'start', deltaUs: 300_000 } as const;
+      return (await desktop.editProject({ command })).ok;
+    });
+    expect(trimmed).toBe(true);
+
+    await page.getByTestId('export-open').click();
+    const panel = page.getByRole('dialog', { name: 'Export video' });
+    await expect(panel.getByTestId('export-start')).toBeEnabled({ timeout: 15_000 });
+    await panel.getByTestId('export-preset').selectOption('mp4-h264-1080p30');
+    const target = path.join(launched.dataDirectory, 'sought.mp4');
+    await answerSaveDialog(launched.app, target);
+    await panel.getByTestId('export-start').click();
+    await expect(panel.getByText(/^(Done|Failed)$/)).toBeVisible({ timeout: 90_000 });
+    await expect(panel.getByText('Done')).toBeVisible();
+    expect(existsSync(target)).toBe(true);
   } finally {
     await launched.close();
   }
