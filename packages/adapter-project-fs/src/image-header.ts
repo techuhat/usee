@@ -45,12 +45,14 @@ function jpegHeader(view: DataView): ImageHeader | undefined {
       offset += 1; // a fill byte
       continue;
     }
+    // Below C0 and from D0 to D9 no marker has a length. None belongs here, and a decoder
+    // reads on right behind one, where this would skip a frame. DA is the picture itself.
     const length = view.getUint16(offset + 2);
-    if (marker === 0xda || length < 2) {
-      return undefined; // the picture's own data, or a segment that is none
+    if (marker < 0xc0 || (marker >= 0xd0 && marker <= 0xda) || length < 2) {
+      return undefined;
     }
     // C0-CF are frame headers, but for the tables C4 and CC and the unused C8.
-    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+    if (marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
       const [height, width] = [view.getUint16(offset + 5), view.getUint16(offset + 7)];
       return { extension: 'jpg', width, height };
     }

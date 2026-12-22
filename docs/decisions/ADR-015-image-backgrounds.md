@@ -19,7 +19,8 @@ An image is also the first file a user brings into a project. Everything in a pr
 usee takes PNG, JPEG and WebP. Main tells the type and the size from the file's own bytes, never from its name, and does not decode it. It refuses:
 
 - a file over 50 MB;
-- a picture of more than 67,108,864 pixels (8192 × 8192), which takes 256 MB once decoded, or with a side over 16,384.
+- a picture of more than 67,108,864 pixels (8192 × 8192), which takes 256 MB once decoded, or with a side over 16,384;
+- a JPEG with a marker before its frame that is reserved or has no length. Chromium's decoder reads on right behind one. A reader that takes the next bytes for a length skips them instead, so a file could show main a small frame and the decoder a huge one.
 
 The same check runs again whenever main hands an image of a project to the renderer: a project folder can come from someone else, and nothing says that its image was ever chosen here.
 

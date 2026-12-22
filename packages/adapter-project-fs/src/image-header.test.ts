@@ -60,6 +60,17 @@ describe('readImageHeader', () => {
     expect(readImageHeader(photo)).toEqual({ extension: 'jpg', width: 4032, height: 3024 });
   });
 
+  it('refuses a JPEG with a marker that could hide its frame', () => {
+    // Decoders take these markers for bare and read the frame right behind one. Were
+    // that frame's first bytes taken for a length, they would lead to the small one.
+    const huge = segment(0xc0, frame(60_000, 60_000));
+    const between = new Array<number>(0xffc0 - huge.length).fill(0);
+    for (const marker of [0x00, 0x01, 0xd0, 0xd7]) {
+      const file = jpeg([0xff, marker], huge, between, segment(0xc0, frame(640, 480)));
+      expect(readImageHeader(file)).toBeUndefined();
+    }
+  });
+
   it('reads a WebP’s size, lossy, lossless or extended', () => {
     const lossy = riff('VP8 ', [0, 0, 0, 0x9d, 0x01, 0x2a, ...u16le(1280), ...u16le(720)]);
     // The two bits above each 14-bit side of a lossy frame are its scaling.
