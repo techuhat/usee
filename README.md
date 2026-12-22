@@ -11,10 +11,10 @@ smooths the cursor, moves the camera in 3D and sets the picture on a background.
 Built for developers who record demos, tutorials and bug reports.
 
 [![CI](https://github.com/techuhat/usee/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/techuhat/usee/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/techuhat/usee?include_prereleases&label=release&color=ffb23e&labelColor=232a45)](https://github.com/techuhat/usee/releases/latest)
-[![License: MIT](https://img.shields.io/badge/license-MIT-a6aecb?labelColor=232a45)](LICENSE)
-[![Windows 10 and 11](https://img.shields.io/badge/Windows-10_%7C_11-5fd3e8?labelColor=232a45)](#-build-and-run)
-[![Pull requests welcome](https://img.shields.io/badge/PRs-welcome-dc3045?labelColor=232a45)](CONTRIBUTING.md)
+[![Latest release](https://img.shields.io/github/v/release/techuhat/usee?include_prereleases&label=release&color=ffb23e&labelColor=171717)](https://github.com/techuhat/usee/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-ececec?labelColor=171717)](LICENSE)
+[![Windows 10 and 11](https://img.shields.io/badge/Windows-10_%7C_11-ececec?labelColor=171717)](#-build-and-run)
+[![Pull requests welcome](https://img.shields.io/badge/PRs-welcome-ececec?labelColor=171717)](CONTRIBUTING.md)
 
 </div>
 

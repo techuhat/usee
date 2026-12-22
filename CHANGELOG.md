@@ -12,7 +12,7 @@ Notable changes to usee are listed here. The format follows [Keep a Changelog](h
 
 ### Changed
 
-- A new look, drawn in plain greys so that nothing beside your recording tints it, with a typeface to match. It replaces the navy interface and its gradients.
+- A new look, drawn in plain greys so that nothing beside your recording tints it, with a typeface and an icon to match. It replaces the navy interface and its gradients.
 - The editor gives the picture more room. The project's name, undo, redo and Export are in the window's title bar, the panel beside the picture is as tall as the window, and it lists the keyboard shortcuts while nothing is selected.
 - Eleven plain backgrounds, from chalk to black, replace the gradient presets. A plain colour can still run into a second one of your choice, and projects you have keep their background. New projects start on black instead of navy.
 - The cursor and the annotations offer the same six colours. A cursor keeps the colour it has.

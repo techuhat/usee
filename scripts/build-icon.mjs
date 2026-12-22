@@ -4,14 +4,14 @@
  * apps/desktop/build-resources/icon.ico; the large drawing is also the
  * README's mark, docs/images/usee-mark.svg, and the Microsoft Store package
  * takes its images from apps/desktop/build-resources/appx/ (docs/release.md,
- * "Microsoft Store"). The design lives here, in code:
- * the sidebar's mark (a lens ring around the amber tally light) on a
- * squircle plate, redrawn for each size so the small ones keep to the pixel
- * grid instead of being shrunk from the large one.
+ * "Microsoft Store"). The design lives here, in code: the title bar's mark
+ * (a lens ring around the amber tally light) on a squircle plate, in flat
+ * colours, redrawn for each size so the small ones keep to the pixel grid
+ * instead of being shrunk from the large one.
  *
  *   npx electron scripts/build-icon.mjs [--preview <png>]
  */
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,9 +20,13 @@ import { app, BrowserWindow } from 'electron';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SIZES = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256];
 
-const PAPER = '#eef1fb';
+// The app's own colours (styles/tokens.css); the edge keeps the plate visible on a dark taskbar.
+const INK = '#141414';
+const EDGE = '#4a4a4a';
+const LENS = '#f5f5f5';
 const TALLY = '#ffb23e';
-const RULE_STRONG = '#3d4670';
+/** The key art's field: Coral, one of the papers a recording can stand on. */
+const PAPER = '#d9694f';
 
 /**
  * @typedef {object} Geometry
@@ -30,7 +34,6 @@ const RULE_STRONG = '#3d4670';
  * @property {number} ring Radius of the ring's centre line.
  * @property {number} stroke The ring's width.
  * @property {number} dot The tally light's radius.
- * @property {boolean} detail Gradients, glow and the plate's light edge.
  */
 
 /**
@@ -40,7 +43,7 @@ const RULE_STRONG = '#3d4670';
  * @returns {Geometry}
  */
 function geometry(size) {
-  /** @type {Record<number, Omit<Geometry, 'detail'>>} */
+  /** @type {Record<number, Geometry>} */
   const small = {
     16: { margin: 0, ring: 4, stroke: 2, dot: 2 },
     20: { margin: 0, ring: 5, stroke: 2.5, dot: 2.5 },
@@ -49,17 +52,14 @@ function geometry(size) {
     40: { margin: 1, ring: 10, stroke: 3.5, dot: 4.5 },
     48: { margin: 1.5, ring: 11.75, stroke: 4, dot: 5.25 },
   };
-  const placed = small[size];
-  if (placed !== undefined) {
-    return { ...placed, detail: size >= 40 };
-  }
-  return {
-    margin: size / 32,
-    ring: size * 0.224,
-    stroke: size * 0.076,
-    dot: size * 0.088,
-    detail: true,
-  };
+  return (
+    small[size] ?? {
+      margin: size / 32,
+      ring: size * 0.224,
+      stroke: size * 0.076,
+      dot: size * 0.088,
+    }
+  );
 }
 
 /**
@@ -84,110 +84,58 @@ function squircle(origin, extent) {
 
 /** @param {number} size */
 export function iconSvg(size) {
-  const { margin, ring, stroke, dot, detail } = geometry(size);
+  const { margin, ring, stroke, dot } = geometry(size);
   const c = size / 2;
   const plate = squircle(margin, size - 2 * margin);
-  const glass = ring - stroke / 2;
-  const large = size >= 64;
-  const shadow = size / 96;
-
-  // The glass catches the light on its upper left: a short arc, barely there.
-  const reflection = (() => {
-    const radius = glass * 0.7;
-    const from = (205 * Math.PI) / 180;
-    const to = (250 * Math.PI) / 180;
-    const point = (/** @type {number} */ angle) =>
-      `${(c + radius * Math.cos(angle)).toFixed(2)} ${(c + radius * Math.sin(angle)).toFixed(2)}`;
-    return `M${point(from)}A${radius.toFixed(2)} ${radius.toFixed(2)} 0 0 1 ${point(to)}`;
-  })();
-
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">`,
-    '<defs>',
-    `<path id="plate-shape" d="${plate}"/>`,
-    '<clipPath id="plate-clip"><use href="#plate-shape"/></clipPath>',
-    '<linearGradient id="plate" x1="0" y1="0" x2="0" y2="1">',
-    '<stop offset="0" stop-color="#2a3358"/><stop offset="1" stop-color="#141831"/>',
-    '</linearGradient>',
-    '<linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">',
-    '<stop offset="0" stop-color="#ffffff" stop-opacity="0.24"/>',
-    '<stop offset="0.45" stop-color="#ffffff" stop-opacity="0.05"/>',
-    '<stop offset="1" stop-color="#ffffff" stop-opacity="0"/>',
-    '</linearGradient>',
-    '<linearGradient id="ring" x1="0" y1="0" x2="0" y2="1">',
-    `<stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d5dbef"/>`,
-    '</linearGradient>',
-    '<radialGradient id="tally" cx="0.38" cy="0.34" r="0.75">',
-    `<stop offset="0" stop-color="#ffd791"/><stop offset="0.55" stop-color="${TALLY}"/>`,
-    '<stop offset="1" stop-color="#ec9214"/>',
-    '</radialGradient>',
-    // The light is on: a warm halo from the light's edge (0.42 of the halo) out across the glass.
-    '<radialGradient id="glow">',
-    `<stop offset="0.4" stop-color="${TALLY}" stop-opacity="0.42"/>`,
-    `<stop offset="0.68" stop-color="${TALLY}" stop-opacity="0.1"/>`,
-    `<stop offset="1" stop-color="${TALLY}" stop-opacity="0"/>`,
-    '</radialGradient>',
-    `<filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${shadow.toFixed(2)}"/></filter>`,
-    '</defs>',
-    large
-      ? `<use href="#plate-shape" fill="#05060d" opacity="0.5" transform="translate(0 ${shadow.toFixed(2)})" filter="url(#shadow)"/>`
-      : '',
-    '<use href="#plate-shape" fill="url(#plate)"/>',
-    // The plate's edge, inside it: lit from above on large icons, a plain rule on small ones.
-    detail
-      ? `<use href="#plate-shape" fill="none" stroke="url(#edge)" stroke-width="${Math.max(2, size / 64).toFixed(2)}" clip-path="url(#plate-clip)"/>`
-      : `<use href="#plate-shape" fill="none" stroke="${RULE_STRONG}" stroke-width="2" clip-path="url(#plate-clip)"/>`,
-    `<circle cx="${c}" cy="${c}" r="${glass}" fill="#0c1022"/>`,
-    large
-      ? `<path d="${reflection}" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="${(size / 80).toFixed(2)}" stroke-linecap="round"/>`
-      : '',
-    `<circle cx="${c}" cy="${c}" r="${ring}" fill="none" stroke="${detail ? 'url(#ring)' : PAPER}" stroke-width="${stroke}"/>`,
-    detail ? `<circle cx="${c}" cy="${c}" r="${(dot * 2.4).toFixed(2)}" fill="url(#glow)"/>` : '',
-    `<circle cx="${c}" cy="${c}" r="${dot}" fill="${detail ? 'url(#tally)' : TALLY}"/>`,
+    `<clipPath id="plate"><path d="${plate}"/></clipPath>`,
+    // Clipped to the plate, the edge is half as wide as its stroke and keeps the outline sharp.
+    `<path d="${plate}" fill="${INK}" stroke="${EDGE}" stroke-width="${Math.max(2, size / 64).toFixed(2)}" clip-path="url(#plate)"/>`,
+    `<circle cx="${c}" cy="${c}" r="${ring}" fill="none" stroke="${LENS}" stroke-width="${stroke}"/>`,
+    `<circle cx="${c}" cy="${c}" r="${dot}" fill="${TALLY}"/>`,
     '</svg>',
   ].join('');
 }
 
 /**
- * The Store listing's key art: the icon over a deep field with the tally
- * light's glow behind it and, under it, the name, the name and a line on what
- * usee is, or no words at all (the Super hero art may carry no text).
+ * The Store listing's key art: the icon on a sheet of paper and, under it, the
+ * name, the name and a line on what usee is, or no words at all (the Super
+ * hero art may carry no text).
  * @param {number} width
  * @param {number} height
  * @param {number} iconSize
  * @param {'name' | 'tagline' | 'none'} words
+ * @param {string} font The app's typeface, as a data URL: an SVG image can load nothing else.
  */
-function keyArtSvg(width, height, iconSize, words) {
+function keyArtSvg(width, height, iconSize, words, font) {
   const cx = width / 2;
   const name = words === 'none' ? 0 : iconSize * 0.34;
   const line = iconSize * 0.075;
   const block = iconSize + name * 1.15 + (words === 'tagline' ? line * 2.2 : 0);
   const top = (height - block) / 2 - height * 0.02;
   const baseline = top + iconSize + name * 1.1;
-  const font = "'Segoe UI Variable Display', 'Segoe UI', sans-serif";
+  const text = (/** @type {number} */ y, /** @type {string} */ rest) =>
+    `<text x="${cx}" y="${y}" text-anchor="middle" font-family="Onest" fill="${INK}" ${rest}</text>`;
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
-    '<defs>',
-    '<linearGradient id="field" x1="0" y1="0" x2="0" y2="1">',
-    '<stop offset="0" stop-color="#1b2141"/><stop offset="1" stop-color="#0a0d1b"/>',
-    '</linearGradient>',
-    '<radialGradient id="halo">',
-    `<stop offset="0" stop-color="${TALLY}" stop-opacity="0.2"/>`,
-    `<stop offset="0.55" stop-color="${TALLY}" stop-opacity="0.05"/>`,
-    `<stop offset="1" stop-color="${TALLY}" stop-opacity="0"/>`,
-    '</radialGradient>',
-    '</defs>',
-    `<rect width="${width}" height="${height}" fill="url(#field)"/>`,
-    `<circle cx="${cx}" cy="${top + iconSize / 2}" r="${iconSize * 0.95}" fill="url(#halo)"/>`,
+    `<style>@font-face{font-family:Onest;font-weight:100 900;src:url(${font}) format("woff2")}</style>`,
+    `<rect width="${width}" height="${height}" fill="${PAPER}"/>`,
     iconSvg(iconSize).replace(
       '<svg xmlns="http://www.w3.org/2000/svg" ',
       `<svg x="${cx - iconSize / 2}" y="${top}" `,
     ),
     words === 'none'
       ? ''
-      : `<text x="${cx}" y="${baseline}" text-anchor="middle" font-family="${font}" font-weight="600" font-size="${name}" letter-spacing="${-name * 0.02}" fill="${PAPER}">usee</text>`,
+      : text(
+          baseline,
+          `font-weight="650" font-size="${name}" letter-spacing="${-name * 0.035}">usee`,
+        ),
     words === 'tagline'
-      ? `<text x="${cx}" y="${baseline + line * 2}" text-anchor="middle" font-family="${font}" font-size="${line}" fill="#aab3d6">Screen recorder and editor for Windows</text>`
+      ? text(
+          baseline + line * 2,
+          `font-weight="550" font-size="${line}">Screen recorder and editor for Windows`,
+        )
       : '',
     '</svg>',
   ].join('');
@@ -313,13 +261,16 @@ async function main() {
   // and the 16:9 Super hero art shown with the trailer, with the icon clear
   // of the bottom third, which the Store may cover with a gradient.
   const store = path.join(root, 'docs', 'store');
+  const fonts = path.join(root, 'apps', 'desktop', 'src', 'renderer', 'styles', 'fonts');
+  const onest = await readFile(path.join(fonts, 'onest-latin-wght-normal.woff2'), 'base64');
   await writeFile(path.join(store, 'app-tile-300.png'), await rasterize(300));
   for (const [file, width, height, iconSize, words] of /** @type {const} */ ([
     ['box-art-2160.png', 2160, 2160, 900, 'name'],
     ['poster-art-1440x2160.png', 1440, 2160, 720, 'tagline'],
     ['super-hero-art-3840x2160.png', 3840, 2160, 720, 'none'],
   ])) {
-    const svg = keyArtSvg(width, height, iconSize, words);
+    const font = `data:font/woff2;base64,${onest}`;
+    const svg = keyArtSvg(width, height, iconSize, words, font);
     await writeFile(path.join(store, file), await rasterizeSvg(svg, width, height));
   }
 

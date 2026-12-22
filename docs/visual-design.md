@@ -50,6 +50,10 @@ Two things to know before changing a colour:
 
 The app draws its own title bar, 48 px high, and Windows draws its caption buttons over the right end of it (`main/main-window.ts`). The page names the bar's colour in `<meta name="theme-color">`, and main repaints the caption buttons when it changes. `WINDOW_GROUND` and `TITLE_BAR_HEIGHT` in `@usee/contracts` are the two values both sides share. No control may lie under the caption buttons, which test pictures do not show.
 
+## The icon
+
+`scripts/build-icon.mjs` draws the icon in code for every size Windows asks for: the light theme's mark, an ink plate with a white lens ring and the tally light, in flat colours. A thin grey edge keeps the plate visible on a dark taskbar. The Store's key art is the icon on Coral paper.
+
 ## What the tests keep
 
 - `tests/integration/design-tokens.test.ts` reads `tokens.css` and checks the contrast of every pair of words and surface in both themes, that greys have no hue, and that the ground and the title bar's height match what main uses.

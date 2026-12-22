@@ -218,7 +218,7 @@ await build({
       publisherDisplayName: store.publisherDisplayName,
       displayName: store.displayName,
       applicationId: 'usee',
-      backgroundColor: '#141831',
+      backgroundColor: '#141414',
       languages: ['en-US'],
       // runFullTrust, which every desktop app needs, and the microphone a
       // recording may use. Capture needs nothing more: the host records
