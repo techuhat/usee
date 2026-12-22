@@ -57,7 +57,7 @@ You can also get the installer from the [latest release](https://github.com/tech
   <tr>
     <td valign="top">
       <b>🎨 Canvas</b><br>
-      Solid or gradient backgrounds, or the recording itself blurred behind the picture. Padding, rounded corners, shadow, aspect ratios and motion blur.
+      A solid colour, a gradient, your own image or the recording itself, blurred, behind the picture. Padding, rounded corners, shadow, aspect ratios and motion blur.
     </td>
     <td valign="top">
       <b>✏️ Annotations</b><br>
@@ -111,7 +111,7 @@ npm run dev            # starts usee in development mode
 
 ## 🗺️ Roadmap
 
-Coming next, in this order: image backgrounds, more annotations (shapes, callouts, a magnifier, spotlights, motion), cursor styles and click sounds, per-clip volume and background music, GIF and more export sizes, and named presets.
+Coming next, in this order: more annotations (shapes, callouts, a magnifier, spotlights, motion), cursor styles and click sounds, per-clip volume and background music, GIF and more export sizes, and named presets.
 
 Webcam, captions, noise reduction and anything that reads keystrokes each wait for a privacy and licence review first. [docs/roadmap.md](docs/roadmap.md) lists every feature and where it stands.
 

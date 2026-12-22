@@ -45,7 +45,7 @@ Edit
 • Automatic zoom on clicks and where the pointer rests, and zooms of your own
 • 3D camera moves: presets, drag to turn, and a lens setting
 • A smooth cursor with its own size, colour, click effects and a spotlight
-• Backgrounds (solid, gradient or a blur of the recording), padding, rounded corners, shadow and aspect ratios
+• Backgrounds (solid, gradient, your own image or a blur of the recording), padding, rounded corners, shadow and aspect ratios
 • Words, arrows and boxes, and blur for anything private
 • A timeline with split, trim, speed changes, undo and redo
 

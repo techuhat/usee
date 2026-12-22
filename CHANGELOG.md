@@ -4,6 +4,14 @@ Notable changes to usee are listed here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+
+- An image behind the recording: choose a PNG, JPEG or WebP picture in the Canvas panel and show it sharp or blurred. The project keeps its own copy, so you can move or delete the file.
+
+### Changed
+
+- Opening a project saves it in a new format, version 12, which usee 0.1.3 and older cannot open.
+
 ### Fixed
 
 - Exporting a recording that this computer cannot decode in order, only seek through, no longer fails now and then with "A video frame could not be rendered", and no longer shows some frames late.
