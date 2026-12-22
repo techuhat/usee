@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-import type { ProjectSnapshot } from '@usee/contracts';
+import { MAX_THUMBNAIL_BYTES, type ProjectSnapshot } from '@usee/contracts';
 
 import type { ThumbnailRequest, ThumbnailResponse } from './thumbnail-worker';
 
@@ -49,6 +49,7 @@ export function useProjectThumbnail(
     worker.postMessage({
       mediaUrl: asset.mediaUrl,
       atUs: Math.min(THUMBNAIL_AT_US, asset.durationUs / 2),
+      maxBytes: MAX_THUMBNAIL_BYTES,
     } satisfies ThumbnailRequest);
     return () => {
       stopped = true;

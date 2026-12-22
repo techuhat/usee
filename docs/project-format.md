@@ -78,7 +78,7 @@ A recording made with pointer tracking keeps its raw pointer stream as the sessi
 
 ## Derived artifacts
 
-`derived/thumbnail.jpg` is the project's picture in the project list: a JPEG of at most 120 000 bytes, 320 × 180, of its first recording a second in (or halfway through a shorter one), letterboxed. The editor makes it in the background when it opens a project the list shows without one; a missing or invalid file only means the list shows a placeholder.
+`derived/thumbnail.jpg` is the project's picture in the project list: a JPEG of at most 120 000 bytes, 640 × 360 (320 × 180 before v0.1.4; the list takes either), of its first recording a second in (or halfway through a shorter one), letterboxed. The editor makes it in the background when it opens a project the list shows without one; a missing or invalid file only means the list shows a placeholder.
 
 `derived/picture-changes/<asset id>.json` holds where a recording's picture changed, as the editor read it (`packages/project-format/src/picture-changes.ts`): `format` `usee.picture-changes`, `version` 1, `producer`, `algorithm` `cell-luma-v1`, `sampleIntervalUs` (100 000), `generatedAt`, and `changes`, each a time in the recording and a box normalized to its frame (`x` and `y` its centre, `w`, `h`). A recording's media never changes, so its asset ID names the input. A missing or invalid file only means the camera plans without it and the editor reads the picture again.
 

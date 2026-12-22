@@ -36,7 +36,7 @@ export const projectSummarySchema = z
   })
   .readonly();
 
-/** At most this many bytes of JPEG: a 320 x 180 picture needs far fewer. */
+/** At most this many bytes of JPEG: a 640 x 360 picture of a screen needs fewer. */
 export const MAX_THUMBNAIL_BYTES = 120_000;
 
 export const saveProjectThumbnailRequestSchema = z
