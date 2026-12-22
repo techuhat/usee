@@ -65,6 +65,20 @@ describe('the settings manager', () => {
     expect(projectLooksFrom(reloaded.current()).autoZoom.turn3d).toBe(0.6);
   });
 
+  it('starts a recording without a background on the canvas of today', () => {
+    const { newProjects } = DEFAULT_APP_SETTINGS;
+    // As an earlier version saved it, when its default canvas was navy.
+    const canvas = {
+      ...newProjects.canvas,
+      background: { kind: 'solid', color: '#0b1020' },
+    } as const;
+    const looks = projectLooksFrom({
+      ...DEFAULT_APP_SETTINGS,
+      newProjects: { ...newProjects, canvas },
+    });
+    expect(looks.canvas).toEqual(newProjects.canvas);
+  });
+
   it('keeps every change when several arrive together', async () => {
     const settings = await load();
     const recording = { frameRate: 30, trackPointer: false, includeCursor: true } as const;

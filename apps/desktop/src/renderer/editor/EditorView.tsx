@@ -5,6 +5,7 @@ import {
   asAssetId,
   asEffectId,
   asTimestampUs,
+  WINDOW_GROUND,
   type ClipId,
   type CanvasStyleDto,
   type CursorSettingsDto,
@@ -15,27 +16,28 @@ import { cursorAt, pointerTimeOrigin, presetKeyframes, type CameraPreset } from 
 
 import { messageFor } from '../messages';
 import type { SettingsStore } from '../settings/settings-store';
-import { autoZoomBars } from './auto-zoom';
+import { autoZoomBars, type AutoZoomBar } from './auto-zoom';
 import { AutoZoomInspector, AutoZoomPanel } from './AutoZoomPanel';
-import { CameraMoveButtons, DEFAULT_CAMERA_MOVE } from './camera-moves';
+import { CameraMoveButtons } from './camera-moves';
 import { CanvasPanel } from './CanvasPanel';
 import { ClipPanel } from './ClipPanel';
 import { CursorPanel } from './CursorPanel';
-import { draggedEffect, newAnnotation, newBlur, newZoom } from './effect-editing';
+import { EditorToolbar, type AddedEffect } from './EditorToolbar';
+import { draggedEffect, effectName, newAnnotation, newBlur, newZoom } from './effect-editing';
 import { EffectInspector } from './EffectInspector';
 import { ExportPanel } from './ExportPanel';
 import type { PlaybackStore } from './playback-store';
 import { Player } from './Player';
 import { AnnotationEditor, BlurMaskEditor, ZoomFrameEditor } from './PreviewOverlays';
 import type { ProjectStore } from './project-store';
-import { formatTimecode } from './timecode';
+import { EDITOR_SHORTCUTS, ShortcutList } from './shortcuts';
 import { Timeline, type EffectEdge } from './Timeline';
 import { useBackgroundImage } from './use-background-image';
 import { useCursorPaths } from './use-cursor-paths';
 import { useFilmstrips } from './use-filmstrips';
 import { usePictureAnalysis } from './use-picture-analysis';
 import { useProjectThumbnail } from './use-project-thumbnail';
-import { arrowTo, Icon, type IconName } from './ui';
+import { arrowTo, Icon, Section, type IconName } from './ui';
 import {
   clamp,
   clipAt,
@@ -54,6 +56,12 @@ interface EffectSelection {
 }
 
 type InspectorTab = 'edit' | 'canvas' | 'cursor' | 'camera';
+
+/** Why a command did nothing, and what to do instead; each one shows for a while. */
+interface Hint {
+  readonly text: string;
+}
+const HINT_MS = 6_000;
 
 /** The inspector's tabs: what is selected, then the project-wide looks. */
 const INSPECTOR_TABS: readonly {
@@ -82,6 +90,21 @@ function findEffect(
   return clip === undefined || effect === undefined ? undefined : { clip, effect };
 }
 
+/** What Delete does to what is selected, as its button says it; undefined with nothing to do. */
+function removeLabel(
+  effect: EffectDto | undefined,
+  autoBar: AutoZoomBar | undefined,
+  clip: SnapshotClip | undefined,
+): string | undefined {
+  if (effect !== undefined) {
+    return `Delete ${effectName(effect).toLowerCase()}`;
+  }
+  if (autoBar !== undefined) {
+    return autoBar.disabled ? undefined : 'Turn off automatic zoom';
+  }
+  return clip === undefined ? undefined : 'Delete clip';
+}
+
 function SaveStatus({
   project,
   onRetry,
@@ -104,30 +127,17 @@ function SaveStatus({
       );
     case 'failed':
       return (
-        <p className="save-status save-failed" role="alert" data-testid="save-status">
-          Not saved.{' '}
-          {project.saveError === null ? '' : messageFor(project.saveError.userMessageKey)}{' '}
+        <div className="save-status save-failed" role="alert" data-testid="save-status">
+          <p>
+            Not saved.{' '}
+            {project.saveError === null ? '' : messageFor(project.saveError.userMessageKey)}
+          </p>
           <button type="button" onClick={onRetry}>
             Try again
           </button>
-        </p>
+        </div>
       );
   }
-}
-
-function Timecode({
-  playback,
-  durationUs,
-}: {
-  readonly playback: PlaybackStore;
-  readonly durationUs: number;
-}) {
-  const playheadUs = useStore(playback, (state) => state.playheadUs);
-  return (
-    <p className="timecode" data-testid="timecode">
-      {formatTimecode(playheadUs)} / {formatTimecode(durationUs)}
-    </p>
-  );
 }
 
 /**
@@ -151,37 +161,41 @@ export function EditorView({
   const error = useStore(store, (state) => state.error);
   const waveforms = useStore(store, (state) => state.waveforms);
   const pointerTracks = useStore(store, (state) => state.pointerTracks);
-  const playing = useStore(playback, (state) => state.playing);
   const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
   const [selectedEffect, setSelectedEffect] = useState<EffectSelection | null>(null);
   const [selectedAuto, setSelectedAuto] = useState<{ clipId: string; zoomId: string } | null>(null);
-  const [hint, setHint] = useState<string | null>(null);
-  const [tab, setTab] = useState<InspectorTab>('edit');
+  const [hint, setHint] = useState<Hint | null>(null);
+  // Nothing is selected yet, so the editor opens on what changes the whole picture.
+  const [tab, setTab] = useState<InspectorTab>('canvas');
+
+  useEffect(() => {
+    if (hint === null) {
+      return;
+    }
+    const timer = setTimeout(() => setHint(null), HINT_MS);
+    return () => clearTimeout(timer);
+  }, [hint]);
 
   // One selection at a time: a clip, an effect or a generated zoom.
-  const selectClip = (clipId: string | null) => {
+  const deselect = () => {
+    setSelectedClipId(null);
+    setSelectedEffect(null);
+    setSelectedAuto(null);
+  };
+  const selectClip = (clipId: string) => {
+    deselect();
     setSelectedClipId(clipId);
-    if (clipId !== null) {
-      setTab('edit');
-      setSelectedEffect(null);
-      setSelectedAuto(null);
-    }
+    setTab('edit');
   };
-  const selectEffect = (selection: EffectSelection | null) => {
+  const selectEffect = (selection: EffectSelection) => {
+    deselect();
     setSelectedEffect(selection);
-    if (selection !== null) {
-      setTab('edit');
-      setSelectedClipId(null);
-      setSelectedAuto(null);
-    }
+    setTab('edit');
   };
-  const selectAuto = (selection: { clipId: string; zoomId: string } | null) => {
+  const selectAuto = (selection: { clipId: string; zoomId: string }) => {
+    deselect();
     setSelectedAuto(selection);
-    if (selection !== null) {
-      setTab('edit');
-      setSelectedClipId(null);
-      setSelectedEffect(null);
-    }
+    setTab('edit');
   };
 
   // The timeline shows each recording's keyframes, read in the background.
@@ -311,7 +325,7 @@ export function EditorView({
         ? selected
         : clipAt(previewTrack(project), playheadUs);
     if (clip === undefined) {
-      setHint('Move the playhead over a clip to split it.');
+      setHint({ text: 'Move the playhead over a clip to split it.' });
       return;
     }
     setHint(null);
@@ -338,14 +352,14 @@ export function EditorView({
    * Adds a zoom (toward the cursor, with a 3D move if one is named), a blur or
    * an annotation at the playhead, and selects it.
    */
-  const addEffect = (kind: 'zoom' | 'blur' | 'annotation', move?: CameraPreset) => {
+  const addEffect = (kind: AddedEffect, move?: CameraPreset) => {
     if (project === null) {
       return;
     }
     const { playheadUs, setPlaying } = playback.getState();
     const clip = clipAt(previewTrack(project), playheadUs);
     if (clip === undefined) {
-      setHint('Move the playhead over a clip to add an effect there.');
+      setHint({ text: 'Move the playhead over a clip to add an effect there.' });
       return;
     }
     setHint(null);
@@ -456,7 +470,7 @@ export function EditorView({
     }
     const clip = targetClip();
     if (clip === undefined) {
-      setHint('Select a clip to delete it.');
+      setHint({ text: 'Select a clip to delete it.' });
       return;
     }
     setHint(null);
@@ -481,7 +495,9 @@ export function EditorView({
     const clip = project === null ? undefined : findClip(project, selectedClipId);
     const { playheadUs } = playback.getState();
     if (clip === undefined || playheadUs <= clip.timelineStartUs || playheadUs >= clipEndUs(clip)) {
-      setHint('Select a clip and put the playhead inside it to trim to the playhead.');
+      setHint({
+        text: 'Select a clip and put the playhead inside it to trim to the playhead.',
+      });
       return;
     }
     setHint(null);
@@ -546,9 +562,7 @@ export function EditorView({
           shortcuts.addEffect('annotation');
           return;
         case 'Escape':
-          setSelectedClipId(null);
-          setSelectedEffect(null);
-          setSelectedAuto(null);
+          deselect();
           return;
         case 'Delete':
         case 'Backspace':
@@ -608,252 +622,63 @@ export function EditorView({
 
   return (
     <section className="editor" aria-labelledby="editor-title">
-      <header className="editor-header">
+      <meta name="theme-color" content={WINDOW_GROUND.dark} />
+      <header className="title-bar editor-bar">
         <button type="button" className="ghost back" onClick={() => void store.getState().close()}>
           <Icon name="back" />
           {backLabel}
         </button>
         <h2 id="editor-title">{project.title}</h2>
         <SaveStatus project={project} onRetry={() => void store.getState().save()} />
-        <div className="actions">
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="Undo"
-            title="Undo (Ctrl+Z)"
-            onClick={() => void store.getState().undo()}
-            disabled={!project.canUndo}
-            aria-keyshortcuts="Control+Z"
-          >
-            <Icon name="undo" />
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="Redo"
-            title="Redo (Ctrl+Shift+Z)"
-            onClick={() => void store.getState().redo()}
-            disabled={!project.canRedo}
-            aria-keyshortcuts="Control+Shift+Z"
-          >
-            <Icon name="redo" />
-          </button>
-          <ExportPanel settings={settings} />
-        </div>
-      </header>
-
-      <div className="editor-body">
-        <div className="player-area">
-          <Player
-            project={project}
-            playback={playback}
-            cursorPaths={cursorPaths}
-            backgroundImage={backgroundImage === 'failed' ? undefined : backgroundImage}
-            fullFrame={editing !== undefined}
-          >
-            {overlay}
-          </Player>
-        </div>
-        <aside className="inspector" aria-label="Inspector">
-          <div
-            className="inspector-tabs"
-            role="tablist"
-            aria-label="Settings"
-            onKeyDown={(event) =>
-              arrowTo(
-                event,
-                INSPECTOR_TABS.map(({ id }) => id),
-                tab,
-                setTab,
-                '[aria-selected="true"]',
-              )
-            }
-          >
-            {INSPECTOR_TABS.map(({ id, label, icon }) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                id={`tab-${id}`}
-                aria-selected={tab === id}
-                aria-controls="inspector-panel"
-                tabIndex={tab === id ? 0 : -1}
-                className={tab === id ? 'inspector-tab selected' : 'inspector-tab'}
-                onClick={() => setTab(id)}
-              >
-                <Icon name={icon} />
-                <span>{label}</span>
-              </button>
-            ))}
-          </div>
-          <div
-            className="inspector-panel"
-            role="tabpanel"
-            id="inspector-panel"
-            aria-labelledby={`tab-${tab}`}
-          >
-            {tab === 'edit' &&
-              (editing !== undefined ? (
-                <EffectInspector
-                  effect={editing.effect}
-                  clip={editing.clip}
-                  playback={playback}
-                  toleranceUs={toleranceUs}
-                  onChange={(effect) => updateEffect(editing.clip.id, effect)}
-                  onRemove={removeEffect}
-                />
-              ) : autoBar !== undefined ? (
-                <AutoZoomInspector
-                  bar={autoBar}
-                  onToggle={(enabled) => setGeneratedZoom(autoBar.zoom.id, enabled)}
-                  onTakeOver={takeOverAuto}
-                />
-              ) : selectedClip !== undefined ? (
-                <ClipPanel
-                  clip={selectedClip}
-                  onSpeed={(speed) =>
-                    void store
-                      .getState()
-                      .edit({ type: 'set-clip-speed', clipId: selectedClip.id, speed })
-                  }
-                />
-              ) : (
-                <div className="empty-state">
-                  <p>Nothing selected</p>
-                  <p className="field-note">
-                    Select a clip or an effect on the timeline to change it, or add a zoom (Z), a
-                    blur (B) or an annotation (T) at the playhead.
-                  </p>
-                </div>
-              ))}
-            {tab === 'canvas' && (
-              <CanvasPanel
-                style={project.canvas}
-                images={project.images}
-                imageFailed={backgroundImage === 'failed'}
-                onChange={setCanvas}
-                onChooseImage={() => void store.getState().chooseBackgroundImage()}
-              />
-            )}
-            {tab === 'cursor' && (
-              <CursorPanel
-                settings={project.cursor}
-                hasPointer={project.hasPointer}
-                onChange={setCursor}
-              />
-            )}
-            {tab === 'camera' && (
-              <AutoZoomPanel
-                moves={
-                  <CameraMoveButtons
-                    onApply={(move) => {
-                      if (editing?.effect.kind === 'zoom') {
-                        const zoom = editing.effect;
-                        updateEffect(editing.clip.id, {
-                          ...zoom,
-                          poses: presetKeyframes(zoom, move),
-                        });
-                      } else {
-                        addEffect('zoom', move);
-                      }
-                    }}
-                  />
-                }
-                movesNote={
-                  editing?.effect.kind === 'zoom'
-                    ? 'Each writes the selected zoom’s keyframes in one step; change any of them after.'
-                    : 'Each adds a zoom with that move at the playhead; select it to aim and fine-tune it.'
-                }
-                settings={project.autoZoom}
-                zoomCount={new Set(autoBars.map((bar) => bar.zoom.id)).size}
-                hasPointer={project.hasPointer}
-                pictureFocus={pictureFocus}
-                picture={picture}
-                onPictureFocus={(on) =>
-                  void settings.getState().update({ analysis: { pictureFocus: on } })
-                }
-                onChange={(settings) =>
-                  void store.getState().edit({ type: 'set-auto-zoom', ...settings })
-                }
-              />
-            )}
-          </div>
-        </aside>
-      </div>
-
-      <div className="editor-toolbar">
         <button
           type="button"
-          className="play-button"
-          onClick={togglePlay}
-          aria-label={playing ? 'Pause' : 'Play'}
-          title={playing ? 'Pause (Space)' : 'Play (Space)'}
-          aria-keyshortcuts="Space"
+          className="ghost icon-button"
+          aria-label="Undo"
+          title="Undo (Ctrl+Z)"
+          onClick={() => void store.getState().undo()}
+          disabled={!project.canUndo}
+          aria-keyshortcuts="Control+Z"
         >
-          <Icon name={playing ? 'pause' : 'play'} />
+          <Icon name="undo" />
         </button>
-        <Timecode playback={playback} durationUs={project.durationUs} />
-        <div className="tool-group" role="group" aria-label="Edit at the playhead">
-          <button
-            type="button"
-            className="tool"
-            onClick={() => addEffect('zoom')}
-            aria-keyshortcuts="Z"
-            title="Add a zoom at the playhead (Z)"
-          >
-            <Icon name="zoom" />
-            Add zoom
-          </button>
-          <button
-            type="button"
-            className="tool tool-3d"
-            onClick={() => addEffect('zoom', DEFAULT_CAMERA_MOVE)}
-            title="Add a zoom that swings in 3D at the playhead; the 3D camera tab has more moves"
-          >
-            <Icon name="cube" />
-            Add 3D zoom
-          </button>
-          <button
-            type="button"
-            className="tool"
-            onClick={() => addEffect('blur')}
-            aria-keyshortcuts="B"
-            title="Add a blur at the playhead (B)"
-          >
-            <Icon name="blur" />
-            Add blur
-          </button>
-          <button
-            type="button"
-            className="tool"
-            onClick={() => addEffect('annotation')}
-            aria-keyshortcuts="T"
-            title="Add words, an arrow or a box at the playhead (T)"
-          >
-            <Icon name="text" />
-            Annotate
-          </button>
-          <button
-            type="button"
-            className="tool"
-            onClick={split}
-            aria-keyshortcuts="S"
-            title="Split the clip at the playhead (S)"
-          >
-            <Icon name="split" />
-            Split
-          </button>
-          <button
-            type="button"
-            className="tool danger"
-            onClick={remove}
-            disabled={selectedClip === undefined}
-            aria-keyshortcuts="Delete"
-            title="Delete the selected clip (Delete)"
-          >
-            <Icon name="trash" />
-            Delete clip
-          </button>
+        <button
+          type="button"
+          className="ghost icon-button"
+          aria-label="Redo"
+          title="Redo (Ctrl+Shift+Z)"
+          onClick={() => void store.getState().redo()}
+          disabled={!project.canRedo}
+          aria-keyshortcuts="Control+Shift+Z"
+        >
+          <Icon name="redo" />
+        </button>
+        <ExportPanel settings={settings} />
+      </header>
+
+      <div className="stage">
+        <Player
+          project={project}
+          playback={playback}
+          cursorPaths={cursorPaths}
+          backgroundImage={backgroundImage === 'failed' ? undefined : backgroundImage}
+          fullFrame={editing !== undefined}
+        >
+          {overlay}
+        </Player>
+        {/* What went wrong or why nothing happened, over the picture so it never moves it. */}
+        <div className="stage-messages">
+          {error !== undefined && (
+            <div className="alert" role="alert">
+              <p>
+                {messageFor(error.userMessageKey)}{' '}
+                <span className="support">Support reference: {error.correlationId}</span>
+              </p>
+              <button type="button" onClick={() => store.getState().dismissError()}>
+                Dismiss
+              </button>
+            </div>
+          )}
+          <div role="status">{hint !== null && <p className="hint">{hint.text}</p>}</div>
         </div>
       </div>
 
@@ -862,8 +687,21 @@ export function EditorView({
         playback={playback}
         waveforms={waveforms}
         filmstrips={filmstrips}
+        toolbar={(zoomButtons) => (
+          <EditorToolbar
+            playback={playback}
+            durationUs={project.durationUs}
+            onTogglePlay={togglePlay}
+            onAdd={addEffect}
+            onSplit={split}
+            removeLabel={removeLabel(editing?.effect, autoBar, selectedClip)}
+            onRemove={remove}
+            zoomButtons={zoomButtons}
+          />
+        )}
         selectedClipId={selectedClip?.id ?? null}
         onSelect={selectClip}
+        onDeselect={deselect}
         onTrim={trim}
         selectedEffectId={editing?.effect.id ?? null}
         onSelectEffect={selectEffect}
@@ -872,18 +710,132 @@ export function EditorView({
         onSelectAutoZoom={selectAuto}
       />
 
-      <p className="editor-hint">
-        {hint ??
-          'Space plays · S splits at the playhead · Z adds a zoom, B a blur, T an annotation · Delete removes what is selected · drag an edge, or [ and ], to trim · ← → step a frame · Ctrl + wheel zooms the timeline'}
-      </p>
-      {error !== undefined && (
-        <p className="status status-error" role="alert">
-          {messageFor(error.userMessageKey)} Support reference: {error.correlationId}{' '}
-          <button type="button" onClick={() => store.getState().dismissError()}>
-            Dismiss
-          </button>
-        </p>
-      )}
+      <aside className="inspector" aria-label="Inspector">
+        <div
+          className="inspector-tabs"
+          role="tablist"
+          aria-label="Settings"
+          onKeyDown={(event) =>
+            arrowTo(
+              event,
+              INSPECTOR_TABS.map(({ id }) => id),
+              tab,
+              setTab,
+              '[aria-selected="true"]',
+            )
+          }
+        >
+          {INSPECTOR_TABS.map(({ id, label, icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`tab-${id}`}
+              aria-selected={tab === id}
+              aria-controls="inspector-panel"
+              tabIndex={tab === id ? 0 : -1}
+              className="inspector-tab"
+              onClick={() => setTab(id)}
+            >
+              <Icon name={icon} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+        <div
+          className="inspector-panel"
+          role="tabpanel"
+          id="inspector-panel"
+          aria-labelledby={`tab-${tab}`}
+        >
+          {tab === 'edit' &&
+            (editing !== undefined ? (
+              <EffectInspector
+                effect={editing.effect}
+                clip={editing.clip}
+                playback={playback}
+                toleranceUs={toleranceUs}
+                onChange={(effect) => updateEffect(editing.clip.id, effect)}
+                onRemove={removeEffect}
+              />
+            ) : autoBar !== undefined ? (
+              <AutoZoomInspector
+                bar={autoBar}
+                onToggle={(enabled) => setGeneratedZoom(autoBar.zoom.id, enabled)}
+                onTakeOver={takeOverAuto}
+              />
+            ) : selectedClip !== undefined ? (
+              <ClipPanel
+                clip={selectedClip}
+                onSpeed={(speed) =>
+                  void store
+                    .getState()
+                    .edit({ type: 'set-clip-speed', clipId: selectedClip.id, speed })
+                }
+              />
+            ) : (
+              <div className="inspector-body">
+                <Section title="Nothing selected">
+                  <p className="note">Select a clip or an effect on the timeline to change it.</p>
+                </Section>
+                <Section title="Keyboard shortcuts">
+                  <ShortcutList shortcuts={EDITOR_SHORTCUTS} />
+                </Section>
+              </div>
+            ))}
+          {tab === 'canvas' && (
+            <CanvasPanel
+              style={project.canvas}
+              images={project.images}
+              imageFailed={backgroundImage === 'failed'}
+              onChange={setCanvas}
+              onChooseImage={() => void store.getState().chooseBackgroundImage()}
+            />
+          )}
+          {tab === 'cursor' && (
+            <CursorPanel
+              settings={project.cursor}
+              hasPointer={project.hasPointer}
+              onChange={setCursor}
+            />
+          )}
+          {tab === 'camera' && (
+            <AutoZoomPanel
+              moves={
+                <CameraMoveButtons
+                  onApply={(move) => {
+                    if (editing?.effect.kind === 'zoom') {
+                      const zoom = editing.effect;
+                      updateEffect(editing.clip.id, {
+                        ...zoom,
+                        poses: presetKeyframes(zoom, move),
+                      });
+                    } else {
+                      addEffect('zoom', move);
+                    }
+                  }}
+                />
+              }
+              movesNote={
+                editing?.effect.kind === 'zoom'
+                  ? 'Each writes the selected zoom’s keyframes in one step; change any of them after.'
+                  : 'Each adds a zoom with that move at the playhead; select it to aim and fine-tune it.'
+              }
+              settings={project.autoZoom}
+              zoomCount={new Set(autoBars.map((bar) => bar.zoom.id)).size}
+              hasPointer={project.hasPointer}
+              pictureFocus={pictureFocus}
+              picture={picture}
+              onPictureFocus={(on) =>
+                void settings.getState().update({ analysis: { pictureFocus: on } })
+              }
+              onChange={(settings) =>
+                void store.getState().edit({ type: 'set-auto-zoom', ...settings })
+              }
+            />
+          )}
+        </div>
+      </aside>
     </section>
   );
 }

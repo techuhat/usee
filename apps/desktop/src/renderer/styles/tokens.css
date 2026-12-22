@@ -1,0 +1,106 @@
+/*
+ * usee's type, colours, shapes and motion (docs/visual-design.md). The interface's
+ * colours live only here and every other sheet names the role it needs, except
+ * where it draws: a scene, or what lies over a recording.
+ */
+
+/* Onest, SIL Open Font License 1.1 (fonts/OFL.txt). */
+@font-face {
+  font-family: 'Onest';
+  font-style: normal;
+  font-weight: 100 900;
+  src: url('./fonts/onest-latin-ext-wght-normal.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Onest';
+  font-style: normal;
+  font-weight: 100 900;
+  src: url('./fonts/onest-latin-wght-normal.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  /* Light and dark follow Windows; the editor and the recording windows ask for dark. */
+  color-scheme: light dark;
+
+  /*
+   * Greys without a hue, as in a grading room, so nothing beside a picture tints
+   * it. From the furthest back to the closest.
+   */
+  --stage: light-dark(#e4e4e4, #0e0e0e);
+  --ground: light-dark(#f5f5f5, #171717);
+  --surface: light-dark(#ffffff, #212121);
+  --control: light-dark(#ececec, #2f2f2f);
+  --control-hover: light-dark(#e1e1e1, #3a3a3a);
+  --thumb: light-dark(#ffffff, #4a4a4a);
+  --line: light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 9%));
+  --edge: light-dark(rgb(0 0 0 / 16%), rgb(255 255 255 / 18%));
+
+  /* Ink: the words, and the fill of what is on, chosen or the next step. */
+  --ink: light-dark(#141414, #f3f3f3);
+  --ink-2: light-dark(#5b5b5b, #a9a9a9);
+  --on-ink: light-dark(#ffffff, #141414);
+
+  /* The tally light: what is selected in the picture and on the timeline, and nothing else. */
+  --tally: #ffb23e;
+  --on-tally: #141414;
+
+  /* Recording, and nothing else. `--live` is the same red as a light or as words. */
+  --record: #d93223;
+  --record-hover: #c22a1d;
+  --on-record: #ffffff;
+  --live: light-dark(#c22a1d, #ff6b5a);
+
+  --error: light-dark(#b3261e, #ffa296);
+  --error-wash: light-dark(#fbe9e7, #38221f);
+
+  /* What sits on the timeline, told apart by paper colours that carry their own text. */
+  --bar-zoom: #7c8450;
+  --on-bar-zoom: #12140a;
+  --bar-blur: #8a5672;
+  --on-bar-blur: #ffffff;
+  --bar-note: #d9694f;
+  --on-bar-note: #1f0b06;
+
+  /* Depth is a shadow, never a glow. */
+  --lift: 0 1px 2px rgb(0 0 0 / 16%);
+  --float: 0 1.125rem 3rem light-dark(rgb(0 0 0 / 18%), rgb(0 0 0 / 50%));
+
+  /* One family. Numbers that change or line up add `tabular-nums` where they are used. */
+  --font: 'Onest', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --type-page: 620 1.75rem / 1.2 var(--font);
+  --type-panel: 620 1.3125rem / 1.25 var(--font);
+  --type-section: 620 1.125rem / 1.3 var(--font);
+  --type-group: 620 0.875rem / 1.4 var(--font);
+  --type-body: 450 0.875rem / 1.45 var(--font);
+  --type-label: 550 0.875rem / 1.3 var(--font);
+  --type-note: 450 0.8125rem / 1.45 var(--font);
+  --type-small: 550 0.75rem / 1.3 var(--font);
+
+  /* Corners, larger on what holds more. Those marked `corner-shape: squircle` need the extra. */
+  --round-panel: 2rem;
+  --round-popup: 1.375rem;
+  --round-tile: 1.125rem;
+  --round-control: 0.875rem;
+  --round-inner: 0.6875rem;
+  --round-full: 99px;
+
+  /* The app's own title bar, as tall as the caption buttons Windows draws over it. */
+  --title-bar: 3rem;
+
+  /*
+   * One width for every page, so nothing jumps from one to the next: as wide as
+   * lets the whole of Home fit the window's height (styles/home.css).
+   */
+  --page-width: clamp(54rem, calc((100dvh - 4.75rem) / 0.703), 88rem);
+
+  --quick: 140ms ease-out;
+  --settle: 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}

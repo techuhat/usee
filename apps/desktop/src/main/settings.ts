@@ -152,6 +152,8 @@ export function projectLooksFrom(settings: AppSettings): ProjectLooks {
       scale: zoomScale,
       ...(turn3d > 0 ? { turn3d } : {}),
     },
-    canvas,
+    // Without a background a recording starts on the app's own canvas, not on the one that
+    // was its default when these settings were saved.
+    canvas: canvas.padding === 0 ? DEFAULT_CANVAS_STYLE : canvas,
   };
 }

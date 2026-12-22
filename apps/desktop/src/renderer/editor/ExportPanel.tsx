@@ -10,6 +10,12 @@ import type {
 import { messageFor } from '../messages';
 import type { SettingsStore } from '../settings/settings-store';
 import { EXPORT_QUALITIES, type ExportPresetId } from './export-qualities';
+import { Icon, Row, Select, type Option } from './ui';
+
+const QUALITIES: readonly Option<ExportPresetId>[] = EXPORT_QUALITIES.map(({ id, label }) => ({
+  value: id,
+  label,
+}));
 
 const JOB_LABELS: Readonly<Record<ExportJobStatusDto['job']['state'], string>> = {
   queued: 'Queued',
@@ -21,6 +27,12 @@ const JOB_LABELS: Readonly<Record<ExportJobStatusDto['job']['state'], string>> =
   canceled: 'Canceled',
   failed: 'Failed',
 };
+
+const WHEN = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+function isActive({ job }: ExportJobStatusDto): boolean {
+  return !['succeeded', 'canceled', 'failed'].includes(job.state);
+}
 
 function upsert(jobs: readonly ExportJobStatusDto[], update: ExportJobStatusDto) {
   return [update, ...jobs.filter(({ job }) => job.id !== update.job.id)].sort(
@@ -41,6 +53,7 @@ export function ExportPanel({ settings }: { readonly settings: SettingsStore }) 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const updates = useRef(new Map<string, ExportJobStatusDto>());
+  const openButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const unsubscribe = window.desktop.onExportQueueChanged((update) => {
@@ -92,48 +105,60 @@ export function ExportPanel({ settings }: { readonly settings: SettingsStore }) 
 
   const runtime: ExportRuntimeStatusDto | null = view?.runtime ?? null;
 
+  const jobs = view?.jobs ?? [];
+  // While the panel is closed, its button says how far the export under way is: the
+  // oldest one not finished, as they run in the order they were asked for.
+  const underWay = open ? undefined : jobs.findLast(isActive);
+
   return (
-    <div className="export-panel-wrap">
+    <div
+      className="export"
+      onKeyDown={(event) => {
+        if (open && event.key === 'Escape') {
+          event.stopPropagation(); // the editor would clear its selection
+          setOpen(false);
+          openButton.current?.focus();
+        }
+      }}
+    >
       <button
+        ref={openButton}
         type="button"
-        className="export-open-button"
+        className="primary export-button"
         aria-expanded={open}
         aria-controls="export-panel"
         data-testid="export-open"
         onClick={() => setOpen((value) => !value)}
       >
-        Export
+        {underWay === undefined
+          ? 'Export'
+          : `Exporting ${Math.round(underWay.job.progress * 100)}%`}
       </button>
       {open && (
         <section className="export-panel" id="export-panel" role="dialog" aria-label="Export video">
-          <header className="export-panel-header">
+          <header>
             <h3>Export video</h3>
             <button
               type="button"
-              className="ghost"
+              className="ghost icon-button"
               onClick={() => setOpen(false)}
               aria-label="Close export panel"
+              title="Close"
             >
-              Close
+              <Icon name="close" />
             </button>
           </header>
-          <label className="export-preset-label" htmlFor="export-preset">
-            Quality
-          </label>
-          <select
-            id="export-preset"
-            data-testid="export-preset"
-            value={presetId}
-            onChange={(event) => setPresetId(event.target.value as ExportPresetId)}
-          >
-            {EXPORT_QUALITIES.map((preset) => (
-              <option key={preset.id} value={preset.id}>
-                {preset.label}
-              </option>
-            ))}
-          </select>
+          <Row label="Quality">
+            <Select
+              label="Quality"
+              testId="export-preset"
+              value={presetId}
+              options={QUALITIES}
+              onChange={setPresetId}
+            />
+          </Row>
           {runtime?.available === false && (
-            <p className="field-note" role="status">
+            <p className="note" role="status">
               {runtime.reason === null
                 ? 'The approved video encoder is unavailable.'
                 : messageFor(`errors.${runtime.reason}`)}
@@ -141,7 +166,7 @@ export function ExportPanel({ settings }: { readonly settings: SettingsStore }) 
           )}
           <button
             type="button"
-            className="export-start-button"
+            className="primary"
             data-testid="export-start"
             disabled={busy || runtime?.available !== true}
             onClick={() => void enqueue()}
@@ -149,37 +174,40 @@ export function ExportPanel({ settings }: { readonly settings: SettingsStore }) 
             {busy ? 'Preparing…' : 'Choose file and export'}
           </button>
           {error !== null && (
-            <p className="status-error" role="alert">
+            <p className="alert" role="alert">
               {error}
             </p>
           )}
-          <div className="export-job-list" aria-label="Export queue">
-            {(view?.jobs ?? []).map((entry) => {
-              const { job } = entry;
-              const active =
-                job.state === 'queued' ||
-                job.state === 'preparing' ||
-                job.state === 'rendering' ||
-                job.state === 'validating' ||
-                job.state === 'publishing';
-              return (
-                <article className="export-job" key={job.id}>
-                  <div className="export-job-heading">
-                    <span>{JOB_LABELS[job.state]}</span>
-                    {active && (
-                      <button type="button" className="ghost" onClick={() => void cancel(job.id)}>
+          {jobs.length > 0 && (
+            <div className="rows" role="group" aria-label="Export queue">
+              {jobs.map((entry) => (
+                <article className="export-job" key={entry.job.id}>
+                  <Row label={JOB_LABELS[entry.job.state]}>
+                    <span className="row-value">
+                      {isActive(entry)
+                        ? `${Math.round(entry.job.progress * 100)}%`
+                        : WHEN.format(new Date(entry.job.createdAtUs / 1_000))}
+                    </span>
+                    {isActive(entry) && (
+                      <button
+                        type="button"
+                        className="ghost"
+                        onClick={() => void cancel(entry.job.id)}
+                      >
                         Cancel
                       </button>
                     )}
-                  </div>
-                  {active && <progress max={1} value={job.progress} aria-label="Export progress" />}
+                  </Row>
+                  {isActive(entry) && (
+                    <progress max={1} value={entry.job.progress} aria-label="Export progress" />
+                  )}
                   {entry.error !== null && (
-                    <p className="field-note">{messageFor(entry.error.userMessageKey)}</p>
+                    <p className="note">{messageFor(entry.error.userMessageKey)}</p>
                   )}
                 </article>
-              );
-            })}
-          </div>
+              ))}
+            </div>
+          )}
         </section>
       )}
     </div>

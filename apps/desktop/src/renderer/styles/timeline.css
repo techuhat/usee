@@ -1,0 +1,289 @@
+/*
+ * The timeline: the recording as a strip of its own pictures, and what is laid
+ * over it as strips of paper. Amber edges what is selected; white is now.
+ */
+
+.timeline-shell {
+  grid-area: timeline;
+  min-width: 0;
+  container: timeline / inline-size;
+}
+
+/*
+ * Tall enough for a row or two of effects from the start, so adding one does not
+ * take height from the picture; past the last row that fits, it scrolls. The room
+ * for its scrollbar is always kept, for the same reason.
+ */
+.timeline {
+  position: relative;
+  display: grid;
+  min-height: 12.125rem;
+  max-height: min(15.875rem, 36vh);
+  overflow: scroll auto;
+  isolation: isolate;
+  touch-action: none;
+  user-select: none;
+}
+
+.timeline-content {
+  position: relative;
+  padding-bottom: 0.375rem;
+}
+
+/* --- Time -------------------------------------------------------------------------- */
+
+.timeline-ruler {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  height: 1.625rem;
+  margin-bottom: 0.25rem;
+  background: var(--ground);
+  color: var(--ink-2);
+  cursor: pointer;
+  font: 450 0.75rem / 1 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+
+.tick {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0.4375rem 0 0 0.375rem;
+  pointer-events: none;
+}
+
+.tick::before {
+  position: absolute;
+  top: 0.4375rem;
+  left: 0;
+  width: 1px;
+  height: 0.75rem;
+  background: var(--edge);
+  content: '';
+}
+
+.playhead {
+  position: absolute;
+  z-index: 3;
+  top: 0.125rem;
+  bottom: 0.375rem;
+  left: 0;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--ink);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 30%);
+  pointer-events: none;
+}
+
+/* Its head stays on the ruler, where it is taken hold of, when the rows scroll. */
+.playhead::before {
+  position: sticky;
+  top: 0.125rem;
+  display: block;
+  width: 0.875rem;
+  height: 1rem;
+  margin-left: -0.375rem;
+  border-radius: 0.25rem 0.25rem 0.4375rem 0.4375rem;
+  background: inherit;
+  content: '';
+}
+
+/* --- The recording ------------------------------------------------------------------- */
+
+/*
+ * A row shows what hangs over its ends (a selected clip's edge, an end dragged
+ * out) as far as the room beside the timeline (Timeline.tsx, EDGE_PX), and no
+ * further, so nothing in it makes the timeline scroll further than its end.
+ */
+.timeline-track,
+.timeline-auto,
+.timeline-effects {
+  position: relative;
+  overflow: clip;
+  overflow-clip-margin: 14px;
+}
+
+.timeline-track {
+  height: 3.625rem;
+}
+
+.timeline-track + .timeline-track {
+  margin-top: 0.375rem;
+}
+
+/* The clear border leaves a gap between two halves of a split. */
+.clip {
+  position: absolute;
+  inset-block: 0;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: 0.75rem;
+  background: var(--control-hover) padding-box;
+  color: #ffffff;
+  corner-shape: squircle;
+  cursor: pointer;
+}
+
+.clip-filmstrip,
+.clip-waveform {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* The recording's pictures fill the clip; its sound runs along the bottom, over them. */
+.clip.with-filmstrip .clip-waveform {
+  top: auto;
+  bottom: 0;
+  height: 34%;
+  background: rgb(14 14 14 / 62%);
+}
+
+/* --- What is laid over it ---------------------------------------------------------------- */
+
+.timeline-auto {
+  height: 1.75rem;
+  margin-top: 0.125rem;
+}
+
+.auto-bar,
+.effect-bar {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  height: 1.4375rem;
+  margin-top: 0.1875rem;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  font: 600 0.75rem / 1 var(--font);
+  white-space: nowrap;
+  corner-shape: squircle;
+}
+
+/* The zooms usee made: an outline, as they are its own suggestions. */
+.auto-bar {
+  border-color: var(--edge);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.auto-bar:hover {
+  color: var(--ink);
+}
+
+.effect-bar {
+  background: var(--control-hover);
+  cursor: grab;
+}
+
+.effect-bar:active {
+  cursor: grabbing;
+}
+
+.effect-zoom {
+  background: var(--bar-zoom);
+  color: var(--on-bar-zoom);
+}
+
+.effect-blur {
+  background: var(--bar-blur);
+  color: var(--on-bar-blur);
+}
+
+.effect-annotation {
+  background: var(--bar-note);
+  color: var(--on-bar-note);
+}
+
+.auto-bar.off,
+.effect-bar.off {
+  opacity: 0.42;
+}
+
+.effect-label {
+  overflow: hidden;
+  padding: 0.125rem 0.625rem;
+  pointer-events: none;
+  text-overflow: ellipsis;
+}
+
+.chip-3d {
+  flex: none;
+  margin-right: 0.625rem;
+  border-radius: 0.25rem;
+  background: rgb(0 0 0 / 20%);
+  padding: 0.125rem 0.25rem;
+  pointer-events: none;
+}
+
+.auto-bar .chip-3d {
+  background: var(--control);
+}
+
+.keyframe-tick {
+  position: absolute;
+  bottom: 0.1875rem;
+  width: 0.3125rem;
+  height: 0.3125rem;
+  margin-left: -0.15625rem;
+  background: currentColor;
+  pointer-events: none;
+  rotate: 45deg;
+}
+
+/* --- Ends to drag, and what is selected ------------------------------------------------------ */
+
+.trim-handle {
+  position: absolute;
+  inset-block: 0;
+  width: 0.625rem;
+  cursor: ew-resize;
+}
+
+.trim-start {
+  left: 0;
+}
+
+.trim-end {
+  right: 0;
+}
+
+.trim-handle::after {
+  position: absolute;
+  inset: 27% 0.25rem;
+  width: 3px;
+  border-radius: 2px;
+  background: currentColor;
+  content: '';
+  opacity: 0;
+  transition: opacity var(--quick);
+}
+
+.trim-end::after {
+  left: auto;
+}
+
+.clip .trim-handle::after {
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 35%);
+}
+
+:is(.clip, .effect-bar):is(:hover, .selected) .trim-handle::after {
+  opacity: 0.9;
+}
+
+:is(.clip, .auto-bar, .effect-bar).selected {
+  z-index: 1;
+  outline: 2px solid var(--tally);
+  outline-offset: 1px;
+}
+
+/* Selected and in reach of the keyboard: an edge for each. */
+:is(.clip, .auto-bar, .effect-bar).selected:focus-visible {
+  outline-color: var(--ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--tally);
+}

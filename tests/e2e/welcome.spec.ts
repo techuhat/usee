@@ -5,6 +5,7 @@ import path from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
+import { expectClearOfCaptionButtons } from './caption-buttons';
 import { launchDesktopApp } from './launch-app';
 
 test('a first start opens the welcome tour once, and Settings shows it again', async () => {
@@ -19,6 +20,7 @@ test('a first start opens the welcome tour once, and Settings shows it again', a
       await expect(page.getByRole('dialog', { name: 'Welcome to usee' })).toBeVisible({
         timeout: 20_000,
       });
+      await expectClearOfCaptionButtons(page);
 
       // Next and the arrow keys step through it; a step's dot goes straight there.
       await tour.getByRole('button', { name: 'Next' }).click();
@@ -34,7 +36,7 @@ test('a first start opens the welcome tour once, and Settings shows it again', a
       await expect(last).toBeVisible();
 
       // The last step chooses the looks new recordings start with; Done closes the tour.
-      await last.getByRole('radio', { name: 'Dusk', exact: true }).click();
+      await last.getByRole('radio', { name: 'Coral', exact: true }).click();
       await last.getByRole('button', { name: 'Done' }).click();
 
       // Settings opens it again, even straight after it closed, and it stays open (a tour
@@ -61,7 +63,7 @@ test('a first start opens the welcome tour once, and Settings shows it again', a
         )
         .toMatchObject({
           welcome: { seen: true },
-          newProjects: { canvas: { background: { kind: 'gradient', from: '#1b2550' } } },
+          newProjects: { canvas: { background: { kind: 'solid', color: '#d9694f' } } },
         });
     } finally {
       await first.close();

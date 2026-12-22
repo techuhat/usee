@@ -187,7 +187,7 @@ describe('drawFrame', () => {
     expectCall(named(calls, 'roundRect'), [
       [320 - 40 - 14.4, 90 - 18 - 7.92, 80 + 28.8, 36 + 15.84, 10.8],
     ]);
-    expect(calls).toContainEqual(['fillStyle=', 'rgba(17, 20, 32, 0.82)']);
+    expect(calls).toContainEqual(['fillStyle=', 'rgba(20, 20, 20, 0.82)']);
   });
 
   it('draws an arrow to its point and a box round its bounds, faded as they fade', () => {

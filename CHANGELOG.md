@@ -7,9 +7,15 @@ Notable changes to usee are listed here. The format follows [Keep a Changelog](h
 ### Added
 
 - An image behind the recording: choose a PNG, JPEG or WebP picture in the Canvas panel and show it sharp or blurred. The project keeps its own copy, so you can move or delete the file.
+- A light theme. Home, Recordings, Settings and the welcome tour are light or dark as Windows is; the editor stays dark, the better to judge a picture in.
+- Home shows how your next recording will look, and moves as you switch on zooming or 3D motion.
 
 ### Changed
 
+- A new look, drawn in plain greys so that nothing beside your recording tints it, with a typeface to match. It replaces the navy interface and its gradients.
+- The editor gives the picture more room. The project's name, undo, redo and Export are in the window's title bar, the panel beside the picture is as tall as the window, and it lists the keyboard shortcuts while nothing is selected.
+- Eleven plain backgrounds, from chalk to black, replace the gradient presets. A plain colour can still run into a second one of your choice, and projects you have keep their background. New projects start on black instead of navy.
+- The cursor and the annotations offer the same six colours. A cursor keeps the colour it has.
 - Opening a project saves it in a new format, version 12, which usee 0.1.3 and older cannot open.
 - usee now runs on Electron 45.8.2, up from 45.3.4, with the security fixes Chromium and V8 have had since.
 

@@ -1,0 +1,81 @@
+/* Settings: what a group is for on the left, its settings in a card on the right. */
+
+.setting-group {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) minmax(0, 44rem);
+  align-items: start;
+  gap: 2.5rem;
+}
+
+.setting-group > header {
+  display: grid;
+  gap: 0.375rem;
+  padding-top: 0.875rem;
+}
+
+.setting-group h3 {
+  font: var(--type-section);
+  letter-spacing: -0.015em;
+}
+
+.setting-group header .note {
+  max-width: 24rem;
+}
+
+.setting-group .rows {
+  border-radius: var(--round-popup);
+  background: var(--surface);
+  padding: 0.375rem 1.25rem;
+  corner-shape: squircle;
+}
+
+.setting-group .rows > * {
+  min-height: 3.25rem;
+  padding: 0.625rem 0;
+}
+
+/* A note under a name wraps beside the control; the control keeps its size. */
+.setting-group .row-text {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.setting-group .row > * {
+  flex-shrink: 0;
+}
+
+.setting-group .slider {
+  grid-template-columns: minmax(0, 1fr) 14rem 3rem;
+}
+
+.setting-group .alert {
+  margin: 0.625rem 0;
+  border-top: 0;
+  padding: 0.75rem 1rem;
+}
+
+/* What the keys do on the left, the keys on the right, as in a menu. */
+.shortcuts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 2.5rem;
+}
+
+.shortcuts > div {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.shortcuts dt {
+  display: flex;
+  flex: none;
+  gap: 0.25rem;
+}
+
+.shortcuts dd {
+  color: var(--ink-2);
+  font: var(--type-note);
+}

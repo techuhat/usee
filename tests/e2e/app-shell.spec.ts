@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 
+import { expectClearOfCaptionButtons } from './caption-buttons';
 import { launchDesktopApp, type LaunchedApp } from './launch-app';
 
 // The version each release sets, so the check needs no edit per release.
@@ -28,7 +29,12 @@ test('boots the bundled renderer from app:// and shows runtime info', async () =
   await expect(page).toHaveTitle('usee');
   expect(page.url()).toBe('app://renderer/index.html');
   await expect(page.getByRole('heading', { level: 1, name: 'usee' })).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('button', { name: 'Settings' })
+    .click();
   await expect(page.getByTestId('runtime-summary')).toContainText(`Version ${version}`);
+  await expectClearOfCaptionButtons(page);
 });
 
 test('exposes only the typed desktop bridge to the page', async () => {

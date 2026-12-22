@@ -56,7 +56,7 @@ export interface CanvasShadow {
 
 export const DEFAULT_CANVAS_STYLE: CanvasStyle = Object.freeze({
   aspect: 'source',
-  background: Object.freeze({ kind: 'solid', color: '#0b1020' }),
+  background: Object.freeze({ kind: 'solid', color: '#101010' }),
   padding: 0,
   cornerRadius: 0,
   shadow: Object.freeze({ opacity: 0, blur: 0.04, offsetY: 0.01 }),

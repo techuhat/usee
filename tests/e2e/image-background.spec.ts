@@ -138,7 +138,7 @@ test('puts a picture behind the recording, sharp or blurred, and keeps it in the
     await writeFile(file('notes.png'), 'not a picture');
     await chooseImage(launched.app, page, [file('notes.png')]);
     await expect(page.getByRole('alert')).toContainText('not a PNG, JPEG or WebP picture');
-    await expect(panel.getByRole('radio', { name: 'Ink', exact: true })).toBeChecked();
+    await expect(panel.getByRole('radio', { name: 'Black', exact: true })).toBeChecked();
     await expect(panel.getByRole('radio', { name: /^Image/ })).toHaveCount(0);
 
     // A picture covers the canvas, centred, its overflow above and below cropped.
@@ -156,8 +156,8 @@ test('puts a picture behind the recording, sharp or blurred, and keeps it in the
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect.poll(() => coloursAt(preview, TOP)).toEqual(['red', 'red', 'green', 'green']);
     await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(panel.getByRole('radio', { name: 'Ink', exact: true })).toBeChecked();
-    await expect.poll(() => coloursAt(preview, [[0, 0]])).toEqual(['rgb(11, 16, 32)']);
+    await expect(panel.getByRole('radio', { name: 'Black', exact: true })).toBeChecked();
+    await expect.poll(() => coloursAt(preview, [[0, 0]])).toEqual(['rgb(16, 16, 16)']);
     // Put back at another size, it is loaded and drawn anew.
     await launched.app.evaluate(({ BrowserWindow }) => {
       BrowserWindow.getAllWindows()[0]?.setContentSize(1200, 720);
@@ -210,7 +210,7 @@ test('puts a picture behind the recording, sharp or blurred, and keeps it in the
     await page.getByRole('button', { name: 'Open' }).first().click();
     await page.getByRole('tab', { name: 'Canvas' }).click();
     await expect(panel.getByRole('alert')).toContainText('could not load this image');
-    await expect.poll(() => coloursAt(preview, [[0, 0]])).toEqual(['rgb(11, 16, 32)']);
+    await expect.poll(() => coloursAt(preview, [[0, 0]])).toEqual(['rgb(16, 16, 16)']);
     const statuses = await page.evaluate(async () => {
       const project = await (window as unknown as { desktop: DesktopBridge }).desktop.getProject();
       const served = project.ok ? (project.value?.images ?? []) : [];

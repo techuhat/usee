@@ -1,12 +1,13 @@
-import { useEffect, useId, useState } from 'react';
 import { useStore } from 'zustand';
 
-import type { CaptureSource, RecordingDefaults } from '@usee/contracts';
+import type { CaptureSource, RecordingDefaults, RecordingState } from '@usee/contracts';
 
-import { Icon, Segmented, Switch, type Choice } from '../editor/ui';
+import { Icon, Row, Segmented, Select, Switch, type Choice, type Option } from '../editor/ui';
 import { messageFor } from '../messages';
-import { RecordingStatus } from './RecordingStatus';
+import { formatDuration, STOP_KEYS } from './format';
+import { POINTER_CHOICES, pointerChoiceOf, pointerSettings } from './pointer-choice';
 import { captureSourceOf, type RecordingSelection, type RecordingStore } from './recording-store';
+import type { Countdown } from './use-countdown';
 
 const SOURCE_KINDS: readonly Choice<CaptureSource['kind']>[] = [
   { value: 'display', label: 'Screen', title: 'Record a whole screen' },
@@ -14,28 +15,45 @@ const SOURCE_KINDS: readonly Choice<CaptureSource['kind']>[] = [
   { value: 'region', label: 'Area', title: 'Record part of a screen' },
 ];
 
-const FRAME_RATES: readonly Choice<'30' | '60'>[] = [
+export const FRAME_RATES: readonly Choice<'30' | '60'>[] = [
   { value: '30', label: '30 fps', title: 'Smaller files' },
   { value: '60', label: '60 fps', title: 'Smoother motion' },
 ];
 
-/** Seconds counted down before a recording starts, when the settings ask for it. */
-const COUNTDOWN_SECONDS = 3;
+const NO_MICROPHONE: Option = { value: '', label: 'None' };
+
+/** What to know now, under the button: how the last recording ended, or a hint for this one. */
+function hintFor(recording: RecordingState, selection: RecordingSelection): string {
+  if (recording.phase === 'completed') {
+    const { durationUs, framesDropped } = recording;
+    const dropped =
+      framesDropped === 0
+        ? ''
+        : ` ${framesDropped} ${framesDropped === 1 ? 'frame was' : 'frames were'} dropped.`;
+    return `Saved ${formatDuration(durationUs)} of video.${dropped}`;
+  }
+  return selection.systemAudio && selection.audioInputId !== null
+    ? 'Use headphones, or the microphone records the speakers a second time.'
+    : `Stays on this computer. ${STOP_KEYS} stops it from any app.`;
+}
 
 /**
- * Starts and stops a recording. What to record (a screen, one window or an
- * area of a screen) and the microphone are chosen for each recording; the
- * system audio, frame rate and pointer choices are remembered as the
- * defaults (`onDefaults`). A countdown, which Escape or Cancel stops, gives
- * time to get to what will be recorded.
+ * Sets a recording up, starts it and stops it. What to record (a screen, one
+ * window or an area of a screen) and the microphone are chosen for each
+ * recording; the system audio, pointer and frame rate choices are remembered
+ * as the defaults (`onDefaults`). `countdown`, when there is one, gives time
+ * to get to what will be recorded.
  */
 export function RecordingPanel({
   store,
   countdown,
+  countsDown,
   onDefaults,
 }: {
   readonly store: RecordingStore;
-  readonly countdown: boolean;
+  readonly countdown: Countdown;
+  /** Whether a recording waits for the countdown. */
+  readonly countsDown: boolean;
   readonly onDefaults: (defaults: RecordingDefaults) => void;
 }) {
   const sources = useStore(store, (state) => state.sources);
@@ -44,44 +62,13 @@ export function RecordingPanel({
   const busy = useStore(store, (state) => state.busy);
   const actionError = useStore(store, (state) => state.actionError);
   const { select, refreshSources, chooseRegion, start, stop } = store.getState();
-  const windowSelectId = useId();
-  /** Seconds left before the recording starts; null when not counting. */
-  const [counting, setCounting] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (counting === null) {
-      return;
-    }
-    const timer = setTimeout(() => {
-      if (counting > 1) {
-        setCounting(counting - 1);
-      } else {
-        setCounting(null);
-        void start();
-      }
-    }, 1_000);
-    return () => clearTimeout(timer);
-  }, [counting, start]);
-
-  useEffect(() => {
-    if (counting === null) {
-      return;
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setCounting(null);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [counting]);
 
   const active =
     recording.phase === 'preparing' ||
     recording.phase === 'recording' ||
     recording.phase === 'finalizing';
-  const canStart =
-    !active && !busy && captureSourceOf(selection) !== undefined && counting === null;
+  const locked = active || countdown.left !== null;
+  const canStart = !locked && !busy && captureSourceOf(selection) !== undefined;
 
   const remember = (
     patch: Partial<
@@ -89,187 +76,160 @@ export function RecordingPanel({
     >,
   ) => {
     select(patch);
-    const next = { ...selection, ...patch };
-    onDefaults({
-      frameRate: next.frameRate,
-      trackPointer: next.trackPointer,
-      includeCursor: next.includeCursor,
-      systemAudio: next.systemAudio,
-    });
+    const { frameRate, trackPointer, includeCursor, systemAudio } = { ...selection, ...patch };
+    onDefaults({ frameRate, trackPointer, includeCursor, systemAudio });
   };
 
+  const { region } = selection;
+  const windows = sources?.windows ?? [];
   return (
-    <section className="card record-card" aria-labelledby="record-title">
-      <header className="card-head">
-        <h2 id="record-title">New recording</h2>
-        <p className="card-note">
-          Records a whole screen, one window or an area. Nothing leaves this computer.
-        </p>
-      </header>
+    <section className="setup" aria-labelledby="record-title">
+      <h2 id="record-title">New recording</h2>
+      <Segmented
+        label="Record"
+        value={selection.sourceKind}
+        choices={SOURCE_KINDS}
+        disabled={locked}
+        onChange={(sourceKind) => {
+          select({ sourceKind });
+          if (sourceKind === 'window') {
+            void refreshSources();
+          }
+        }}
+      />
 
-      <div className="record-fields">
-        <div className="field">
-          <span className="field-label">Record</span>
-          <Segmented
-            label="Record"
-            value={selection.sourceKind}
-            choices={SOURCE_KINDS}
-            disabled={active}
-            onChange={(sourceKind) => {
-              select({ sourceKind });
-              if (sourceKind === 'window') {
-                void refreshSources();
+      <div className="rows">
+        {selection.sourceKind === 'window' ? (
+          <Row label="Window">
+            <Select
+              label="Window"
+              value={selection.windowId ?? ''}
+              options={
+                windows.length === 0
+                  ? [{ value: '', label: 'No open windows' }]
+                  : windows.map(({ id, title, width, height }) => ({
+                      value: id,
+                      label: `${title}, ${width} × ${height}`,
+                    }))
               }
-            }}
-          />
-        </div>
-
-        {selection.sourceKind !== 'window' ? (
-          <label className="field">
-            <span>Screen</span>
-            <select
-              value={selection.displayId ?? ''}
-              disabled={active || sources === undefined}
-              onChange={(event) => select({ displayId: event.target.value })}
+              disabled={locked || windows.length === 0}
+              onChange={(windowId) => select({ windowId })}
+            />
+            <button
+              type="button"
+              className="ghost icon-button"
+              aria-label="Look for windows again"
+              title="Look for windows again"
+              disabled={locked || busy}
+              onClick={() => void refreshSources()}
             >
-              {sources?.displays.map((display) => (
-                <option key={display.id} value={display.id}>
-                  {display.name} — {display.width}×{display.height}
-                  {display.isPrimary ? ' (primary)' : ''}
-                </option>
-              ))}
-            </select>
-          </label>
+              <Icon name="refresh" />
+            </button>
+          </Row>
         ) : (
-          <div className="field">
-            <label className="field-label" htmlFor={windowSelectId}>
-              Window
-            </label>
-            <div className="window-picker">
-              <select
-                id={windowSelectId}
-                value={selection.windowId ?? ''}
-                disabled={active || sources === undefined || sources.windows.length === 0}
-                onChange={(event) => select({ windowId: event.target.value })}
-              >
-                {sources?.windows.length === 0 && <option value="">No open windows</option>}
-                {sources?.windows.map((entry) => (
-                  <option key={entry.id} value={entry.id}>
-                    {entry.title} — {entry.width}×{entry.height}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                className="icon-button"
-                aria-label="Look for windows again"
-                title="Look for windows again"
-                disabled={active || busy}
-                onClick={() => void refreshSources()}
-              >
-                <Icon name="refresh" />
-              </button>
-            </div>
-          </div>
+          <Row label="Screen">
+            <Select
+              label="Screen"
+              value={selection.displayId ?? ''}
+              options={(sources?.displays ?? []).map(({ id, name, width, height }) => ({
+                value: id,
+                label: `${name}, ${width} × ${height}`,
+              }))}
+              disabled={locked || sources === undefined}
+              onChange={(displayId) => select({ displayId })}
+            />
+          </Row>
         )}
 
         {selection.sourceKind === 'region' && (
-          <div className="field area-field">
-            <span className="field-label">Area</span>
-            <div
-              className={selection.region === null ? 'area-choice empty' : 'area-choice'}
-              data-testid="chosen-area"
+          <Row label="Area">
+            <span className="row-value" data-testid="chosen-area">
+              {region !== null && (
+                <>
+                  {region.width} × {region.height}
+                  <span className="visually-hidden">
+                    {' '}
+                    pixels, from {region.x}, {region.y}
+                  </span>
+                </>
+              )}
+            </span>
+            <button
+              type="button"
+              disabled={locked || busy || selection.displayId === null}
+              onClick={() => void chooseRegion()}
             >
-              <span>
-                {selection.region === null
-                  ? 'Draw the area to record over the screen.'
-                  : `${selection.region.width} × ${selection.region.height} pixels, from ${selection.region.x}, ${selection.region.y}`}
-              </span>
-              <button
-                type="button"
-                disabled={active || busy || selection.displayId === null}
-                onClick={() => void chooseRegion()}
-              >
-                {selection.region === null ? 'Choose area' : 'Choose again'}
-              </button>
-            </div>
-          </div>
+              {region === null ? 'Choose area' : 'Choose again'}
+            </button>
+          </Row>
         )}
 
-        <label className="field">
-          <span>Microphone</span>
-          <select
-            value={selection.audioInputId ?? ''}
-            disabled={active || sources === undefined}
-            onChange={(event) =>
-              select({ audioInputId: event.target.value === '' ? null : event.target.value })
-            }
-          >
-            <option value="">No microphone</option>
-            {sources?.audioInputs.map((input) => (
-              <option key={input.id} value={input.id}>
-                {input.name}
-                {input.isDefault ? ' (default)' : ''}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <div className="field">
-          <span className="field-label">System audio</span>
-          <Switch
-            label="Record what this computer plays"
-            checked={selection.systemAudio}
-            disabled={active}
-            onChange={(systemAudio) => remember({ systemAudio })}
+        <Row label="Microphone">
+          <Select
+            label="Microphone"
+            value={selection.audioInputId ?? NO_MICROPHONE.value}
+            options={[
+              NO_MICROPHONE,
+              ...(sources?.audioInputs ?? []).map(({ id, name }) => ({ value: id, label: name })),
+            ]}
+            disabled={locked || sources === undefined}
+            onChange={(id) => select({ audioInputId: id === NO_MICROPHONE.value ? null : id })}
           />
-          {selection.systemAudio && selection.audioInputId !== null && (
-            <span className="field-note">
-              Use headphones, or the microphone records the speakers a second time.
-            </span>
-          )}
-        </div>
-
-        <div className="field">
-          <span className="field-label">Frame rate</span>
+        </Row>
+        <Switch
+          label="System audio"
+          checked={selection.systemAudio}
+          disabled={locked}
+          onChange={(systemAudio) => remember({ systemAudio })}
+        />
+        <Row label="Pointer">
+          <Select
+            label="Pointer"
+            value={pointerChoiceOf(selection)}
+            options={POINTER_CHOICES}
+            disabled={locked}
+            onChange={(choice) => remember(pointerSettings(choice))}
+          />
+        </Row>
+        <Row label="Frame rate">
           <Segmented
             label="Frame rate"
             value={selection.frameRate === 30 ? '30' : '60'}
             choices={FRAME_RATES}
-            disabled={active}
+            disabled={locked}
             onChange={(rate) => remember({ frameRate: rate === '30' ? 30 : 60 })}
           />
-        </div>
-
-        <div className="field pointer-field">
-          <span className="field-label">Mouse pointer</span>
-          <Switch
-            label="Record it for cursor effects"
-            checked={selection.trackPointer}
-            disabled={active}
-            onChange={(trackPointer) => remember({ trackPointer })}
-          />
-          <Switch
-            label="Show it in the video"
-            checked={!selection.trackPointer && selection.includeCursor}
-            disabled={active || selection.trackPointer}
-            onChange={(includeCursor) => remember({ includeCursor })}
-          />
-          <span className="field-note">
-            {selection.trackPointer
-              ? 'Records where the pointer moves, its clicks and its shape, never keystrokes. The editor draws the cursor.'
-              : 'Without a recorded pointer there are no cursor effects or zooms on clicks.'}
-          </span>
-        </div>
+        </Row>
       </div>
 
-      <div className="record-actions">
+      <div className="setup-end">
+        {recording.phase === 'failed' ? (
+          <div className="alert" role="alert" data-testid="recording-status">
+            <p>
+              {messageFor(recording.error.userMessageKey)} Support reference:{' '}
+              {recording.error.correlationId}
+            </p>
+            {recording.projectPath !== null && (
+              <p>
+                What was recorded before the problem was saved to{' '}
+                <span className="path">{recording.projectPath}</span>.
+              </p>
+            )}
+          </div>
+        ) : (
+          actionError !== undefined && (
+            <p className="alert" role="alert">
+              {messageFor(actionError.userMessageKey)} Support reference:{' '}
+              {actionError.correlationId}
+            </p>
+          )
+        )}
         {recording.phase === 'recording' ? (
           <button
             type="button"
             className="record-button stop"
-            onClick={() => void stop()}
             disabled={busy}
+            onClick={() => void stop()}
           >
             <span className="record-glyph" aria-hidden="true" />
             Stop recording
@@ -278,31 +238,15 @@ export function RecordingPanel({
           <button
             type="button"
             className="record-button"
-            onClick={() => (countdown ? setCounting(COUNTDOWN_SECONDS) : void start())}
             disabled={!canStart}
+            onClick={() => (countsDown ? countdown.begin() : void start())}
           >
             <span className="record-glyph" aria-hidden="true" />
             Start recording
           </button>
         )}
-        <RecordingStatus state={recording} />
+        <p className="note">{hintFor(recording, selection)}</p>
       </div>
-      {counting !== null && (
-        <div className="countdown" role="status" aria-live="assertive" data-testid="countdown">
-          <span className="countdown-number" key={counting}>
-            {counting}
-          </span>
-          <span className="countdown-note">Recording starts in {counting}. Escape cancels.</span>
-          <button type="button" onClick={() => setCounting(null)}>
-            Cancel
-          </button>
-        </div>
-      )}
-      {actionError !== undefined && recording.phase !== 'failed' && (
-        <p className="status status-error" role="alert">
-          {messageFor(actionError.userMessageKey)} Support reference: {actionError.correlationId}
-        </p>
-      )}
     </section>
   );
 }

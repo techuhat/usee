@@ -1,4 +1,11 @@
-import { BrowserWindow, type WebPreferences } from 'electron';
+import {
+  BrowserWindow,
+  nativeTheme,
+  type TitleBarOverlayOptions,
+  type WebPreferences,
+} from 'electron';
+
+import { TITLE_BAR_HEIGHT, WINDOW_GROUND } from '@usee/contracts';
 
 import type { DesktopEnvironment } from './desktop-environment';
 
@@ -16,10 +23,20 @@ export function rendererWebPreferences(environment: DesktopEnvironment): WebPref
   };
 }
 
+/** Windows' caption buttons on `ground`, their symbols dark on the light one and light on any other. */
+function captionButtons(ground: string): TitleBarOverlayOptions {
+  return {
+    color: ground,
+    symbolColor: ground === WINDOW_GROUND.light ? '#141414' : '#f3f3f3',
+    height: TITLE_BAR_HEIGHT,
+  };
+}
+
 export function createMainWindow(
   environment: DesktopEnvironment,
   onLoadFailure: (cause: unknown) => void,
 ): BrowserWindow {
+  const ground = nativeTheme.shouldUseDarkColors ? WINDOW_GROUND.dark : WINDOW_GROUND.light;
   const window = new BrowserWindow({
     // Room for the editor's picture beside its timeline; Windows shrinks it to fit smaller screens.
     width: 1360,
@@ -29,8 +46,21 @@ export function createMainWindow(
     show: false,
     title: 'usee',
     ...(environment.windowIcon === undefined ? {} : { icon: environment.windowIcon }),
-    backgroundColor: '#10131a',
+    backgroundColor: ground,
+    // The page draws the title bar (shell/TopBar.tsx, editor/EditorView.tsx); Windows keeps
+    // its own caption buttons, drawn over the page's top right corner.
+    titleBarStyle: 'hidden',
+    titleBarOverlay: captionButtons(ground),
     webPreferences: rendererWebPreferences(environment),
+  });
+
+  // The page names the title bar's colour in its theme-color, which changes with Windows'
+  // theme and with the editor, whose room is always dark.
+  window.webContents.on('did-change-theme-color', (_event, color) => {
+    if (color !== null) {
+      window.setTitleBarOverlay(captionButtons(color));
+      window.setBackgroundColor(color);
+    }
   });
 
   window.once('ready-to-show', () => window.show());

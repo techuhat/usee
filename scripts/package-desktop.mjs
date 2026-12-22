@@ -119,8 +119,9 @@ await writeFile(
 );
 
 // The licences that travel beside usee.exe: usee's own, and those of the
-// packages bundled into it, which are the lockfile's runtime dependencies.
-// Electron adds its own and Chromium's; FFmpeg's ships with its runtime.
+// packages bundled into it, which are the lockfile's runtime dependencies, and
+// of the interface's font. Electron adds its own and Chromium's; FFmpeg's
+// ships with its runtime.
 /** @type {{ packages: Record<string, { version?: string, license?: string, dev?: boolean, devOptional?: boolean, link?: boolean }> }} */
 const lock = JSON.parse(await readFile(path.join(root, 'package-lock.json'), 'utf8'));
 const bundled = [];
@@ -138,6 +139,8 @@ for (const [key, entry] of Object.entries(lock.packages)) {
     bundled.push(`${name} ${entry.version ?? ''} (${entry.license ?? 'see below'})\n\n${text}\n`);
   }
 }
+const fontLicence = path.join(desktop, 'src', 'renderer', 'styles', 'fonts', 'OFL.txt');
+bundled.push(`Onest, the font (OFL-1.1)\n\n${(await readFile(fontLicence, 'utf8')).trim()}\n`);
 await rm(notices, { recursive: true, force: true });
 await mkdir(notices, { recursive: true });
 await cp(path.join(root, 'LICENSE'), path.join(notices, 'LICENSE.txt'));

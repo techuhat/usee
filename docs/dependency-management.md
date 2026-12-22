@@ -18,6 +18,7 @@ The repository uses npm workspaces because it is available with the supported No
 | C++/WinRT + Windows SDK | Native build                     | WGC, D3D11, WASAPI, Media Foundation                              | Rust windows bindings; confined native build/toolchain cost     |
 | electron-builder        | Dev/packaging                    | Per-user NSIS installer from the bundled app, ASAR integrity      | Electron Forge; a large build-time tree that never ships        |
 | FFmpeg                  | Packaged native optional runtime | Controlled codecs/probe/transcode/export                          | Media Foundation only; limited codec/container breadth          |
+| Onest (typeface)        | Bundled asset                    | The interface's one typeface, the same on every Windows           | Segoe UI Variable, on Windows 11 only; SIL Open Font License    |
 | `adapter-ffmpeg`        | Workspace adapter                | Verifies packaged runtime provenance/checksum and hashes plans    | Native Media Foundation adapter; no codec/container breadth     |
 
 ## FFmpeg/legal requirements

@@ -261,7 +261,13 @@ describe('project repository', () => {
       readFile(path.join(projectPath, 'recovery', 'checkpoints', 'manifest-v1.json'), 'utf8'),
     ).resolves.toBe(v1);
     const onDisk = decodeManifest(await readFile(path.join(projectPath, 'manifest.json'), 'utf8'));
-    expect(onDisk).toEqual({ ok: true, value: current });
+    // It keeps the background of its time; only new projects start with today's.
+    const { settings } = current.project;
+    const canvas = { ...settings.canvas, background: { kind: 'solid', color: '#0b1020' } };
+    expect(onDisk).toEqual({
+      ok: true,
+      value: { ...current, project: { ...current.project, settings: { ...settings, canvas } } },
+    });
     // Opening again finds a current manifest: nothing more to migrate.
     await expect(repository().open(projectPath)).resolves.toMatchObject({
       ok: true,

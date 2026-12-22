@@ -1,0 +1,208 @@
+/*
+ * What is drawn over the picture to change the selected effect (PreviewOverlays):
+ * amber, as its bar on the timeline is, with white where it is taken hold of. A
+ * dark edge keeps both in sight on any picture.
+ */
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.overlay-blur {
+  cursor: default;
+}
+
+/* --- A zoom: the part it shows, and how it is turned ---------------------------------- */
+
+.zoom-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.zoom-shade {
+  fill: rgb(0 0 0 / 42%);
+}
+
+.zoom-outline,
+.zoom-turn {
+  fill: none;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.zoom-outline {
+  stroke: var(--tally);
+}
+
+/* The same frame as the turn leans it. */
+.zoom-turn {
+  stroke: #ffffff;
+  stroke-dasharray: 6 4;
+}
+
+.zoom-target {
+  position: absolute;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin: -0.4375rem 0 0 -0.4375rem;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  background: var(--tally);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 35%);
+  pointer-events: none;
+}
+
+.turn-handle {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin: -1rem 0 0 -1rem;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  background: rgb(23 23 23 / 82%);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 35%);
+  cursor: grab;
+}
+
+/* A ball with a meridian: drag to turn it. */
+.turn-handle::before {
+  width: 0.9375rem;
+  height: 0.9375rem;
+  border: 1.5px solid #ffffff;
+  border-radius: 50%;
+  box-shadow: inset 0.3rem 0 0 -0.15rem #ffffff;
+  content: '';
+}
+
+.turn-handle.turning {
+  border-color: var(--tally);
+  cursor: grabbing;
+}
+
+.turn-readout {
+  position: absolute;
+  top: 2.375rem;
+  border-radius: var(--round-full);
+  background: rgb(23 23 23 / 82%);
+  padding: 0.25rem 0.625rem;
+  color: #ffffff;
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* --- A blur or a box: its edge, and a grip at each corner -------------------------------- */
+
+.blur-box {
+  position: absolute;
+  border: 2px solid var(--tally);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 35%),
+    inset 0 0 0 1px rgb(0 0 0 / 35%);
+  cursor: move;
+}
+
+.blur-box.round {
+  border-radius: 50%;
+}
+
+.blur-handle,
+.annotation-handle {
+  position: absolute;
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 2px solid #171717;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+.handle-nw {
+  top: -0.5rem;
+  left: -0.5rem;
+  cursor: nwse-resize;
+}
+
+.handle-ne {
+  top: -0.5rem;
+  right: -0.5rem;
+  cursor: nesw-resize;
+}
+
+.handle-sw {
+  bottom: -0.5rem;
+  left: -0.5rem;
+  cursor: nesw-resize;
+}
+
+.handle-se {
+  right: -0.5rem;
+  bottom: -0.5rem;
+  cursor: nwse-resize;
+}
+
+/* --- An annotation ------------------------------------------------------------------------- */
+
+/*
+ * Words being moved: an unseen copy in the picture's own type, sized in the
+ * overlay's height as the picture sizes them and padded as the label is, so its
+ * edge sits on the label.
+ */
+.overlay-words {
+  container-type: size;
+}
+
+.words-frame {
+  position: absolute;
+  border: 2px solid var(--tally);
+  border-radius: 0.3em;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 35%);
+  padding: 0.22em 0.4em;
+  color: transparent;
+  cursor: move;
+  font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+  font-weight: 600;
+  line-height: 1;
+  transform: translate(-50%, -50%);
+  user-select: none;
+  white-space: pre;
+}
+
+/* A grip on each end of an arrow and one between them, which moves it whole. */
+.annotation-handle {
+  cursor: grab;
+  transform: translate(-50%, -50%);
+}
+
+.annotation-handle:active {
+  cursor: grabbing;
+}
+
+.annotation-move {
+  width: 1.125rem;
+  height: 1.125rem;
+  background: var(--tally);
+  cursor: move;
+}
+
+.annotation-line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.annotation-line line {
+  stroke: var(--tally);
+  stroke-width: 1.5;
+}

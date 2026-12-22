@@ -20,5 +20,8 @@ export default defineConfig({
     emptyOutDir: true,
     outDir: path.join(applicationDirectory, 'dist', 'renderer'),
     sourcemap: true,
+    // Only the Chromium in our own Electron reads this CSS. Rewritten for older browsers,
+    // `light-dark()` would follow the window's theme even inside a part that is always dark.
+    cssTarget: false,
   },
 });

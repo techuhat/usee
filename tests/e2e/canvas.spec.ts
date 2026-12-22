@@ -23,7 +23,7 @@ async function canvasOf(page: Page) {
   );
   return JSON.parse(json) as {
     aspect: string;
-    background: { kind: string };
+    background: { kind: string; color?: string; from?: string };
     shadow: { opacity: number };
   };
 }
@@ -37,12 +37,19 @@ test('styles the output canvas: shape, background and shadow, saved and undoable
     await page.getByRole('heading', { level: 2 }).click();
     await page.getByRole('tab', { name: 'Canvas' }).click();
     const panel = page.getByTestId('canvas-panel');
-    await expect(panel.getByRole('radio', { name: 'Ink', exact: true })).toBeChecked();
+    await expect(panel.getByRole('radio', { name: 'Black', exact: true })).toBeChecked();
 
-    // A gradient background, a shadow via its slider, then a vertical output.
-    await panel.getByRole('radio', { name: 'Dusk', exact: true }).click();
-    await expect.poll(async () => (await canvasOf(page)).background.kind).toBe('gradient');
+    // A paper background, then the same colour running into a second one.
+    await panel.getByRole('radio', { name: 'Coral', exact: true }).click();
+    await expect
+      .poll(async () => (await canvasOf(page)).background)
+      .toEqual({ kind: 'solid', color: '#d9694f' });
+    await panel.getByRole('switch', { name: 'Second colour' }).check();
+    await expect
+      .poll(async () => (await canvasOf(page)).background)
+      .toMatchObject({ kind: 'gradient', from: '#d9694f' });
 
+    // A shadow via its slider, then a vertical output.
     await panel.getByRole('slider', { name: 'Shadow' }).focus();
     for (let step = 0; step < 4; step += 1) {
       await page.keyboard.press('ArrowRight');

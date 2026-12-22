@@ -12,7 +12,7 @@ import { createRecordingStore } from './recording/recording-store';
 import { RegionPicker } from './recording/RegionPicker';
 import { createSettingsStore } from './settings/settings-store';
 import { StartupIntro } from './shell/StartupIntro';
-import './styles.css';
+import './styles/index.css';
 
 const rootElement = document.getElementById('root');
 

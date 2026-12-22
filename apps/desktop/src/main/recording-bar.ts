@@ -1,6 +1,6 @@
 import { BrowserWindow, screen } from 'electron';
 
-import { RECORDING_BAR_HASH } from '@usee/contracts';
+import { RECORDING_BAR_HASH, WINDOW_GROUND } from '@usee/contracts';
 
 import type { DesktopEnvironment } from './desktop-environment';
 import { rendererWebPreferences } from './main-window';
@@ -41,7 +41,7 @@ export function openRecordingBar(environment: DesktopEnvironment): BrowserWindow
     type: 'toolbar',
     alwaysOnTop: true,
     title: 'usee recording controls',
-    backgroundColor: '#191e33',
+    backgroundColor: WINDOW_GROUND.dark,
     webPreferences: rendererWebPreferences(environment),
   });
   // Excluded from capture from the next composition on, so before it is ever shown.

@@ -1,31 +1,19 @@
 import { useStore } from 'zustand';
 
-import { ProjectList } from '../editor/ProjectList';
 import type { ProjectStore } from '../editor/project-store';
+import { ProjectList } from '../editor/ProjectList';
 import { RecordingPanel } from '../recording/RecordingPanel';
 import type { RecordingStore } from '../recording/recording-store';
 import { RecoveryBanner } from '../recording/RecoveryBanner';
+import { useCountdown } from '../recording/use-countdown';
 import { LookChoices } from '../settings/LookChoices';
 import type { SettingsStore } from '../settings/settings-store';
+import { Viewfinder } from './Viewfinder';
 
-/** What every new recording starts with: the editor's main looks, one click each. */
-function NewRecordingLooks({ settings }: { readonly settings: SettingsStore }) {
-  const loaded = useStore(settings, (state) => state.settings !== undefined);
-  if (!loaded) {
-    return null;
-  }
-  return (
-    <section className="card looks-card" aria-labelledby="looks-title">
-      <header className="card-head">
-        <h2 id="looks-title">New recordings start with</h2>
-        <p className="card-note">Change any of it in the editor. Settings has the rest.</p>
-      </header>
-      <LookChoices settings={settings} />
-    </section>
-  );
-}
+/** How many recordings Home shows: one row of them. */
+const RECENT = 4;
 
-/** The first page: record, set how new recordings look, and get back to recent ones. */
+/** The first page: see and set up the next recording, start it, and get back to recent ones. */
 export function HomePage({
   recordingStore,
   projectStore,
@@ -38,34 +26,39 @@ export function HomePage({
   readonly onSeeAll: () => void;
 }) {
   const recent = useStore(projectStore, (state) => state.recent);
-  const recordingDefaults = useStore(settings, (state) => state.settings?.recording);
+  const defaults = useStore(settings, (state) => state.settings?.recording);
+  const countdown = useCountdown(() => void recordingStore.getState().start());
   return (
     <div className="home">
       <RecoveryBanner store={recordingStore} />
-      <div className="home-top">
+      <div className="studio">
+        <section className="studio-look" aria-label="How new recordings look">
+          <Viewfinder store={recordingStore} settings={settings} countdown={countdown} />
+          <LookChoices settings={settings} />
+        </section>
         <RecordingPanel
           store={recordingStore}
-          countdown={recordingDefaults?.countdown !== false}
+          countdown={countdown}
+          countsDown={defaults?.countdown !== false}
           onDefaults={(recording) =>
             void settings.getState().update({
               recording: { ...settings.getState().settings?.recording, ...recording },
             })
           }
         />
-        <NewRecordingLooks settings={settings} />
       </div>
-      <section className="card recent-card" aria-labelledby="recent-title">
-        <header className="card-head card-head-row">
+      <section aria-labelledby="recent-title">
+        <header className="section-line">
           <h2 id="recent-title">Recent</h2>
-          {recent.length > 4 && (
+          {recent.length > RECENT && (
             <button type="button" className="ghost" onClick={onSeeAll}>
-              See all
+              All recordings
             </button>
           )}
         </header>
         <ProjectList
           store={projectStore}
-          projects={recent.slice(0, 4)}
+          projects={recent.slice(0, RECENT)}
           empty="Recordings you make appear here."
         />
       </section>

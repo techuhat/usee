@@ -25,7 +25,7 @@ export async function chooseSyntheticArea(
   await picker.mouse.down();
   await picker.mouse.move(to.x, to.y, { steps: 4 });
   await picker.mouse.up();
-  await picker.getByRole('button', { name: 'Record this area' }).click();
+  await picker.getByRole('button', { name: 'Use this area' }).click();
   await expect(page.getByTestId('chosen-area')).toContainText('pixels');
 }
 
@@ -65,7 +65,7 @@ export async function recordSynthetic(
     await page.getByLabel('Microphone').selectOption('synthetic-audio');
   }
   if (systemAudio) {
-    await page.getByRole('switch', { name: 'Record what this computer plays' }).check();
+    await page.getByRole('switch', { name: 'System audio' }).check();
   }
 
   await page.getByRole('button', { name: 'Start recording' }).click();

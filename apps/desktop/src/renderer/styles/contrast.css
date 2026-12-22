@@ -1,0 +1,83 @@
+/*
+ * Windows' contrast themes put the system's colours in place of ours and drop
+ * backgrounds and shadows. What only a background said is said here another way.
+ */
+@media (forced-colors: active) {
+  .segment.checked,
+  .swatch.checked,
+  .clip.selected,
+  .auto-bar.selected,
+  .effect-bar.selected,
+  [aria-current],
+  [role='tab'][aria-selected='true'] {
+    outline: 2px solid Highlight;
+  }
+
+  /* Pictures keep their own colours. */
+  .swatch,
+  .look-preview {
+    forced-color-adjust: none;
+  }
+
+  /* Marks made of a background alone. */
+  select::picker-icon,
+  option::checkmark,
+  .glyph-ripple,
+  .glyph-pulse,
+  .glyph-bounce,
+  .live-dot,
+  .record-glyph,
+  .welcome-dot::before,
+  .playhead,
+  .keyframe-tick,
+  .trim-handle::after {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+
+  .switch input {
+    border-color: ButtonText;
+    background: ButtonFace;
+    forced-color-adjust: none;
+  }
+
+  .switch input::after {
+    background: ButtonText;
+  }
+
+  .switch input:checked {
+    background: Highlight;
+  }
+
+  .switch input:checked::after {
+    background: HighlightText;
+  }
+
+  .slider input,
+  progress {
+    forced-color-adjust: none;
+  }
+
+  .slider input::-webkit-slider-runnable-track {
+    background: linear-gradient(
+      to right,
+      Highlight 0 var(--fill, 0%),
+      ButtonText var(--fill, 0%) 100%
+    );
+  }
+
+  .slider input::-webkit-slider-thumb {
+    background: ButtonText;
+    box-shadow: 0 0 0 3px Canvas;
+  }
+
+  progress {
+    height: 6px;
+    border: 1px solid ButtonText;
+    background: Canvas;
+  }
+
+  progress::-webkit-progress-value {
+    background: Highlight;
+  }
+}

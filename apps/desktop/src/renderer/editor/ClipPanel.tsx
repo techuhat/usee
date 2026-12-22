@@ -30,14 +30,17 @@ export function ClipPanel({
           </span>
         }
       >
-        <Segmented
-          label="Speed"
-          value={current}
-          choices={SPEED_CHOICES}
-          columns={5}
-          onChange={(value) => onSpeed(Number(value))}
-        />
-        <p className="field-note">
+        <div className="field">
+          <span>Speed</span>
+          <Segmented
+            label="Speed"
+            value={current}
+            choices={SPEED_CHOICES}
+            columns={5}
+            onChange={(value) => onSpeed(Number(value))}
+          />
+        </div>
+        <p className="note">
           Faster clips take less time on the timeline; their sound keeps its pitch.
         </p>
       </Section>

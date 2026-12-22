@@ -1,0 +1,112 @@
+/* The page, and how plain text and focus look everywhere. */
+
+* {
+  box-sizing: border-box;
+}
+
+:root {
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  accent-color: var(--ink);
+}
+
+body {
+  margin: 0;
+  min-width: 20rem;
+  min-height: 100vh;
+  font: var(--type-body);
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ul,
+ol {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+/* A slim bar without arrows; Windows' contrast themes keep their own. */
+@media not (forced-colors: active) {
+  ::-webkit-scrollbar {
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: 0.1875rem solid transparent;
+    border-radius: 99px;
+    background: color-mix(in srgb, var(--ink) 24%, transparent) padding-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in srgb, var(--ink) 40%, transparent) padding-box;
+  }
+
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+::selection {
+  background: var(--tally);
+  color: var(--on-tally);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* A quiet line that explains the thing beside it. */
+.note {
+  color: var(--ink-2);
+  font: var(--type-note);
+  text-wrap: pretty;
+}
+
+/* What went wrong, and what to do about it, next to where it happened. */
+.alert {
+  border-radius: var(--round-control);
+  background: var(--error-wash);
+  color: var(--error);
+  padding: 0.75rem 1rem;
+  font: var(--type-body);
+}
+
+.alert button {
+  margin-left: 0.5rem;
+}
+
+.path {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
+}

@@ -408,7 +408,7 @@ export function Player({
         : 'This clip’s media is missing';
 
   return (
-    <div className={playing ? 'player playing' : 'player'}>
+    <div className="player">
       <video
         ref={videoRef}
         className="player-video"

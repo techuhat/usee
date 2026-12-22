@@ -1,5 +1,20 @@
 import { useRef, useState, type CSSProperties } from 'react';
 
+import type { Swatch } from './ui';
+
+/**
+ * Colours for what is drawn over a recording, the cursor and annotations, that
+ * read on most of them: light, dark, and the accents people mark with.
+ */
+export const MARK_COLOURS: readonly Swatch[] = [
+  { id: '#ffffff', name: 'White', paint: '#ffffff' },
+  { id: '#141414', name: 'Black', paint: '#141414' },
+  { id: '#ffb23e', name: 'Amber', paint: '#ffb23e' },
+  { id: '#ff3b30', name: 'Red', paint: '#ff3b30' },
+  { id: '#34c759', name: 'Green', paint: '#34c759' },
+  { id: '#0a84ff', name: 'Blue', paint: '#0a84ff' },
+];
+
 export interface CommitSliderProps {
   readonly label: string;
   readonly value: number;

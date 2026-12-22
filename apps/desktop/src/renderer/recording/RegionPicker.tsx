@@ -34,9 +34,9 @@ function displayPixels(cssPixels: number): number {
 /**
  * The area picker (ADR-009). It fills its own transparent window over one
  * display: the screen shows through, and the user drags out the area to
- * record. Enter or "Record this area" answers with that rectangle alone, in
- * CSS pixels; main turns it into the display's pixels. Escape, a right click
- * or Cancel answers null.
+ * record. Enter or "Use this area" answers with that rectangle alone, in CSS
+ * pixels; main turns it into the display's pixels. Escape, a right click or
+ * Cancel answers null.
  */
 export function RegionPicker({
   bridge,
@@ -111,7 +111,7 @@ export function RegionPicker({
           className="region-area"
           style={{ left: area.x, top: area.y, width: area.width, height: area.height }}
         >
-          <span className="region-size">
+          <span className={area.y < 36 ? 'region-size inside' : 'region-size'}>
             {width} × {height}
           </span>
         </div>
@@ -122,17 +122,12 @@ export function RegionPicker({
           style={{ left: actionsLeft, top: actionsTop }}
           onPointerDown={(event) => event.stopPropagation()}
         >
-          {!usable && <span className="region-note">At least 64 × 64 pixels</span>}
-          <button type="button" onClick={() => finish(null)}>
+          {!usable && <span className="note">At least 64 × 64 pixels</span>}
+          <button type="button" className="ghost" onClick={() => finish(null)}>
             Cancel
           </button>
-          <button
-            type="button"
-            className="region-use"
-            disabled={!usable}
-            onClick={() => finish(area)}
-          >
-            Record this area
+          <button type="button" className="primary" disabled={!usable} onClick={() => finish(area)}>
+            Use this area
           </button>
         </div>
       )}

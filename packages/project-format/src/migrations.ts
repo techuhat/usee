@@ -146,7 +146,7 @@ const chooseClickEffect: ProjectMigration = {
   },
 };
 
-/** v5 → v6 (Phase 5): the project gains the default output canvas style. */
+/** v5 → v6 (Phase 5): the project gains the output canvas style it was drawn with until then. */
 const addCanvasStyle: ProjectMigration = {
   fromVersion: 5,
   migrate: (manifest) => {
@@ -162,7 +162,13 @@ const addCanvasStyle: ProjectMigration = {
         ...project,
         settings: {
           ...settings,
-          canvas: JSON.parse(JSON.stringify(DEFAULT_CANVAS_STYLE)) as JsonObject,
+          // The background is the default of that time, which a later version changed.
+          canvas: JSON.parse(
+            JSON.stringify({
+              ...DEFAULT_CANVAS_STYLE,
+              background: { kind: 'solid', color: '#0b1020' },
+            }),
+          ) as JsonObject,
         },
       },
     });

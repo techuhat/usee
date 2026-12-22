@@ -47,13 +47,52 @@ export function AutoZoomPanel({
   const off = !hasPointer || !settings.enabled;
   return (
     <div className="inspector-body" data-testid="auto-zoom-panel">
-      <Section title="3D moves">
-        {moves}
-        <p className="field-note">{movesNote}</p>
+      <Section title="Automatic zoom">
+        <Switch
+          label="Zoom in on clicks"
+          note={
+            !hasPointer
+              ? 'This recording has no recorded pointer, so there are no clicks to zoom in on.'
+              : zoomCount === 0
+                ? 'There are no clicks to zoom in on.'
+                : !settings.enabled
+                  ? 'Turned off: only your own zooms move the camera.'
+                  : `${zoomCount} ${zoomCount === 1 ? 'zoom follows' : 'zooms follow'} your clicks; your own zooms take their place where they meet.`
+          }
+          checked={settings.enabled}
+          disabled={!hasPointer}
+          onChange={(enabled) => onChange({ enabled, scale: settings.scale })}
+        />
+        <CommitSlider
+          label="Depth"
+          value={settings.scale}
+          min={1.2}
+          max={4}
+          step={0.1}
+          format={(value) => `${value.toFixed(1)}×`}
+          disabled={!hasPointer || !settings.enabled}
+          onCommit={(scale) => onChange({ enabled: settings.enabled, scale })}
+        />
+        <Switch
+          label="Follow changes on screen"
+          note={
+            <span role="status" data-testid="picture-focus-status">
+              {pictureNote(pictureFocus, picture)}
+            </span>
+          }
+          checked={pictureFocus}
+          disabled={!hasPointer || !settings.enabled}
+          onChange={onPictureFocus}
+        />
       </Section>
       <Section title="3D motion">
         <Switch
           label="Turn toward each action"
+          note={
+            off
+              ? 'Needs Zoom in on clicks, above.'
+              : 'The camera turns a little into each action and back out, so the recording gets depth without keyframes.'
+          }
           checked={turn3d > 0}
           disabled={off}
           onChange={(on) =>
@@ -72,47 +111,10 @@ export function AutoZoomPanel({
             onChange({ enabled: settings.enabled, scale: settings.scale, turn3d: value })
           }
         />
-        <p className="field-note">
-          {off
-            ? 'The automatic camera turns toward each action once Zoom in on clicks, below, is on.'
-            : 'The camera pushes in toward each action with a gentle turn, glides between them and pulls back out, so the recording gets depth without keyframes.'}
-        </p>
       </Section>
-      <Section title="Auto zoom">
-        <p className="field-note">
-          {!hasPointer
-            ? 'This recording has no recorded pointer, so there are no clicks to zoom in on.'
-            : zoomCount === 0
-              ? 'There are no clicks to zoom in on.'
-              : !settings.enabled
-                ? 'Turned off: only your own zooms move the camera.'
-                : `${zoomCount} ${zoomCount === 1 ? 'zoom follows' : 'zooms follow'} your clicks; your own zooms take their place where they meet.`}
-        </p>
-        <Switch
-          label="Zoom in on clicks"
-          checked={settings.enabled}
-          disabled={!hasPointer}
-          onChange={(enabled) => onChange({ enabled, scale: settings.scale })}
-        />
-        <CommitSlider
-          label="Depth"
-          value={settings.scale}
-          min={1.2}
-          max={4}
-          step={0.1}
-          format={(value) => `${value.toFixed(1)}×`}
-          disabled={!hasPointer || !settings.enabled}
-          onCommit={(scale) => onChange({ enabled: settings.enabled, scale })}
-        />
-        <Switch
-          label="Follow changes on screen"
-          checked={pictureFocus}
-          disabled={!hasPointer || !settings.enabled}
-          onChange={onPictureFocus}
-        />
-        <p className="field-note" role="status" data-testid="picture-focus-status">
-          {pictureNote(pictureFocus, picture)}
-        </p>
+      <Section title="3D moves">
+        {moves}
+        <p className="note">{movesNote}</p>
       </Section>
     </div>
   );
@@ -158,13 +160,13 @@ export function AutoZoomInspector({
         }
       >
         <Switch label="Use this zoom" checked={!bar.disabled} onChange={onToggle} />
-        <p className="field-note">It closes in on the clicks in this stretch.</p>
+        <p className="note">It closes in on the clicks in this stretch.</p>
       </Section>
       <Section title="Make it your own">
         <button type="button" onClick={onTakeOver}>
           Edit as my own zoom
         </button>
-        <p className="field-note">
+        <p className="note">
           Your own zoom takes its place, ready to aim, retime and keyframe, and this one turns off.
         </p>
       </Section>

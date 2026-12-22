@@ -6,6 +6,7 @@ import { expect, test } from '@playwright/test';
 
 import { decodeManifest } from '@usee/project-format';
 
+import { expectClearOfCaptionButtons } from './caption-buttons';
 import { hostExecutable, launchDesktopApp } from './launch-app';
 import { recordSynthetic } from './record';
 
@@ -18,6 +19,7 @@ test('edits a recording, saves the edit and opens it again', async () => {
     const bundle = await recordSynthetic(page, { seconds: 4, withTone: true });
     const clips = page.getByTestId('timeline-clip');
     await expect(clips).toHaveCount(1);
+    await expectClearOfCaptionButtons(page);
 
     // The clip shows the recording's pictures, read from its keyframes in the background.
     const filmstrip = clips.first().getByTestId('clip-filmstrip');

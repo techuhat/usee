@@ -8,3 +8,6 @@ export function formatDuration(durationUs: number): string {
     ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}`
     : `${minutes}:${seconds}`;
 }
+
+/** The keys that stop a recording from any app, kept on one line in a sentence. */
+export const STOP_KEYS = 'Ctrl\u00a0+\u00a0Shift\u00a0+\u00a0F10';

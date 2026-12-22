@@ -51,6 +51,20 @@ export function clipSourceEndUs(clip: SnapshotClip): number {
   return clip.sourceStartUs + Math.round(clip.durationUs * clip.speed);
 }
 
+/** What the editor calls an effect of this kind. */
+export function effectName({ kind }: EffectDto): string {
+  switch (kind) {
+    case 'zoom':
+      return 'Zoom';
+    case 'blur':
+      return 'Blur';
+    case 'annotation':
+      return 'Annotation';
+    case 'custom':
+      return 'Effect';
+  }
+}
+
 export function effectEndUs(effect: EffectDto): number {
   return effect.range.startUs + effect.range.durationUs;
 }

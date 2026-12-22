@@ -267,3 +267,4 @@ export {
 export { disableValidationCodeGeneration } from './validation';
 export type { FfmpegRuntimeManifest } from './ffmpeg-runtime';
 export { ffmpegRuntimeManifestSchema } from './ffmpeg-runtime';
+export { TITLE_BAR_HEIGHT, WINDOW_GROUND } from './window';

@@ -1,0 +1,210 @@
+/*
+ * Home: the picture of the next recording beside what it is set up with, and
+ * the last recordings under them. The page's width (tokens.css) lets all of
+ * that fit the window's height, so nothing here scrolls on a usual screen.
+ */
+.home {
+  display: grid;
+  gap: 1.25rem;
+  max-width: var(--page-width);
+  margin: 0 auto;
+}
+
+.studio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 21.75rem;
+  gap: 1.25rem;
+}
+
+.studio-look {
+  display: grid;
+  align-content: start;
+  gap: 0.875rem;
+  min-width: 0;
+}
+
+/* --- The picture ------------------------------------------------------------------ */
+
+.viewfinder {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--round-panel);
+  background: var(--stage);
+  corner-shape: squircle;
+}
+
+.view-cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.75rem;
+  background: rgb(14 14 14 / 82%);
+  color: var(--ink);
+  color-scheme: dark;
+}
+
+.countdown-number {
+  font: 640 8rem / 1 var(--font);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.05em;
+}
+
+.view-live {
+  position: absolute;
+  top: 1.25rem;
+  left: 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  max-width: calc(100% - 2.5rem);
+  border-radius: var(--round-full);
+  background: var(--ground);
+  padding: 0.5rem 1rem 0.5rem 0.875rem;
+  color: var(--ink-2);
+  font: var(--type-note);
+  font-variant-numeric: tabular-nums;
+  color-scheme: dark;
+}
+
+.view-live strong {
+  color: var(--ink);
+  font: var(--type-label);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .countdown-number {
+    animation: countdown-beat 1s ease-out;
+  }
+
+  @keyframes countdown-beat {
+    from {
+      opacity: 0.35;
+      scale: 1.2;
+    }
+
+    35% {
+      opacity: 1;
+      scale: 1;
+    }
+  }
+}
+
+/* --- Its looks ---------------------------------------------------------------------- */
+
+.look-choices {
+  display: grid;
+  gap: 0.625rem;
+  padding: 0 0.25rem;
+}
+
+.look-papers,
+.look-motion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 2rem;
+}
+
+.look-motion {
+  flex-wrap: wrap;
+}
+
+.look-papers .note {
+  color: var(--ink);
+  font: var(--type-label);
+  white-space: nowrap;
+}
+
+.look-motion .switch {
+  flex: 1;
+}
+
+/* --- What it is set up with ------------------------------------------------------------ */
+
+.setup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  border-radius: var(--round-panel);
+  background: var(--surface);
+  padding: 1.25rem;
+  corner-shape: squircle;
+}
+
+.setup h2 {
+  margin: 0 0.25rem 0.5rem;
+  font: var(--type-panel);
+  letter-spacing: -0.02em;
+}
+
+.setup .rows {
+  padding: 0 0.25rem;
+}
+
+.setup .rows > * {
+  min-height: 2.625rem;
+  padding: 0;
+}
+
+.setup-end {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: auto;
+}
+
+.setup-end .note {
+  text-align: center;
+  text-wrap: balance;
+}
+
+.record-button {
+  min-height: 3.25rem;
+  background: var(--record);
+  color: var(--on-record);
+  font: 620 1rem / 1.2 var(--font);
+}
+
+.record-button:where(:hover:not(:disabled)) {
+  background: var(--record-hover);
+}
+
+/* A lit dot, which becomes a square to stop. */
+.record-glyph {
+  width: 0.8125rem;
+  height: 0.8125rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.record-button.stop {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.record-button.stop:where(:hover:not(:disabled)) {
+  background: color-mix(in srgb, var(--ink) 84%, var(--ground));
+}
+
+.record-button.stop .record-glyph {
+  border-radius: 0.1875rem;
+  background: var(--record);
+}
+
+/* --- Recordings a crash cut off ----------------------------------------------------------- */
+
+.recovery {
+  display: grid;
+  gap: 0.25rem;
+  border-radius: var(--round-popup);
+  background: var(--surface);
+  padding: 1rem 1.25rem 0.75rem;
+  corner-shape: squircle;
+}
+
+.recovery h2 {
+  font: var(--type-section);
+}

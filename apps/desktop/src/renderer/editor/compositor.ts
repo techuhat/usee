@@ -206,7 +206,7 @@ function drawAnnotation(
         const padX = height * 0.4;
         const padY = height * 0.22;
         context.fillStyle = isLight(shape.color)
-          ? 'rgba(17, 20, 32, 0.82)'
+          ? 'rgba(20, 20, 20, 0.82)'
           : 'rgba(255, 255, 255, 0.88)';
         context.beginPath();
         context.roundRect(
@@ -501,7 +501,7 @@ export function paintCanvas(
   } else if (background.kind === 'blurred-source') {
     // The original recording stays unmodified. Its current frame is only a
     // covered, blurred backdrop behind the separately composed foreground.
-    context.fillStyle = '#0b1020';
+    context.fillStyle = '#101010';
     context.fillRect(0, 0, W, H);
     if (sourceFrame !== undefined) {
       const blurPx = background.blur * Math.min(W, H);
@@ -516,7 +516,7 @@ export function paintCanvas(
     }
   } else {
     // An image background covers the canvas; a neutral fill shows until it loads.
-    context.fillStyle = '#0b1020';
+    context.fillStyle = '#101010';
     context.fillRect(0, 0, W, H);
     if (backgroundImage !== undefined) {
       context.drawImage(imageBackdrop(backgroundImage, W, H, background.blur ?? 0), 0, 0);
@@ -545,7 +545,7 @@ function imageBackdrop(image: ImageBitmap, W: number, H: number, blur: number): 
   let canvas = new OffscreenCanvas(W, H);
   const covered = canvas.getContext('2d');
   if (covered !== null) {
-    covered.fillStyle = '#0b1020'; // under the see-through parts of a PNG or WebP
+    covered.fillStyle = '#101010'; // under the see-through parts of a PNG or WebP
     covered.fillRect(0, 0, W, H);
     covered.imageSmoothingQuality = 'high';
     coverImage(covered, image, W, H);

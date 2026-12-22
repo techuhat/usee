@@ -46,7 +46,7 @@ test('records what the computer plays when System audio is switched on, and reme
     const first = await launchDesktopApp({ dataDirectory });
     try {
       const page = await first.app.firstWindow();
-      const systemAudio = page.getByRole('switch', { name: 'Record what this computer plays' });
+      const systemAudio = page.getByRole('switch', { name: 'System audio' });
       await expect(systemAudio).not.toBeChecked();
 
       // With the synthetic display the host records the synthetic system tone, never real sound.
@@ -82,9 +82,7 @@ test('records what the computer plays when System audio is switched on, and reme
     const again = await launchDesktopApp({ dataDirectory });
     try {
       const page = await again.app.firstWindow();
-      await expect(
-        page.getByRole('switch', { name: 'Record what this computer plays' }),
-      ).toBeChecked();
+      await expect(page.getByRole('switch', { name: 'System audio' })).toBeChecked();
     } finally {
       await again.close();
     }

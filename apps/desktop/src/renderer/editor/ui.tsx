@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode } from 'react';
+import { useId, type KeyboardEvent, type ReactNode } from 'react';
 
 /** A titled group of controls in the inspector, set apart by space and a quiet rule. */
 export function Section({
@@ -85,7 +85,11 @@ export function Segmented<Value extends string>({
       role="radiogroup"
       aria-label={label}
       aria-disabled={disabled}
-      style={columns === undefined ? undefined : { gridTemplateColumns: `repeat(${columns}, 1fr)` }}
+      style={
+        columns === undefined
+          ? undefined
+          : { gridAutoFlow: 'row', gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }
+      }
       onKeyDown={(event) =>
         arrowTo(
           event,
@@ -185,26 +189,103 @@ export function Swatches({
 /** An on/off setting, drawn as a switch but read as the checkbox it is. */
 export function Switch({
   label,
+  note,
   checked,
   onChange,
   disabled = false,
 }: {
   readonly label: string;
+  /** A line under the name that says what being on means. */
+  readonly note?: ReactNode;
   readonly checked: boolean;
   readonly onChange: (checked: boolean) => void;
   readonly disabled?: boolean;
 }) {
+  const id = useId();
   return (
     <label className="switch">
-      <span>{label}</span>
+      <span className="row-text">
+        <span id={id}>{label}</span>
+        {note !== undefined && (
+          <span id={`${id}-note`} className="note">
+            {note}
+          </span>
+        )}
+      </span>
       <input
         type="checkbox"
         role="switch"
+        aria-labelledby={id}
+        aria-describedby={note === undefined ? undefined : `${id}-note`}
         checked={checked}
         disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}
       />
     </label>
+  );
+}
+
+/** A setting on one line: its name, a note under it, and its control beside them. */
+export function Row({
+  label,
+  note,
+  children,
+}: {
+  readonly label: string;
+  readonly note?: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div className="row">
+      <span className="row-text">
+        <span>{label}</span>
+        {note !== undefined && <span className="note">{note}</span>}
+      </span>
+      {children}
+    </div>
+  );
+}
+
+export interface Option<Value extends string = string> {
+  readonly value: Value;
+  readonly label: string;
+}
+
+/**
+ * A drop-down list. Its button shows the chosen name, shortened to fit; the
+ * open list shows every name whole.
+ */
+export function Select<Value extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  disabled = false,
+  testId,
+}: {
+  readonly label: string;
+  readonly value: Value;
+  readonly options: readonly Option<Value>[];
+  readonly onChange: (value: Value) => void;
+  readonly disabled?: boolean;
+  readonly testId?: string;
+}) {
+  return (
+    <select
+      aria-label={label}
+      value={value}
+      disabled={disabled}
+      data-testid={testId}
+      // The options are the only values a select can have.
+      onChange={(event) => onChange(event.target.value as Value)}
+    >
+      <button type="button">{options.find((option) => option.value === value)?.label}</button>
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
   );
 }
 
@@ -219,6 +300,9 @@ export function Icon({ name }: { readonly name: IconName }) {
 
 export type IconName =
   | 'back'
+  | 'close'
+  | 'minus'
+  | 'plus'
   | 'play'
   | 'pause'
   | 'undo'
@@ -232,15 +316,19 @@ export type IconName =
   | 'cursor'
   | 'camera'
   | 'cube'
-  | 'home'
   | 'library'
-  | 'settings'
   | 'folder'
+  | 'grip'
+  | 'photo'
   | 'refresh'
+  | 'search'
   | 'text';
 
 const ICONS: Readonly<Record<IconName, ReactNode>> = {
   back: <path d="M12.5 4.5 7 10l5.5 5.5" />,
+  close: <path d="m5.5 5.5 9 9M14.5 5.5l-9 9" />,
+  minus: <path d="M5.5 10h9" />,
+  plus: <path d="M5.5 10h9M10 5.5v9" />,
   play: <path d="M6.5 4.5v11l9-5.5z" className="filled" />,
   pause: (
     <>
@@ -290,7 +378,20 @@ const ICONS: Readonly<Record<IconName, ReactNode>> = {
       <path d="M3.6 6.4 10 10l6.4-3.6M10 10v7.2" />
     </>
   ),
-  home: <path d="M3.5 9.2 10 3.8l6.5 5.4M5.5 7.8v8.4h3.2v-4.4h2.6v4.4h3.2V7.8" />,
+  grip: (
+    <g className="filled">
+      {[5.5, 10, 14.5].flatMap((y) => [
+        <circle key={`${y}l`} cx="7.6" cy={y} r="1.15" />,
+        <circle key={`${y}r`} cx="12.4" cy={y} r="1.15" />,
+      ])}
+    </g>
+  ),
+  photo: (
+    <>
+      <path d="M2.8 7.6A1.6 1.6 0 0 1 4.4 6h1.9l1.2-2h5l1.2 2h1.9a1.6 1.6 0 0 1 1.6 1.6v6.8a1.6 1.6 0 0 1-1.6 1.6H4.4a1.6 1.6 0 0 1-1.6-1.6z" />
+      <circle cx="10" cy="10.8" r="2.7" />
+    </>
+  ),
   refresh: <path d="M15.5 10a5.5 5.5 0 1 1-5.5-5.5c1.6 0 3.1.6 4.2 1.7l1.3 1.3M15.5 4v3.5H12" />,
   text: <path d="M4.5 5.5V4h11v1.5M10 4v12M7.5 16h5" />,
   library: (
@@ -299,12 +400,10 @@ const ICONS: Readonly<Record<IconName, ReactNode>> = {
       <path d="M8.6 7.9v4.2l3.6-2.1z" className="filled" />
     </>
   ),
-  settings: (
+  search: (
     <>
-      <path d="M3.5 6h13M3.5 10h13M3.5 14h13" />
-      <circle cx="7.5" cy="6" r="1.7" className="filled" />
-      <circle cx="12.8" cy="10" r="1.7" className="filled" />
-      <circle cx="9" cy="14" r="1.7" className="filled" />
+      <circle cx="9" cy="9" r="5" />
+      <path d="m12.8 12.8 3.7 3.7" />
     </>
   ),
   folder: (

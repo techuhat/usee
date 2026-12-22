@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from 'react';
 import { useStore } from 'zustand';
 
@@ -26,14 +27,19 @@ import {
   timelineTimeUs,
   type SnapshotClip,
 } from './timeline-math';
+import { Icon } from './ui';
 import { drawWaveform } from './waveform-drawing';
 
 /** The timeline always shows at least this span, so a short recording is not stretched. */
 const MIN_SPAN_US = 5_000_000;
 const TICK_STEPS_S = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1_800, 3_600];
 const MIN_TICK_GAP_PX = 72;
+/** Room for a tick's time; one closer to the end of the timeline goes without. */
+const TICK_LABEL_PX = 48;
 const MIN_CLIP_PX = 4;
-const EFFECT_ROW_PX = 24;
+const EFFECT_ROW_PX = 28;
+/** Room beside the start and the end, for the playhead's head and a selected clip's edge. */
+const EDGE_PX = 14;
 /** The closest the timeline zooms in: about seventeen pixels a frame at 60 fps. */
 const MAX_PX_PER_US = 1_000 / 1_000_000;
 const ZOOM_STEP = 1.5;
@@ -113,12 +119,16 @@ export interface TimelineProps {
   readonly waveforms: Readonly<Record<string, DecodedWaveform | null>>;
   /** Each recording's keyframes, small, by asset ID, as they arrive. */
   readonly filmstrips: ReadonlyMap<string, readonly FilmstripFrame[]>;
+  /** The bar above the timeline, around the buttons that zoom it. */
+  readonly toolbar: (zoomButtons: ReactNode) => ReactNode;
   readonly selectedClipId: string | null;
-  readonly onSelect: (clipId: string | null) => void;
+  readonly onSelect: (clipId: string) => void;
+  /** A press beside everything on the timeline. */
+  readonly onDeselect: () => void;
   /** A finished edge drag, in microseconds; the editor snaps and commits it. */
   readonly onTrim: (clipId: string, edge: 'start' | 'end', deltaUs: number) => void;
   readonly selectedEffectId: string | null;
-  readonly onSelectEffect: (selection: { clipId: string; effectId: string } | null) => void;
+  readonly onSelectEffect: (selection: { clipId: string; effectId: string }) => void;
   /** A finished drag of an effect or one of its edges, in microseconds. */
   readonly onRetimeEffect: (
     clipId: string,
@@ -128,7 +138,7 @@ export interface TimelineProps {
   ) => void;
   /** The generated zoom selected, by its ID and the clip it shows over. */
   readonly selectedAutoZoom: { readonly clipId: string; readonly zoomId: string } | null;
-  readonly onSelectAutoZoom: (selection: { clipId: string; zoomId: string } | null) => void;
+  readonly onSelectAutoZoom: (selection: { clipId: string; zoomId: string }) => void;
 }
 
 function Playhead({
@@ -239,7 +249,7 @@ function ClipWaveform({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (canvasRef.current !== null) {
-      drawWaveform(canvasRef.current, waveform, sourceStartUs, durationUs, '#8792c9');
+      drawWaveform(canvasRef.current, waveform, sourceStartUs, durationUs, '#d2d2d2');
     }
   }, [waveform, sourceStartUs, durationUs, widthPx]);
   return (
@@ -253,19 +263,22 @@ function ClipWaveform({
 }
 
 /**
- * The editor's timeline strip: tracks, clips with their waveform, effects, a
- * ruler and the playhead. It fits the whole project, or zooms in (the
- * buttons, or Ctrl and the wheel) and scrolls, following the playhead while
- * it plays. Drags stay local until they finish; only then is one semantic
- * command sent (docs/state-management.md).
+ * The editor's timeline strip under its toolbar: tracks, clips with their
+ * waveform, effects, a ruler and the playhead. It fits the whole project, or
+ * zooms in (the buttons, or Ctrl and the wheel) and scrolls, following the
+ * playhead while it plays. A press on the ruler moves the playhead; one beside
+ * the clips and effects also clears the selection. Drags stay local until they
+ * finish; only then is one semantic command sent (docs/state-management.md).
  */
 export function Timeline({
   project,
   playback,
   waveforms,
   filmstrips,
+  toolbar,
   selectedClipId,
   onSelect,
+  onDeselect,
   onTrim,
   selectedEffectId,
   onSelectEffect,
@@ -275,6 +288,7 @@ export function Timeline({
 }: TimelineProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const rulerRef = useRef<HTMLDivElement>(null);
   /** Where to scroll once a zoom has rendered, so the anchored time stays put. */
   const pendingScroll = useRef<number | null>(null);
   const [width, setWidth] = useState(0);
@@ -303,11 +317,14 @@ export function Timeline({
   const bars = effectBars(project);
   const autoBars = project.autoZoom.enabled ? autoZoomBars(project) : [];
   const effectRows = bars.reduce((rows, bar) => Math.max(rows, bar.row + 1), 0);
+  // The part of the content on screen, which runs on into the room at either side.
+  const shownFromPx = scrollLeft - EDGE_PX;
+  const shownToPx = scrollLeft + width + EDGE_PX;
   const step =
     TICK_STEPS_S.find((seconds) => seconds * 1_000_000 * pxPerUs >= MIN_TICK_GAP_PX) ?? 3_600;
   const ticks =
     pxPerUs > 0
-      ? ticksBetween(scrollLeft / pxPerUs, (scrollLeft + width) / pxPerUs, step * 1_000_000, spanUs)
+      ? ticksBetween(shownFromPx / pxPerUs, shownToPx / pxPerUs, step * 1_000_000, spanUs)
       : [];
 
   const timeAt = (clientX: number): number => {
@@ -315,7 +332,7 @@ export function Timeline({
     return pxPerUs > 0 ? clamp((clientX - left) / pxPerUs, 0, project.durationUs) : 0;
   };
 
-  /** Zooms by `factor`, keeping the time `anchorPx` into the viewport where it is on screen. */
+  /** Zooms by `factor`, keeping the time `anchorPx` past the start of the view where it is on screen. */
   const zoomBy = (factor: number, anchorPx?: number) => {
     const viewport = viewportRef.current;
     if (viewport === null || fitPxPerUs === 0) {
@@ -361,7 +378,7 @@ export function Timeline({
         event.preventDefault();
         zoomFromWheel(
           Math.exp(-event.deltaY * 0.002),
-          event.clientX - viewport.getBoundingClientRect().left,
+          event.clientX - viewport.getBoundingClientRect().left - EDGE_PX,
         );
       }
     };
@@ -384,24 +401,6 @@ export function Timeline({
       }),
     [playback, pxPerUs, scrubbing],
   );
-
-  const startScrub = (event: ReactPointerEvent<HTMLElement>) => {
-    if (event.button !== 0) {
-      return;
-    }
-    event.currentTarget.setPointerCapture(event.pointerId);
-    setScrubbing(true);
-    playback.getState().seek(timeAt(event.clientX));
-  };
-  const scrubHandlers = {
-    onPointerMove: (event: ReactPointerEvent<HTMLElement>) => {
-      if (scrubbing) {
-        playback.getState().seek(timeAt(event.clientX));
-      }
-    },
-    onPointerUp: () => setScrubbing(false),
-    onPointerCancel: () => setScrubbing(false),
-  };
 
   const startTrim = (
     event: ReactPointerEvent<HTMLElement>,
@@ -469,58 +468,86 @@ export function Timeline({
 
   return (
     <div className="timeline-shell">
-      <div className="timeline-tools" role="group" aria-label="Timeline zoom">
-        <button
-          type="button"
-          aria-label="Zoom the timeline out"
-          disabled={shownZoom <= 1}
-          onClick={() => zoomBy(1 / ZOOM_STEP)}
-        >
-          −
-        </button>
-        <button type="button" disabled={shownZoom <= 1} onClick={() => zoomBy(1 / shownZoom)}>
-          Fit
-        </button>
-        <button
-          type="button"
-          aria-label="Zoom the timeline in"
-          disabled={shownZoom >= maxZoom}
-          onClick={() => zoomBy(ZOOM_STEP)}
-        >
-          +
-        </button>
-      </div>
+      {toolbar(
+        <div className="tool-group timeline-zoom" role="group" aria-label="Timeline zoom">
+          <button
+            type="button"
+            className="ghost icon-button"
+            aria-label="Zoom the timeline out"
+            title="Zoom the timeline out"
+            disabled={shownZoom <= 1}
+            onClick={() => zoomBy(1 / ZOOM_STEP)}
+          >
+            <Icon name="minus" />
+          </button>
+          <button
+            type="button"
+            className="ghost"
+            title="Show the whole timeline"
+            disabled={shownZoom <= 1}
+            onClick={() => zoomBy(1 / shownZoom)}
+          >
+            Fit
+          </button>
+          <button
+            type="button"
+            className="ghost icon-button"
+            aria-label="Zoom the timeline in"
+            title="Zoom the timeline in (Ctrl and the wheel)"
+            disabled={shownZoom >= maxZoom}
+            onClick={() => zoomBy(ZOOM_STEP)}
+          >
+            <Icon name="plus" />
+          </button>
+        </div>,
+      )}
       <div
         className="timeline"
         ref={viewportRef}
+        style={{ paddingInline: EDGE_PX }}
         role="group"
         aria-label="Timeline"
         data-testid="timeline"
         onScroll={(event) => setScrollLeft(event.currentTarget.scrollLeft)}
       >
-        <div className="timeline-content" ref={contentRef} style={{ width: contentWidth }}>
-          <div className="timeline-ruler" onPointerDown={startScrub} {...scrubHandlers}>
+        <div
+          className="timeline-content"
+          ref={contentRef}
+          style={{ width: contentWidth }}
+          onPointerDown={(event) => {
+            if (event.button !== 0) {
+              return;
+            }
+            if (rulerRef.current?.contains(event.target as Node) !== true) {
+              onDeselect();
+            }
+            event.currentTarget.setPointerCapture(event.pointerId);
+            setScrubbing(true);
+            playback.getState().seek(timeAt(event.clientX));
+          }}
+          onPointerMove={(event) => {
+            if (scrubbing) {
+              playback.getState().seek(timeAt(event.clientX));
+            }
+          }}
+          onPointerUp={() => setScrubbing(false)}
+          onPointerCancel={() => setScrubbing(false)}
+        >
+          <div className="timeline-ruler" ref={rulerRef}>
             {ticks.map((tickUs) => (
               <span
                 key={tickUs}
                 className="tick"
                 style={{ transform: `translateX(${tickUs * pxPerUs}px)` }}
               >
-                {formatTimecode(tickUs).replace(/\.00$/, '')}
+                {contentWidth - tickUs * pxPerUs >= TICK_LABEL_PX &&
+                  formatTimecode(tickUs).replace(/\.00$/, '')}
               </span>
             ))}
           </div>
 
           {project.tracks.map((track) => (
-            <div
-              key={track.id}
-              className={`timeline-track track-${track.kind}`}
-              onPointerDown={(event) => {
-                onSelect(null);
-                startScrub(event);
-              }}
-              {...scrubHandlers}
-            >
+            <div key={track.id} className="timeline-track">
               {track.clips.map((clip) => {
                 let left = clip.timelineStartUs * pxPerUs;
                 let clipWidth = clip.durationUs * pxPerUs;
@@ -537,8 +564,8 @@ export function Timeline({
                 const waveform = waveforms[clip.assetId];
                 const filmstrip = filmstrips.get(clip.assetId) ?? [];
                 // The waveform is drawn for the part of the clip on screen.
-                const shownFrom = Math.max(left, scrollLeft);
-                const shownTo = Math.min(left + clipWidth, scrollLeft + width);
+                const shownFrom = Math.max(left, shownFromPx);
+                const shownTo = Math.min(left + clipWidth, shownToPx);
                 return (
                   <div
                     key={clip.id}
@@ -602,14 +629,7 @@ export function Timeline({
           ))}
 
           {autoBars.length > 0 && (
-            <div
-              className="timeline-auto"
-              onPointerDown={(event) => {
-                onSelectAutoZoom(null);
-                startScrub(event);
-              }}
-              {...scrubHandlers}
-            >
+            <div className="timeline-auto">
               {autoBars.map((bar) => {
                 const selected =
                   selectedAutoZoom?.clipId === bar.clip.id &&
@@ -661,15 +681,7 @@ export function Timeline({
           )}
 
           {bars.length > 0 && (
-            <div
-              className="timeline-effects"
-              style={{ height: effectRows * EFFECT_ROW_PX + 8 }}
-              onPointerDown={(event) => {
-                onSelectEffect(null);
-                startScrub(event);
-              }}
-              {...scrubHandlers}
-            >
+            <div className="timeline-effects" style={{ height: effectRows * EFFECT_ROW_PX }}>
               {bars.map((bar) => {
                 let left = bar.startUs * pxPerUs;
                 let barWidth = (bar.endUs - bar.startUs) * pxPerUs;
@@ -700,7 +712,7 @@ export function Timeline({
                   <div
                     key={bar.effect.id}
                     className={classes.join(' ')}
-                    style={{ left, width: barWidth, top: 4 + bar.row * EFFECT_ROW_PX }}
+                    style={{ left, width: barWidth, top: bar.row * EFFECT_ROW_PX }}
                     role="button"
                     tabIndex={0}
                     aria-pressed={selected}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import type { DesktopBridge, RecordingState, Result } from '@usee/contracts';
 
+import { Icon } from '../editor/ui';
 import { messageFor } from '../messages';
 import { formatDuration } from './format';
 
@@ -89,8 +90,10 @@ export function RecordingBar({ bridge }: { readonly bridge: RecordingBarBridge }
   const paused = recording?.paused === true;
 
   return (
-    <div className={paused ? 'recording-bar paused' : 'recording-bar'} data-testid="recording-bar">
-      <span className="bar-grip" aria-hidden="true" />
+    <div className="recording-bar" data-testid="recording-bar">
+      <span className="bar-grip">
+        <Icon name="grip" />
+      </span>
       <p
         className={note?.error === true ? 'bar-readout bar-error' : 'bar-readout'}
         role="status"
@@ -105,8 +108,8 @@ export function RecordingBar({ bridge }: { readonly bridge: RecordingBarBridge }
           </>
         ) : recording !== null ? (
           <>
-            <span className="bar-dot" aria-hidden="true" />
-            <span className="bar-time">{formatDuration(recording.metrics.elapsedUs)}</span>
+            <span className={paused ? 'live-dot paused' : 'live-dot'} aria-hidden="true" />
+            <span>{formatDuration(recording.metrics.elapsedUs)}</span>
             {paused && <span className="bar-state">Paused</span>}
           </>
         ) : state?.phase === 'finalizing' ? (
@@ -117,29 +120,29 @@ export function RecordingBar({ bridge }: { readonly bridge: RecordingBarBridge }
       </p>
       <button
         type="button"
-        className="bar-button"
+        className="icon-button"
         aria-label={paused ? 'Resume recording' : 'Pause recording'}
         title={paused ? 'Resume recording' : 'Pause recording'}
         disabled={recording === null || pending}
         onClick={() => void hold(!paused)}
         data-testid="recording-bar-pause"
       >
-        {paused ? <ResumeIcon /> : <PauseIcon />}
+        <Icon name={paused ? 'play' : 'pause'} />
       </button>
       <button
         type="button"
-        className="bar-button"
+        className="icon-button"
         aria-label="Take a screenshot"
         title="Take a screenshot of what is recorded"
         disabled={recording === null || pending}
         onClick={() => void screenshot()}
         data-testid="recording-bar-screenshot"
       >
-        <ScreenshotIcon />
+        <Icon name="photo" />
       </button>
       <button
         type="button"
-        className="bar-button bar-stop"
+        className="primary bar-stop"
         aria-label="Stop recording"
         title="Stop recording (Ctrl+Shift+F10)"
         disabled={recording === null}
@@ -148,47 +151,9 @@ export function RecordingBar({ bridge }: { readonly bridge: RecordingBarBridge }
         }
         data-testid="recording-bar-stop"
       >
-        <span className="bar-stop-glyph" aria-hidden="true" />
+        <span aria-hidden="true" />
         Stop
       </button>
     </div>
-  );
-}
-
-function PauseIcon() {
-  return (
-    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-      <rect x="3.5" y="2.5" width="3" height="11" rx="1" fill="currentColor" />
-      <rect x="9.5" y="2.5" width="3" height="11" rx="1" fill="currentColor" />
-    </svg>
-  );
-}
-
-function ResumeIcon() {
-  return (
-    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-      <path
-        d="M4.5 2.8v10.4c0 .6.7 1 1.2.6l7.6-5.2a.7.7 0 0 0 0-1.2L5.7 2.2c-.5-.4-1.2 0-1.2.6Z"
-        fill="currentColor"
-      />
-    </svg>
-  );
-}
-
-function ScreenshotIcon() {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      width="16"
-      height="16"
-      aria-hidden="true"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.4"
-      strokeLinejoin="round"
-    >
-      <path d="M2 5.5c0-.8.7-1.5 1.5-1.5h1.8l1-1.5h3.4l1 1.5h1.8c.8 0 1.5.7 1.5 1.5v6.5c0 .8-.7 1.5-1.5 1.5h-9C2.7 13.5 2 12.8 2 12Z" />
-      <circle cx="8" cy="8.5" r="2.5" />
-    </svg>
   );
 }

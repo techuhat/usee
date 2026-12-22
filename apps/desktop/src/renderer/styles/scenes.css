@@ -1,0 +1,156 @@
+/*
+ * The drawn pictures of what usee does (shell/Desktop.tsx). A picture keeps its
+ * colours by day and by night, so they are its own and not the theme's.
+ */
+
+.desk {
+  fill: #cbcbcb;
+}
+
+.desk-lens {
+  fill: none;
+  stroke: #bebebe;
+  stroke-width: 170;
+}
+
+.win {
+  fill: #ffffff;
+}
+
+.win-bar {
+  fill: #ececec;
+}
+
+.win-buttons {
+  fill: none;
+  stroke: #8d8d8d;
+  stroke-width: 2.4;
+}
+
+.win-ink {
+  fill: #1b1b1b;
+}
+
+.win-text {
+  fill: #cfcfcf;
+}
+
+.win-picture {
+  fill: #e6e6e6;
+}
+
+.win-lens {
+  fill: none;
+  stroke: #b4b4b4;
+  stroke-width: 34;
+}
+
+.win-light {
+  fill: #b4b4b4;
+}
+
+.term {
+  fill: #2a2a2a;
+}
+
+.term-bar {
+  fill: #383838;
+}
+
+.term-text {
+  fill: #6a6a6a;
+}
+
+.dock {
+  fill: #f2f2f2;
+}
+
+.dock-app {
+  fill: #a9a9a9;
+}
+
+.pointer {
+  fill: #141414;
+  stroke: #ffffff;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+
+.click-ring {
+  fill: none;
+  stroke: var(--tally);
+  stroke-width: 7;
+}
+
+.area-dim {
+  fill: rgb(14 14 14 / 52%);
+}
+
+.area-edge {
+  fill: none;
+  stroke: var(--tally);
+  stroke-width: 6;
+}
+
+/* --- The next recording, on its background (home/LookPreview.tsx) ----------------------- */
+
+.look-preview {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  perspective: 75rem;
+}
+
+.look-picture {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: 100%;
+  transition:
+    height var(--settle),
+    border-radius var(--settle);
+}
+
+.look-picture.framed {
+  height: 84%;
+  border-radius: 0.75rem;
+  box-shadow:
+    0 1.125rem 2.5rem rgb(0 0 0 / 28%),
+    0 2px 6px rgb(0 0 0 / 18%);
+}
+
+.look-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: blur(1.75rem);
+  scale: 1.2;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .look-camera.zooming {
+    transform-origin: 300px 440px;
+    animation: look-zoom 2.6s cubic-bezier(0.65, 0, 0.35, 1);
+  }
+
+  .look-picture.turning {
+    animation: look-turn 2.6s cubic-bezier(0.65, 0, 0.35, 1);
+  }
+
+  @keyframes look-zoom {
+    35%,
+    62% {
+      transform: scale(1.9);
+    }
+  }
+
+  @keyframes look-turn {
+    35%,
+    62% {
+      transform: rotateY(-16deg) rotateX(7deg) scale(0.95);
+    }
+  }
+}

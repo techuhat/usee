@@ -34,8 +34,8 @@ test('settings shape new recordings, and the 3D camera is one click away', async
     await expect(page.getByRole('heading', { level: 2, name: 'Settings' })).toBeVisible();
     await page.getByRole('radio', { name: '30 fps', exact: true }).click();
     await page.getByLabel('3D motion toward each action').check();
-    await page.getByRole('radio', { name: 'Dusk', exact: true }).click();
-    await page.getByRole('radio', { name: '4K · 30 fps', exact: true }).click();
+    await page.getByRole('radio', { name: 'Coral', exact: true }).click();
+    await page.getByRole('radio', { name: '4K, 30 fps', exact: true }).click();
 
     // Saved in the app-data folder, never in a project.
     const settingsFile = path.join(launched.dataDirectory, 'user-data', 'settings.json');
@@ -51,7 +51,7 @@ test('settings shape new recordings, and the 3D camera is one click away', async
         newProjects: {
           autoZoom: true,
           turn3d: 0.6,
-          canvas: { padding: 0.08, background: { kind: 'gradient', from: '#1b2550' } },
+          canvas: { padding: 0.08, background: { kind: 'solid', color: '#d9694f' } },
         },
         export: { presetId: 'mp4-h264-4k30' },
       });

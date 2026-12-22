@@ -9,8 +9,9 @@ import {
 
 import { LookChoices } from '../settings/LookChoices';
 import type { SettingsStore } from '../settings/settings-store';
+import { Brand } from '../shell/Brand';
 import { MOTION } from '../shell/motion';
-import { AreaScene, AutoZoomScene, LooksScene, PrivacyScene } from './scenes';
+import { AreaScene, AutoZoomScene, FolderScene, LooksScene } from './scenes';
 
 interface Step {
   readonly title: string;
@@ -24,7 +25,7 @@ const STEPS: readonly Step[] = [
     body: (
       <p>
         Record your screen and get a video that looks edited. usee zooms in where you click, smooths
-        the cursor and sets the picture on a background, so a demo or a bug report is ready to
+        the pointer and sets the picture on a background, so a demo or a bug report is ready to
         share.
       </p>
     ),
@@ -34,10 +35,9 @@ const STEPS: readonly Step[] = [
     title: 'Screen, window or area',
     body: (
       <p>
-        Record a whole screen, one window or an area you draw, with your microphone and the sound
-        your computer plays if you want them. A three-second countdown starts the recording and usee
-        steps aside. To stop, click the red dot in the notification area or press <kbd>Ctrl</kbd>+
-        <kbd>Shift</kbd>+<kbd>F10</kbd>.
+        Record with your microphone and the sound your computer plays, if you want them. After a
+        three-second countdown usee steps aside and leaves a small bar to pause, take a screenshot
+        or stop. <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>F10</kbd> stops it from any app.
       </p>
     ),
     scene: () => <AreaScene />,
@@ -52,14 +52,14 @@ const STEPS: readonly Step[] = [
         what you type.
       </p>
     ),
-    scene: () => <PrivacyScene />,
+    scene: () => <FolderScene />,
   },
   {
     title: 'Choose how recordings start',
     body: (
       <p>
-        Every new recording starts with these looks. Change any of them in the editor, and the rest
-        in Settings.
+        Every new recording starts with these looks. Change them on Home, or for one recording in
+        the editor.
       </p>
     ),
     scene: (settings) => <LooksScene settings={settings} />,
@@ -67,13 +67,14 @@ const STEPS: readonly Step[] = [
 ];
 
 const LAST = STEPS.length - 1;
-/** How long the tour takes to leave, in milliseconds; styles.css matches it. */
+/** How long the tour takes to leave, in milliseconds; styles/welcome.css matches it. */
 const CLOSE_MS = 180;
 
 /**
- * The welcome tour a first start opens with, and Settings opens again: four
- * steps, each with a picture of what it describes, the last one choosing the
- * looks new recordings start with. Escape, Skip or Done closes it for good.
+ * The welcome tour a first start opens with, and Settings opens again: a screen
+ * of its own with four steps, each a picture and what it shows, the last one
+ * choosing the looks new recordings start with. Escape, Skip or Done closes it
+ * for good.
  */
 export function Welcome({
   settings,
@@ -90,6 +91,8 @@ export function Welcome({
   const [closing, setClosing] = useState(false);
   const dialog = useRef<HTMLElement>(null);
   const primary = useRef<HTMLButtonElement>(null);
+  /** Whether the tour is being used with the keys, which is who the focus ring is for. */
+  const withKeys = useRef(false);
 
   // Focus starts on the way forward and returns to where it was once the tour closes.
   useEffect(() => {
@@ -97,7 +100,7 @@ export function Welcome({
     return () => before?.focus();
   }, []);
   useEffect(() => {
-    primary.current?.focus({ preventScroll: true });
+    primary.current?.focus({ preventScroll: true, focusVisible: withKeys.current });
   }, [index]);
 
   const go = (to: number) => {
@@ -130,6 +133,7 @@ export function Welcome({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    withKeys.current = true;
     if (event.key === 'Escape') {
       event.preventDefault();
       close();
@@ -158,25 +162,34 @@ export function Welcome({
     return null;
   }
   return (
-    <div
-      className={closing ? 'welcome-backdrop closing' : 'welcome-backdrop'}
+    <section
+      ref={dialog}
+      className={closing ? 'welcome closing' : 'welcome'}
       style={{ '--welcome-delay': `${String(entranceDelayMs)}ms` } as CSSProperties}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="welcome-title"
+      onKeyDown={onKeyDown}
     >
-      <section
-        ref={dialog}
-        className="welcome"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="welcome-title"
-        onKeyDown={onKeyDown}
-      >
-        <div className="welcome-stage">
-          <div key={index} className="welcome-scene">
-            {step.scene(settings)}
-          </div>
+      <header className="title-bar">
+        <p className="brand">
+          <Brand />
+        </p>
+        <button type="button" className="ghost welcome-skip" onClick={close}>
+          Skip
+        </button>
+      </header>
+      <div className="welcome-stage">
+        <div key={index} className="viewfinder welcome-picture">
+          {step.scene(settings)}
         </div>
-        <div className="welcome-body">
-          <div className="welcome-top">
+        <div className="welcome-side">
+          <div key={index} className="welcome-text" data-direction={direction}>
+            <h2 id="welcome-title">{step.title}</h2>
+            {step.body}
+            {index === LAST && <LookChoices settings={settings} />}
+          </div>
+          <div className="welcome-actions">
             <ol className="welcome-steps" aria-label="Steps">
               {STEPS.map((candidate, at) => (
                 <li key={candidate.title}>
@@ -190,20 +203,6 @@ export function Welcome({
                 </li>
               ))}
             </ol>
-            <button type="button" className="ghost" onClick={close}>
-              Skip
-            </button>
-          </div>
-          <div key={index} className="welcome-step" data-direction={direction}>
-            <h2 id="welcome-title">{step.title}</h2>
-            {step.body}
-            {index === LAST && (
-              <div className="welcome-looks">
-                <LookChoices settings={settings} />
-              </div>
-            )}
-          </div>
-          <div className="welcome-actions">
             <button
               type="button"
               className="ghost"
@@ -215,15 +214,15 @@ export function Welcome({
             <button
               ref={primary}
               type="button"
-              className="welcome-next"
+              className="primary"
               onClick={() => (index === LAST ? close() : go(index + 1))}
             >
               {index === LAST ? 'Done' : 'Next'}
             </button>
           </div>
         </div>
-      </section>
-    </div>
+      </div>
+    </section>
   );
 }
 

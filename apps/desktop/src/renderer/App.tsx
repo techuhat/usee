@@ -12,8 +12,8 @@ import { useRuntimeInfo } from './runtime/use-runtime-info';
 import { SettingsPage } from './settings/SettingsPage';
 import type { SettingsStore } from './settings/settings-store';
 import { MOTION } from './shell/motion';
-import { PAGES, Sidebar, type Page } from './shell/Sidebar';
 import { INTRO_MS } from './shell/StartupIntro';
+import { PAGES, TopBar, type Page } from './shell/TopBar';
 import { Welcome } from './welcome/Welcome';
 
 export function App({
@@ -52,6 +52,11 @@ export function App({
     }
   }, [completedPath, projectStore]);
 
+  const problems = [
+    ...(runtime.status === 'failed' ? [runtime.error] : []),
+    ...(projectError === undefined ? [] : [projectError]),
+  ];
+
   // The editor takes the whole window; closing it returns to the page that opened it.
   if (project !== null) {
     return (
@@ -68,14 +73,13 @@ export function App({
 
   return (
     <div className="app-frame">
-      <Sidebar page={page} onNavigate={setPage} recordingStore={recordingStore} runtime={runtime} />
+      <TopBar page={page} onNavigate={setPage} recordingStore={recordingStore} />
       <main className="page">
-        {projectError !== undefined && (
-          <p className="status status-error" role="alert">
-            {messageFor(projectError.userMessageKey)} Support reference:{' '}
-            {projectError.correlationId}
+        {problems.map((problem) => (
+          <p key={problem.correlationId} className="alert" role="alert">
+            {messageFor(problem.userMessageKey)} Support reference: {problem.correlationId}
           </p>
-        )}
+        ))}
         {page === 'home' && (
           <HomePage
             recordingStore={recordingStore}
@@ -84,7 +88,9 @@ export function App({
             onSeeAll={() => setPage('recordings')}
           />
         )}
-        {page === 'recordings' && <RecordingsPage store={projectStore} />}
+        {page === 'recordings' && (
+          <RecordingsPage store={projectStore} onRecord={() => setPage('home')} />
+        )}
         {page === 'settings' && (
           <SettingsPage
             settings={settingsStore}

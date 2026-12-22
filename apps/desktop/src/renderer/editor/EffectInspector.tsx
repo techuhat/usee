@@ -15,7 +15,7 @@ import {
 } from '@usee/domain';
 
 import { CameraMoveButtons } from './camera-moves';
-import { CommitSlider, TextField } from './controls';
+import { CommitSlider, MARK_COLOURS, TextField } from './controls';
 import {
   addBlurKeyframe,
   addZoomKeyframe,
@@ -23,6 +23,8 @@ import {
   editZoomTurn,
   effectEndUs,
   effectKeyframes,
+  effectName,
+  effectSpan,
   holdZoomKeyframe,
   keyframeIndexAt,
   removeBlurKeyframe,
@@ -39,22 +41,12 @@ import {
 import type { PlaybackStore } from './playback-store';
 import { formatTimecode } from './timecode';
 import { sourceTimeUs, type SnapshotClip } from './timeline-math';
-import { Section, Segmented, Swatches, Switch, type Choice, type Swatch } from './ui';
+import { Section, Segmented, Swatches, Switch, type Choice } from './ui';
 
 const ANNOTATION_SHAPES: readonly Choice<AnnotationShapeDto['kind']>[] = [
   { value: 'text', label: 'Text', title: 'Words, on a label or bare' },
   { value: 'arrow', label: 'Arrow', title: 'An arrow pointing at something' },
   { value: 'box', label: 'Box', title: 'A box around something' },
-];
-
-/** Colours that read on most recordings: light, dark, and the accents people mark with. */
-const ANNOTATION_COLOURS: readonly Swatch[] = [
-  { id: '#ffffff', name: 'White', paint: '#ffffff' },
-  { id: '#111420', name: 'Ink', paint: '#111420' },
-  { id: '#ffb23e', name: 'Amber', paint: '#ffb23e' },
-  { id: '#ff3b30', name: 'Red', paint: '#ff3b30' },
-  { id: '#34c759', name: 'Green', paint: '#34c759' },
-  { id: '#0a84ff', name: 'Blue', paint: '#0a84ff' },
 ];
 
 const ANNOTATION_HINTS: Readonly<Record<AnnotationShapeDto['kind'], string>> = {
@@ -119,13 +111,13 @@ interface ControlsProps<Effect> {
 function AnnotationControls({ effect: note, onChange }: ControlsProps<AnnotationDto>) {
   const shape = note.shape;
   const set = (next: AnnotationShapeDto) => onChange({ ...note, shape: next });
-  const colour = ANNOTATION_COLOURS.find(
+  const colour = MARK_COLOURS.find(
     (swatch) => swatch.id.toLowerCase() === shape.color.toLowerCase(),
   );
   return (
     <>
       <div className="field">
-        <span className="field-label">Shape</span>
+        <span>Shape</span>
         <Segmented
           label="Annotation shape"
           value={shape.kind}
@@ -149,10 +141,10 @@ function AnnotationControls({ effect: note, onChange }: ControlsProps<Annotation
         </>
       )}
       <div className="field">
-        <span className="field-label">Colour</span>
+        <span>Colour</span>
         <Swatches
           label="Annotation colour"
-          swatches={ANNOTATION_COLOURS}
+          swatches={MARK_COLOURS}
           selected={colour?.id}
           onPick={(swatch) => set({ ...shape, color: swatch.id })}
         />
@@ -178,7 +170,7 @@ function AnnotationControls({ effect: note, onChange }: ControlsProps<Annotation
           onCommit={(lineWidth) => set({ ...shape, lineWidth })}
         />
       )}
-      <p className="field-note">{ANNOTATION_HINTS[shape.kind]}</p>
+      <p className="note">{ANNOTATION_HINTS[shape.kind]}</p>
     </>
   );
 }
@@ -227,7 +219,7 @@ function KeyframeControls({
         </button>
       </div>
       {here !== -1 && keyframes.length > 1 && atKeyframe?.(here, keyframes.length)}
-      <p className="field-note">{note}</p>
+      <p className="note">{note}</p>
     </Section>
   );
 }
@@ -247,7 +239,7 @@ function ZoomControls({ effect: zoom, sourceUs, toleranceUs, onChange }: Control
           onChange(editZoomPose(zoom, sourceUs, { scale: zoomScale(scale) }, toleranceUs))
         }
       />
-      <p className="field-note">Drag the frame over the picture to choose what to zoom into.</p>
+      <p className="note">Drag the frame over the picture to choose what to zoom into.</p>
     </>
   );
 }
@@ -261,7 +253,7 @@ function ZoomSections({ effect: zoom, sourceUs, toleranceUs, onChange }: Control
         <CameraMoveButtons
           onApply={(preset) => onChange({ ...zoom, poses: presetKeyframes(zoom, preset) })}
         />
-        <p className="field-note">
+        <p className="note">
           Each writes the zoom’s keyframes in one step; change any of them after.
         </p>
       </Section>
@@ -310,7 +302,7 @@ function ZoomSections({ effect: zoom, sourceUs, toleranceUs, onChange }: Control
           choices={LENSES}
           onChange={(lens) => onChange(withLens(zoom, lens))}
         />
-        <p className="field-note">
+        <p className="note">
           Tilt, turn and rotate show the picture in 3D; perspective says how deep a turn looks.
         </p>
       </Section>
@@ -349,7 +341,7 @@ function BlurControls({ effect: blur, onChange }: ControlsProps<BlurDto>) {
         format={(value) => `${(value * 100).toFixed(1)}%`}
         onCommit={(intensity) => onChange({ ...blur, intensity })}
       />
-      <p className="field-note">Drag the box over the picture to move or resize the blur.</p>
+      <p className="note">Drag the box over the picture to move or resize the blur.</p>
     </>
   );
 }
@@ -405,24 +397,19 @@ export function EffectInspector({
 }) {
   const playheadUs = useStore(playback, (state) => state.playheadUs);
   const sourceUs = Math.round(sourceTimeUs(clip, playheadUs));
-  const name =
-    effect.kind === 'zoom'
-      ? 'Zoom'
-      : effect.kind === 'blur'
-        ? 'Blur'
-        : effect.kind === 'annotation'
-          ? 'Annotation'
-          : 'Effect';
-  const startUs = Math.max(0, clip.timelineStartUs + (effect.range.startUs - clip.sourceStartUs));
+  const name = effectName(effect);
+  const span = effectSpan(clip, effect);
   const controls = { sourceUs, toleranceUs, onChange };
   return (
     <div className="inspector-body" data-testid="effect-inspector">
       <Section
         title={name}
         aside={
-          <span className="section-note">
-            {formatTimecode(startUs)} – {formatTimecode(startUs + effect.range.durationUs)}
-          </span>
+          span !== undefined && (
+            <span className="section-note">
+              {formatTimecode(span.startUs)} – {formatTimecode(span.endUs)}
+            </span>
+          )
         }
       >
         <Switch

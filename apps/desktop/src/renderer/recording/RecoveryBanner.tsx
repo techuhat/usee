@@ -1,8 +1,20 @@
 import { useState } from 'react';
 import { useStore } from 'zustand';
 
+import type { InterruptedRecording } from '@usee/contracts';
+
 import { formatDuration } from './format';
 import type { RecordingStore } from './recording-store';
+
+const STARTED = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+/** When it started, and how much of it there is to recover. */
+function describe({ startedAt, durationUs, segmentCount }: InterruptedRecording): string {
+  const when = startedAt === null ? 'Unknown time' : STARTED.format(new Date(startedAt));
+  return segmentCount === 0
+    ? `${when}, nothing was saved`
+    : `${when}, ${formatDuration(durationUs)} of video`;
+}
 
 /**
  * Offers to import recordings that were cut off by a crash. Nothing is
@@ -20,24 +32,26 @@ export function RecoveryBanner({ store }: { readonly store: RecordingStore }) {
   }
 
   return (
-    <section className="panel recovery" aria-labelledby="recovery-title">
+    <section className="recovery" aria-labelledby="recovery-title">
       <h2 id="recovery-title">Interrupted recordings</h2>
-      {recoveredPath !== undefined && (
-        <p className="status status-done">
-          Recovered to <span className="path">{recoveredPath}</span>.
-        </p>
-      )}
-      <ul className="recovery-list">
+      <p className="note">
+        {recoveredPath === undefined ? (
+          'usee closed before these were finished.'
+        ) : (
+          <>
+            Recovered to <span className="path">{recoveredPath}</span>.
+          </>
+        )}
+      </p>
+      <ul className="rows">
         {interrupted.map((session) => (
-          <li key={session.sessionId}>
-            <span>
-              {session.startedAt === null
-                ? 'Unknown time'
-                : new Date(session.startedAt).toLocaleString()}{' '}
-              · {formatDuration(session.durationUs)} · {session.segmentCount} segments
-            </span>
+          <li key={session.sessionId} className="row">
+            <span className="row-text">{describe(session)}</span>
             {confirming === session.sessionId ? (
-              <span className="actions">
+              <>
+                <button type="button" className="ghost" onClick={() => setConfirming(undefined)}>
+                  Keep
+                </button>
                 <button
                   type="button"
                   className="danger"
@@ -46,27 +60,26 @@ export function RecoveryBanner({ store }: { readonly store: RecordingStore }) {
                 >
                   Delete permanently
                 </button>
-                <button type="button" onClick={() => setConfirming(undefined)}>
-                  Keep
-                </button>
-              </span>
+              </>
             ) : (
-              <span className="actions">
+              <>
                 <button
                   type="button"
-                  disabled={busy || session.segmentCount === 0}
-                  onClick={() => void recover(session.sessionId)}
-                >
-                  Recover
-                </button>
-                <button
-                  type="button"
+                  className="ghost"
                   disabled={busy}
                   onClick={() => setConfirming(session.sessionId)}
                 >
                   Discard
                 </button>
-              </span>
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={busy || session.segmentCount === 0}
+                  onClick={() => void recover(session.sessionId)}
+                >
+                  Recover
+                </button>
+              </>
             )}
           </li>
         ))}
