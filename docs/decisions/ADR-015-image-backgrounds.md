@@ -21,6 +21,8 @@ usee takes PNG, JPEG and WebP. Main tells the type and the size from the file's 
 - a file over 50 MB;
 - a picture of more than 67,108,864 pixels (8192 × 8192), which takes 256 MB once decoded, or with a side over 16,384.
 
+The same check runs again whenever main hands an image of a project to the renderer: a project folder can come from someone else, and nothing says that its image was ever chosen here.
+
 ### In the project
 
 - Main copies the bytes as they are into `media/originals/images/`, named after the SHA-256 of the contents. The project then depends on nothing outside its folder, and choosing the same picture again adds nothing.
@@ -44,7 +46,7 @@ An export's plan names the image asset. Preparing an export fails when the proje
 - The file is untrusted. Main bounds how much it reads, checks the type and size in the bytes, and never decodes the picture. Decoding is left to the sandboxed renderer, with Chromium's own decoders, as for the recording. The size limit is there for a small file that unpacks into a huge picture.
 - The copy's name comes from its hash and its type, never from the user's file name, so a name can neither leave the project's folder nor end up in the project or the logs.
 - The copy keeps what the file holds besides the picture, such as where a photo was taken, so it is in the project's folder if the user shares that. An exported video holds only the pixels.
-- The media server serves images only for the open project or a running export, under the same per-project token and by the asset's ID, with a content type from its own list.
+- The media server serves images only for the open project or a running export, under the same per-project token and by the asset's ID, with a content type from its own list. One that fails the check above is not found.
 
 ## Benchmark and maintenance
 

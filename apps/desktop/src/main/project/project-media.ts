@@ -6,8 +6,11 @@ import { RENDERER_SCHEME } from '../renderer-origin';
 export const MEDIA_HOST = 'media';
 
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
+  '.jpg': 'image/jpeg',
   '.m4a': 'audio/mp4',
   '.mp4': 'video/mp4',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
 };
 
 export interface MediaFile {
@@ -32,7 +35,14 @@ export class ProjectMedia {
   #files = new Map<string, MediaFile>();
   #leases = new Map<string, ReadonlyMap<string, MediaFile>>();
 
+  /** Publishes a project's media as it opens, under a new token. */
   publish(projectRoot: string, assets: readonly PlayableAsset[]): void {
+    this.#token = randomBytes(16).toString('hex');
+    this.update(projectRoot, assets);
+  }
+
+  /** Publishes the media the open project holds now; the URLs given out for it stay as they are. */
+  update(projectRoot: string, assets: readonly PlayableAsset[]): void {
     const root = path.resolve(projectRoot);
     const files = new Map<string, MediaFile>();
     for (const asset of assets) {
@@ -48,7 +58,6 @@ export class ProjectMedia {
         files.set(asset.id, { filePath, contentType });
       }
     }
-    this.#token = randomBytes(16).toString('hex');
     this.#files = files;
   }
 

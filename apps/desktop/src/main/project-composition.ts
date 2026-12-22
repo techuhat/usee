@@ -99,7 +99,7 @@ export function composeProjects(
     now: () => new Date(),
   });
   const media = new ProjectMedia();
-  // Media is published once per opened project, so its URLs stay stable while it is open.
+  // Media gets one token per opened project, so its URLs stay stable while it is open.
   let mediaProject: string | null = null;
 
   const snapshot = (): ProjectSnapshot | null => {
@@ -152,17 +152,17 @@ export function composeProjects(
   };
 
   session.subscribe((state) => {
-    if ((state?.projectPath ?? null) !== mediaProject) {
-      if (state === null) {
-        media.clear();
+    if (state === null) {
+      media.clear();
+    } else {
+      const playable = state.project.assets.filter((asset) => asset.kind !== 'event');
+      if (state.projectPath === mediaProject) {
+        media.update(state.projectPath, playable);
       } else {
-        media.publish(
-          state.projectPath,
-          state.project.assets.filter((asset) => asset.kind !== 'event'),
-        );
+        media.publish(state.projectPath, playable);
       }
-      mediaProject = state?.projectPath ?? null;
     }
+    mediaProject = state?.projectPath ?? null;
     if (state?.saveState === 'failed' && state.saveError !== null) {
       logger.log('ERROR', 'project.save.failed', 'desktop.project', {
         code: state.saveError.code,

@@ -64,6 +64,10 @@ const MESSAGES: Readonly<Record<string, string>> = {
   'errors.project.effect-invalid': 'That effect’s settings are out of range.',
   'errors.project.settings-invalid': 'Those settings are out of range.',
   'errors.project.image-not-found': 'That image is not in this project.',
+  'errors.project.image-unreadable': 'usee could not read that file.',
+  'errors.project.image-unsupported': 'That file is not a PNG, JPEG or WebP picture.',
+  'errors.project.image-too-large':
+    'That picture is too large. usee takes files up to 50 MB and 67 megapixels.',
   'errors.project.generated-zoom-not-found': 'That automatic zoom is no longer there.',
   'errors.project.speed-invalid':
     'A clip can play from a quarter of its speed to four times as fast.',

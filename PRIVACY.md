@@ -1,6 +1,6 @@
 # Privacy policy
 
-Effective 10 December 2026. This policy covers the usee app, its installer and its Microsoft Store package. It is short because usee collects nothing about you.
+Effective 22 December 2026. This policy covers the usee app, its installer and its Microsoft Store package. It is short because usee collects nothing about you.
 
 This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 
@@ -12,7 +12,7 @@ Nothing. usee makes no network connections of its own: it has no account or sign
 
 | What                        | Where                  | What it holds                                                                                                                                      |
 | --------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Recordings                  | `Videos\usee`          | One folder per recording: its video and sound, where the pointer moved and clicked, and your edits                                                 |
+| Recordings                  | `Videos\usee`          | One folder per recording: its video and sound, where the pointer moved and clicked, your edits, and copies of the images you put behind it         |
 | Recordings still being made | `%LOCALAPPDATA%\usee`  | Temporary files, until a recording becomes a project in `Videos\usee`                                                                              |
 | Screenshots                 | `Pictures\usee`        | The pictures you take with the recording bar's Screenshot button while recording                                                                   |
 | Settings                    | `%APPDATA%\usee`       | Your preferences, such as the frame rate, the looks new recordings start with and the export quality. No microphone and no folder are kept there   |

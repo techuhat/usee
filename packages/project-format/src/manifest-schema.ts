@@ -71,8 +71,12 @@ const mediaAssetSchema = z.discriminatedUnion('kind', [
     kind: z.literal('event'),
     eventEncoding: z.enum(['jsonl', 'protobuf']),
   }),
-  /** A picture for the canvas background (since v12). */
-  z.object({ ...assetBase, kind: z.literal('image') }),
+  /** A picture for the canvas background (since v12). Its extension has it served, and checked, as one. */
+  z.object({
+    ...assetBase,
+    kind: z.literal('image'),
+    relativePath: relativePath.regex(/\.(?:jpg|png|webp)$/),
+  }),
 ]);
 
 const recordingSourceSchema = z.discriminatedUnion('kind', [

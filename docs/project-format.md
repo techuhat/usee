@@ -28,6 +28,8 @@ All manifest references are relative, normalized, and confined to the project ro
 
 A recording is imported as one file, `media/originals/<session>/recording.mp4`, holding the video and, when recorded, the audio: one video asset (`hasAudio`) and one clip spanning it. Projects from Phase 1, and recordings whose segments could not be merged, keep one asset and one clip per segment instead (docs/recorder-host-protocol.md, "Merging a session").
 
+An image the user puts behind the picture (ADR-015) is copied as it is to `media/originals/images/<name>.<jpg|png|webp>`, where the name is the start of its contents' SHA-256. Its `image` asset takes its ID from the same hash, so the same picture is held once, and the project needs nothing outside its folder.
+
 ## Canonical entities
 
 ```text

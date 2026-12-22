@@ -4,6 +4,8 @@ import path from 'node:path';
 
 import type { OpenedProject, ProjectRepositoryPort, ProjectSummary } from '@usee/application';
 import {
+  asAssetId,
+  asTimestampUs,
   createAppError,
   err,
   isOpaqueId,
@@ -15,7 +17,7 @@ import {
   type ProjectId,
   type Result,
 } from '@usee/contracts';
-import { pointerTrackFromStream } from '@usee/domain';
+import { pointerTrackFromStream, type ImageAsset } from '@usee/domain';
 import {
   decodeManifest,
   decodePictureChanges,
@@ -25,6 +27,7 @@ import {
   MANIFEST_FILE_NAME,
   PROJECT_BUNDLE_EXTENSION,
   decodePointerStream,
+  imagePath,
   isSafeRelativePath,
   pictureChangesFileSchema,
   pictureChangesPath,
@@ -35,7 +38,8 @@ import {
   type ProjectManifest,
 } from '@usee/project-format';
 
-import { writeFileAtomic } from './file-operations';
+import { fileSize, writeFileAtomic } from './file-operations';
+import { readImageFile } from './image-file';
 
 // Manifests are small; this only bounds a damaged or hostile file.
 const MAX_MANIFEST_BYTES = 32 * 1024 * 1024;
@@ -377,6 +381,31 @@ export function createProjectRepository(options: ProjectRepositoryOptions): Proj
             return thumbnail === undefined ? project : { ...project, thumbnail };
           }),
         );
+      });
+    },
+
+    importImage(requestedPath, sourcePath) {
+      return guard(async (): Promise<ImageAsset> => {
+        const projectPath = await resolveBundle(requestedPath);
+        const image = await readImageFile(sourcePath);
+        if (!image.ok) {
+          throw new RepositoryError('project', `project.image-${image.error}`);
+        }
+        const { bytes, extension } = image.value;
+        const name = createHash('sha256').update(bytes).digest('hex').slice(0, 32);
+        const relativePath = imagePath(name, extension);
+        const file = bundlePath(projectPath, relativePath);
+        // Named after its contents, a file already there is this picture; an export may be reading it.
+        if ((await fileSize(file)) !== bytes.byteLength) {
+          await mkdir(path.dirname(file), { recursive: true });
+          await writeFileAtomic(file, bytes);
+        }
+        return {
+          id: asAssetId(`image-${name}`),
+          kind: 'image',
+          createdAtUs: asTimestampUs(Date.now() * 1_000),
+          relativePath,
+        };
       });
     },
 

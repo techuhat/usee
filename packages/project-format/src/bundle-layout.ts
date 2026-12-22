@@ -10,6 +10,11 @@ export const RECOVERY_JOURNAL_PATH = 'recovery/journal.ndjson';
 /** The manifest as it stood before the latest save: the recovery checkpoint. */
 export const MANIFEST_CHECKPOINT_PATH = 'recovery/checkpoints/manifest.json';
 
+/** Bundle-relative path of an image the user added, named after what it holds, never its file. */
+export function imagePath(name: string, extension: string): string {
+  return `media/originals/images/${name}.${extension}`;
+}
+
 /**
  * Directories inside a bundle (docs/project-format.md). `cache` and the
  * `derived/*` and `media/proxies` trees are rebuildable and may be omitted

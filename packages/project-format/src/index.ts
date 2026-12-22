@@ -5,6 +5,7 @@
 
 export type { ProjectBundleDirectory } from './bundle-layout';
 export {
+  imagePath,
   MANIFEST_FILE_NAME,
   PROJECT_BUNDLE_DIRECTORIES,
   MANIFEST_CHECKPOINT_PATH,

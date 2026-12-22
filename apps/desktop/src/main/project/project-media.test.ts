@@ -23,6 +23,20 @@ describe('ProjectMedia', () => {
     expect(media.resolve(media.urlFor(recording.id) ?? '')).toBeDefined();
   });
 
+  it('serves an image the open project gained, and keeps the URLs it gave out', () => {
+    const media = new ProjectMedia();
+    media.publish(root, [recording]);
+    const url = media.urlFor(recording.id);
+
+    const image = { id: 'image-1', relativePath: 'media/originals/images/1.webp' };
+    media.update(root, [recording, image]);
+    expect(media.urlFor(recording.id)).toBe(url);
+    expect(media.resolve(media.urlFor(image.id) ?? '')).toEqual({
+      filePath: path.join(root, 'media', 'originals', 'images', '1.webp'),
+      contentType: 'image/webp',
+    });
+  });
+
   it('resolves nothing else', () => {
     const media = new ProjectMedia();
     media.publish(root, [

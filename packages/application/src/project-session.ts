@@ -13,6 +13,7 @@ import {
   applyProjectCommand,
   withAnalysisRun,
   type AnalysisRun,
+  type ImageAsset,
   type Project,
   type ProjectCommand,
 } from '@usee/domain';
@@ -167,6 +168,35 @@ export class ProjectSession {
     this.#undo = this.#undo.map(withRuns);
     this.#redo = this.#redo.map(withRuns);
     this.#change(withRuns(state.project));
+  }
+
+  /**
+   * Puts an image in the project open at `projectPath` and behind its picture.
+   * The canvas edit is the one step to undo: the image itself goes into every
+   * snapshot of the history, so none can show an image the project does not
+   * have. Dropped when that project is no longer open.
+   */
+  addBackgroundImage(projectPath: string, image: ImageAsset): void {
+    const state = this.#state;
+    if (state === null || state.projectPath !== projectPath) {
+      return;
+    }
+    const withImage = (project: Project): Project =>
+      project.assets.some((asset) => asset.id === image.id)
+        ? project
+        : { ...project, assets: [...project.assets, image] };
+    this.#undo = this.#undo.map(withImage);
+    this.#redo = this.#redo.map(withImage);
+    this.#state = { ...state, project: withImage(state.project) };
+    const { canvas } = state.project.settings;
+    const blur = canvas.background.kind === 'image' ? canvas.background.blur : undefined;
+    this.edit({
+      type: 'set-canvas',
+      style: {
+        ...canvas,
+        background: { kind: 'image', assetId: image.id, ...(blur === undefined ? {} : { blur }) },
+      },
+    });
   }
 
   undo(): Result<ProjectSessionState> {

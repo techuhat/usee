@@ -185,8 +185,10 @@ describe('readManifest', () => {
     expect(written.ok && readManifest(written.value)).toEqual(
       ok({ manifest: styled, migratedFrom: null }),
     );
-    const unsafe = written.ok ? written.value.replace('images/1.png', '../../1.png') : '';
-    expect(readManifest(unsafe)).toMatchObject({ ok: false, error: { reason: 'invalid' } });
+    for (const path of ['media/originals/../../1.png', 'media/originals/images/1.mp4']) {
+      const other = written.ok ? written.value.replace('media/originals/images/1.png', path) : '';
+      expect(readManifest(other)).toMatchObject({ ok: false, error: { reason: 'invalid' } });
+    }
   });
 
   it('refuses manifests from a newer build, and damaged ones', () => {

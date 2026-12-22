@@ -5,7 +5,7 @@ import type {
   ProjectId,
   Result,
 } from '@usee/contracts';
-import type { Project } from '@usee/domain';
+import type { ImageAsset, Project } from '@usee/domain';
 
 import type { AnalysisInputPort } from './camera-analysis';
 
@@ -58,6 +58,12 @@ export interface ProjectRepositoryPort extends AnalysisInputPort {
     projectPath: string,
     assetId: string,
   ): Promise<Result<PictureAnalysisDto | null>>;
+  /**
+   * Copies the PNG, JPEG or WebP file at `sourcePath` into the project's
+   * folder and returns it as an asset, which the caller puts in the project.
+   * The same picture always gives the same asset, whatever its file is called.
+   */
+  importImage(projectPath: string, sourcePath: string): Promise<Result<ImageAsset>>;
   /** Keeps the project's thumbnail, a small JPEG, as derived data. */
   writeThumbnail(projectPath: string, jpeg: Uint8Array): Promise<Result<void>>;
   /** Keeps what the editor found in a recording's picture, as derived data. */

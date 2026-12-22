@@ -4,6 +4,8 @@ import { Readable } from 'node:stream';
 
 import { protocol } from 'electron';
 
+import { readImageFile } from '@usee/adapter-project-fs';
+
 import { parseByteRange } from './project/byte-range';
 import { MEDIA_HOST, type MediaFile, type ProjectMedia } from './project/project-media';
 import { resolveRendererAsset } from './renderer-assets';
@@ -35,12 +37,29 @@ const MEDIA_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
 };
 
-/** Serves one media file, or the byte range a media element asks for. */
+/**
+ * Serves one media file, or the byte range a media element asks for. An image
+ * is served whole, and only if usee would take it as a new one: its project may
+ * have come from someone else, and what passes here is decoded (ADR-015).
+ */
 async function serveMedia(
   request: Request,
   file: MediaFile,
   cors: Readonly<Record<string, string>>,
-): Promise<Response> {
+): Promise<Response | undefined> {
+  if (file.contentType.startsWith('image/')) {
+    const image = await readImageFile(file.filePath);
+    return image.ok
+      ? new Response(image.value.bytes, {
+          headers: {
+            ...MEDIA_HEADERS,
+            ...cors,
+            'Accept-Ranges': 'none',
+            'Content-Type': file.contentType,
+          },
+        })
+      : undefined;
+  }
   const { size } = await stat(file.filePath);
   const range = parseByteRange(request.headers.get('range'), size);
   if (range === 'unsatisfiable') {
@@ -100,7 +119,7 @@ export function registerRendererProtocol(
           ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' }
           : { Vary: 'Origin' };
       try {
-        return await serveMedia(request, file, cors);
+        return (await serveMedia(request, file, cors)) ?? notFound();
       } catch {
         return notFound();
       }

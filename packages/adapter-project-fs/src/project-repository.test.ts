@@ -1,5 +1,14 @@
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, realpath, rm, utimes, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  utimes,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -59,6 +68,17 @@ async function writeBundle(name: string, manifest: ProjectManifest | string): Pr
   const text = typeof encoded === 'string' ? encoded : encoded.ok ? encoded.value : '';
   await writeFile(path.join(projectPath, 'manifest.json'), text);
   return projectPath;
+}
+
+/** A PNG as far as its header goes, which is all that tells what it is. */
+function pngBytes(width: number, height: number): Buffer {
+  const header = Buffer.alloc(33);
+  header.write('\x89PNG\r\n\x1a\n', 0, 'latin1');
+  header.writeUInt32BE(13, 8);
+  header.write('IHDR', 12, 'latin1');
+  header.writeUInt32BE(width, 16);
+  header.writeUInt32BE(height, 20);
+  return header;
 }
 
 const repository = () =>
@@ -301,6 +321,82 @@ describe('project repository', () => {
     // Only bundles inside the projects folder.
     const outside = path.join(path.dirname(projectsRoot), 'Elsewhere.screenproj');
     expect((await repository().writeThumbnail(outside, jpeg)).ok).toBe(false);
+  });
+
+  it('copies a picture into the project, once, whatever its file is called', async () => {
+    const manifest = manifestFor('Recording');
+    const projectPath = await writeBundle('Recording', manifest);
+    const picked = path.join(projectsRoot, 'Holiday — beach.jpg');
+    await writeFile(picked, pngBytes(1920, 1080)); // its bytes say PNG, whatever its name says
+
+    const added = await repository().importImage(projectPath, picked);
+    expect(added.ok).toBe(true);
+    if (!added.ok) return;
+    const name = createHash('sha256').update(pngBytes(1920, 1080)).digest('hex').slice(0, 32);
+    expect(added.value).toEqual({
+      id: `image-${name}`,
+      kind: 'image',
+      createdAtUs: expect.any(Number) as number,
+      relativePath: `media/originals/images/${name}.png`,
+    });
+    const images = path.join(projectPath, 'media', 'originals', 'images');
+    await expect(readFile(path.join(images, `${name}.png`))).resolves.toEqual(pngBytes(1920, 1080));
+
+    // The same picture under another name is the same asset, and the project keeps its own copy.
+    const again = path.join(projectsRoot, 'copy.png');
+    await writeFile(again, pngBytes(1920, 1080));
+    await rm(picked);
+    await expect(repository().importImage(projectPath, again)).resolves.toMatchObject({
+      ok: true,
+      value: { id: added.value.id, relativePath: added.value.relativePath },
+    });
+    await expect(readdir(images)).resolves.toEqual([`${name}.png`]);
+
+    // Saved with the project, it can be served and exported like its media.
+    const { project } = manifest;
+    const withImage: Project = { ...project, assets: [...project.assets, added.value] };
+    await expect(repository().save(projectPath, withImage)).resolves.toMatchObject({ ok: true });
+    await expect(repository().resolveMediaAssets(project.id, [added.value.id])).resolves.toEqual({
+      ok: true,
+      value: { [added.value.id]: path.join(images, `${name}.png`) },
+    });
+  });
+
+  it('refuses a file that is no picture, or a picture too large to show', async () => {
+    const projectPath = await writeBundle('Recording', manifestFor('Recording'));
+    const picked = path.join(projectsRoot, 'picked.png');
+    const importing = async (contents: string | Uint8Array) => {
+      await writeFile(picked, contents);
+      return repository().importImage(projectPath, picked);
+    };
+    const failed = (code: string) => ({ ok: false, error: { category: 'project', code } });
+
+    await expect(importing('not a picture')).resolves.toMatchObject(
+      failed('project.image-unsupported'),
+    );
+    await expect(importing('')).resolves.toMatchObject(failed('project.image-unsupported'));
+    // A few bytes that would unpack into gigabytes, by either limit.
+    await expect(importing(pngBytes(8_193, 8_192))).resolves.toMatchObject(
+      failed('project.image-too-large'),
+    );
+    await expect(importing(pngBytes(16_385, 10))).resolves.toMatchObject(
+      failed('project.image-too-large'),
+    );
+    await expect(importing(Buffer.alloc(50 * 1024 * 1024 + 1))).resolves.toMatchObject(
+      failed('project.image-too-large'),
+    );
+    await expect(
+      repository().importImage(projectPath, path.join(projectsRoot, 'gone.png')),
+    ).resolves.toMatchObject(failed('project.image-unreadable'));
+    await expect(repository().importImage(projectPath, projectsRoot)).resolves.toMatchObject(
+      failed('project.image-unreadable'),
+    );
+    // Nothing was copied, and nothing goes into a folder that is not a project.
+    await expect(readdir(projectPath)).resolves.toEqual(['manifest.json']);
+    await expect(importing(pngBytes(8_192, 8_192))).resolves.toMatchObject({ ok: true });
+    await expect(repository().importImage(projectsRoot, picked)).resolves.toMatchObject(
+      failed('project.outside-projects-folder'),
+    );
   });
 
   it('reads a valid waveform and treats a missing or damaged one as none', async () => {

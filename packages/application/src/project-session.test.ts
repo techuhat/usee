@@ -17,7 +17,7 @@ import {
   ok,
   type Result,
 } from '@usee/contracts';
-import type { AnalysisRun, Project, TimelineCommand } from '@usee/domain';
+import type { AnalysisRun, ImageAsset, Project, TimelineCommand } from '@usee/domain';
 
 import type { ProjectRepositoryPort } from './project-ports';
 import { ProjectSession, type ProjectSessionState } from './project-session';
@@ -86,9 +86,21 @@ const split = (seconds: number): TimelineCommand => ({
   atUs: asTimestampUs(seconds * SECOND),
 });
 
+const imageAsset = (name: string): ImageAsset => ({
+  id: asAssetId(`image-${name}`),
+  kind: 'image',
+  createdAtUs: asTimestampUs(0),
+  relativePath: `media/originals/images/${name}.png`,
+});
+const beach = imageAsset('beach');
+
 function clipCount(state: ProjectSessionState | null): number {
   return state?.project.timeline.tracks[0]?.clips.length ?? 0;
 }
+
+const backgroundOf = (session: ProjectSession) => session.state?.project.settings.canvas.background;
+const imagesOf = (session: ProjectSession) =>
+  session.state?.project.assets.flatMap((asset) => (asset.kind === 'image' ? [asset.id] : []));
 
 function setup(historyLimit?: number) {
   const pending: ((result: Result<void>) => void)[] = [];
@@ -123,6 +135,7 @@ function setup(historyLimit?: number) {
     writeThumbnail: vi.fn<ProjectRepositoryPort['writeThumbnail']>(() =>
       Promise.resolve(ok(undefined)),
     ),
+    importImage: vi.fn<ProjectRepositoryPort['importImage']>(() => Promise.resolve(ok(beach))),
   } satisfies ProjectRepositoryPort;
   let clips = 0;
   const session = new ProjectSession({
@@ -335,6 +348,58 @@ describe('ProjectSession', () => {
     const revision = session.state?.revision;
     session.applyAnalysis('C:/other.screenproj', [{ ...run, id: 'other-camera' }]);
     expect(session.state?.revision).toBe(revision);
+  });
+
+  it('puts an image behind the picture: undo takes it off, but not out of the project', async () => {
+    const { session } = setup();
+    await session.open('C:/p.screenproj');
+    session.edit(split(4));
+    session.addBackgroundImage('C:/p.screenproj', beach);
+    expect(backgroundOf(session)).toEqual({ kind: 'image', assetId: 'image-beach' });
+    expect(imagesOf(session)).toEqual(['image-beach']);
+    expect(session.state?.revision).toBe(2); // one step
+
+    session.undo();
+    expect(backgroundOf(session)).toEqual({ kind: 'solid', color: '#0b1020' });
+    expect(imagesOf(session)).toEqual(['image-beach']);
+    session.undo(); // the split, made before the image came
+    expect(clipCount(session.state)).toBe(1);
+    expect(imagesOf(session)).toEqual(['image-beach']);
+    session.redo();
+    session.redo();
+    expect(backgroundOf(session)).toEqual({ kind: 'image', assetId: 'image-beach' });
+  });
+
+  it('adds each image once, and keeps the blur when one takes another’s place', async () => {
+    const { session } = setup();
+    await session.open('C:/p.screenproj');
+    session.addBackgroundImage('C:/p.screenproj', beach);
+    session.edit({
+      type: 'set-canvas',
+      style: {
+        ...project.settings.canvas,
+        background: { kind: 'image', assetId: 'image-beach', blur: 0.05 },
+      },
+    });
+    session.addBackgroundImage('C:/p.screenproj', imageAsset('hills'));
+    expect(backgroundOf(session)).toEqual({ kind: 'image', assetId: 'image-hills', blur: 0.05 });
+    session.addBackgroundImage('C:/p.screenproj', beach);
+    expect(imagesOf(session)).toEqual(['image-beach', 'image-hills']);
+
+    const revision = session.state?.revision;
+    session.addBackgroundImage('C:/p.screenproj', beach); // already behind the picture
+    expect(session.state?.revision).toBe(revision);
+  });
+
+  it('drops an image for a project that is no longer open', async () => {
+    const { session, repository } = setup();
+    await session.open('C:/p.screenproj');
+    session.addBackgroundImage('C:/other.screenproj', beach);
+    expect(session.state?.project).toBe(project);
+    await session.close();
+    session.addBackgroundImage('C:/p.screenproj', beach);
+    expect(session.state).toBeNull();
+    expect(repository.save).not.toHaveBeenCalled();
   });
 
   it('saves a change made just as a save finishes', async () => {

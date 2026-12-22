@@ -10,6 +10,7 @@ export {
   createExportArtifactPublisher,
   type ExportArtifactPublisherOptions,
 } from './export-artifact-publisher';
+export { readImageFile, type ImageFile } from './image-file';
 export type { ParsedJournal } from './journal';
 export { JOURNAL_FILE_NAME, parseJournal } from './journal';
 export type { ProjectRepositoryOptions } from './project-repository';
