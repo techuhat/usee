@@ -50,7 +50,7 @@ An export's plan names the image asset. Preparing an export fails when the proje
 
 ## Benchmark and maintenance
 
-An image background costs one copy of a prepared canvas per frame, less than the blurred recording, which is blurred for every frame. No new budget. The editor's maintainer owns it with the rest of the canvas.
+An image background costs one copy of a prepared canvas per frame, less than the blurred recording, which is blurred for every frame. Measured on 2026-12-22 with a 3840 × 2160 JPEG behind a recording of about 2 s, an export took as long as with a plain colour at 1080p30 (7 s), and at 4K30 20.3 s sharp and 21.0 s blurred against 19.4 s. No new budget. The editor's maintainer owns it with the rest of the canvas.
 
 Tests cover each layer:
 

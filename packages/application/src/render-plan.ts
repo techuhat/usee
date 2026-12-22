@@ -3,6 +3,7 @@ import {
   EXPORT_PRESETS,
   clipSpeed,
   clipTimelineDurationUs,
+  hasBackground,
   timelineDurationUs,
   type ExportPresetId,
   type Project,
@@ -16,7 +17,7 @@ export type RenderPlanErrorCode =
   | 'export.empty-timeline'
   | 'export.asset-missing'
   | 'export.asset-range-invalid'
-  | 'export.background-image-unsupported';
+  | 'export.background-image-missing';
 
 function failure(code: RenderPlanErrorCode, correlationId: CorrelationId) {
   return err(
@@ -76,8 +77,9 @@ export function compileRenderPlan(
   }
   const preset = EXPORT_PRESETS[presetId as ExportPresetId];
 
-  if (project.settings.canvas.background.kind === 'image') {
-    return failure('export.background-image-unsupported', correlationId);
+  const { canvas } = project.settings;
+  if (!hasBackground(project, canvas)) {
+    return failure('export.background-image-missing', correlationId);
   }
 
   const assetsById = new Map(project.assets.map((asset) => [asset.id, asset]));
@@ -113,7 +115,9 @@ export function compileRenderPlan(
     }
   }
 
-  const usedAssetIds = new Set<string>();
+  const usedAssetIds = new Set<string>(
+    canvas.background.kind === 'image' ? [canvas.background.assetId] : [],
+  );
   let hasVideo = false;
   const tracks: RenderTrack[] = [];
   for (const track of project.timeline.tracks) {
@@ -174,7 +178,7 @@ export function compileRenderPlan(
     analysisRuns: project.analysisRuns.filter(
       (run) => run.kind !== 'camera-track' || usedSessions.has(run.sessionId),
     ),
-    canvas: project.settings.canvas,
+    canvas,
     cursor: project.settings.cursor,
     autoZoom: project.settings.autoZoom,
   });

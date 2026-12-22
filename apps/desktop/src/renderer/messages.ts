@@ -96,7 +96,8 @@ const MESSAGES: Readonly<Record<string, string>> = {
   'errors.export.empty-timeline': 'Add a video clip before exporting.',
   'errors.export.asset-missing': 'A clip’s media is missing from the project.',
   'errors.export.asset-range-invalid': 'A clip points outside its source video.',
-  'errors.export.background-image-unsupported': 'Image backgrounds cannot be exported yet.',
+  'errors.export.background-image-missing':
+    'The background image is missing from the project. Choose another one.',
   'errors.export.destination-check-failed': 'usee could not check that destination.',
   'errors.export.destination-invalid': 'Choose an absolute file path for the export.',
   'errors.export.source-media-missing': 'A clip’s media is missing from the project.',

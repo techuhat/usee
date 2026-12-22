@@ -56,7 +56,7 @@ function withGeneratedZoom(project: Project, zoomId: string, enabled: boolean): 
 }
 
 /** False when the canvas shows an image the project does not have. */
-function hasBackground(project: Project, { background }: CanvasStyle): boolean {
+export function hasBackground(project: Project, { background }: CanvasStyle): boolean {
   return (
     background.kind !== 'image' ||
     project.assets.some((asset) => asset.kind === 'image' && asset.id === background.assetId)

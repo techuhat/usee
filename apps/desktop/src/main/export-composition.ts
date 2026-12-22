@@ -357,11 +357,12 @@ export async function composeExports(options: ExportCompositionOptions): Promise
       if (cached !== undefined) {
         return ok(cached);
       }
-      const videoIds = prepared.plan.assets
-        .filter((asset) => asset.kind === 'video')
+      // What the renderer loads itself: the recordings' pictures and the canvas's image.
+      const pictureIds = prepared.plan.assets
+        .filter((asset) => asset.kind === 'video' || asset.kind === 'image')
         .map((asset) => asset.id);
       if (!leases.has(exportJobId)) {
-        const lease = await options.projects.acquireMediaLease(prepared.plan.projectId, videoIds);
+        const lease = await options.projects.acquireMediaLease(prepared.plan.projectId, pictureIds);
         if (!lease.ok) {
           return lease;
         }

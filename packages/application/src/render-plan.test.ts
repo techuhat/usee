@@ -106,6 +106,30 @@ function project(): Project {
   };
 }
 
+/** The fixture with `images` added to its assets, and `assetId` behind the recording. */
+function withImageBackground(assetId: string, images: readonly string[]): Project {
+  const model = project();
+  return {
+    ...model,
+    assets: [
+      ...model.assets,
+      ...images.map((id) => ({
+        id: asAssetId(id),
+        kind: 'image' as const,
+        createdAtUs: asTimestampUs(0),
+        relativePath: `media/originals/images/${id}.png`,
+      })),
+    ],
+    settings: {
+      ...model.settings,
+      canvas: {
+        ...model.settings.canvas,
+        background: { kind: 'image', assetId, blur: 0.1 },
+      },
+    },
+  };
+}
+
 function exportJob(): ExportJob {
   return {
     id: asJobId('export-1'),
@@ -199,19 +223,22 @@ describe('compileRenderPlan', () => {
     expect(result).toMatchObject({ ok: false, error: { code: 'export.asset-range-invalid' } });
   });
 
-  it('refuses an image canvas background until the project format has image assets', () => {
-    const model = project();
-    const invalid: Project = {
-      ...model,
-      settings: {
-        ...model.settings,
-        canvas: { ...model.settings.canvas, background: { kind: 'image', assetId: 'background' } },
-      },
-    };
-    const result = compileRenderPlan(invalid, 'mp4-h264-1080p30', correlationId);
+  it('names the image behind the recording, and no other the project holds', () => {
+    const model = withImageBackground('beach', ['desk', 'beach']);
+    const result = compileRenderPlan(model, 'mp4-h264-1080p30', correlationId);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.canvas.background).toEqual({ kind: 'image', assetId: 'beach', blur: 0.1 });
+    expect(result.value.assets.slice(2)).toEqual([{ id: 'beach', kind: 'image' }]);
+    expect(JSON.stringify(result.value)).not.toContain('beach.png');
+  });
+
+  it.each(['beach', videoId])('refuses an image background that is not an image: %s', (assetId) => {
+    const model = withImageBackground(assetId, ['desk']);
+    const result = compileRenderPlan(model, 'mp4-h264-1080p30', correlationId);
     expect(result).toMatchObject({
       ok: false,
-      error: { code: 'export.background-image-unsupported' },
+      error: { code: 'export.background-image-missing' },
     });
   });
 });

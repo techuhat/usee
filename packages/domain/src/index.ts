@@ -146,7 +146,7 @@ export {
   MIN_ZOOM_SCALE,
 } from './effect-rules';
 export type { ProjectCommand, ProjectEditError } from './project-edit';
-export { applyProjectCommand } from './project-edit';
+export { applyProjectCommand, hasBackground } from './project-edit';
 export type { TimelineCommand, TimelineEditContext, TimelineEditError } from './timeline-edit';
 export {
   applyTimelineCommand,

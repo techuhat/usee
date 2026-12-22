@@ -11,6 +11,7 @@ import {
   type PointerTrack,
 } from '@usee/domain';
 
+import { loadBackgroundImage } from './background-image';
 import { CameraProjector } from './camera-projection';
 import { clipToPicture, drawFrame, paintCanvas, paintShadow, tracePicture } from './compositor';
 import { describeVideoFrame, firstVideoAsset } from './export-render-model';
@@ -50,6 +51,8 @@ let renderContext: RenderContext | undefined;
 let canvas: OffscreenCanvas | undefined;
 let context: OffscreenCanvasRenderingContext2D | null = null;
 let projector: CameraProjector | undefined;
+/** The canvas's image background, loaded once; every frame fails with it, none shows another. */
+let backgroundImage: Promise<ImageBitmap> | undefined;
 const paths = new Map<string, CursorPath>();
 const autoZooms = new Map<string, readonly Effect[]>();
 /** Each recording's decoder, opened on first use; undefined when it cannot decode in order. */
@@ -132,6 +135,15 @@ function initialize(next: RenderContext): void {
     throw new Error('The renderer could not create an export canvas.');
   }
   projector = new CameraProjector(() => new OffscreenCanvas(1, 1));
+  const { background } = next.plan.canvas;
+  if (background.kind === 'image') {
+    const url = next.mediaUrls[background.assetId as AssetId];
+    if (url === undefined) {
+      throw new Error('The background image is missing.');
+    }
+    backgroundImage = loadBackgroundImage(url);
+    backgroundImage.catch(() => undefined); // the frames report it
+  }
 }
 
 async function render(request: Extract<Request, { readonly type: 'render' }>): Promise<void> {
@@ -147,6 +159,7 @@ async function render(request: Extract<Request, { readonly type: 'render' }>): P
   ) {
     throw new Error('The export renderer is not initialized.');
   }
+  const image = await backgroundImage;
   const descriptor = describeVideoFrame(configuration.plan, request.timelineUs);
   let decoded: VideoFrame | undefined;
   if (descriptor !== undefined && request.source === 'decode') {
@@ -158,7 +171,7 @@ async function render(request: Extract<Request, { readonly type: 'render' }>): P
   }
   const source = decoded ?? (request.source === 'decode' ? null : request.source);
   if (descriptor === undefined || source === null) {
-    paintCanvas(drawing, configuration.plan.canvas, { width: 1, height: 1 });
+    paintCanvas(drawing, configuration.plan.canvas, { width: 1, height: 1 }, undefined, image);
   } else {
     const { clip, asset, sourceUs } = descriptor;
     const pointer = clip.pointer;
@@ -177,7 +190,7 @@ async function render(request: Extract<Request, { readonly type: 'render' }>): P
       configuration.plan.autoZoom.turn3d ?? 0,
     );
     const sourceSize = asset.dimensions;
-    const place = paintCanvas(drawing, configuration.plan.canvas, sourceSize, source);
+    const place = paintCanvas(drawing, configuration.plan.canvas, sourceSize, source, image);
     const motionBlur = configuration.plan.canvas.motionBlur ?? 0;
     if (isCropView(frame.camera)) {
       paintShadow(drawing, configuration.plan.canvas, () => tracePicture(drawing, place));
