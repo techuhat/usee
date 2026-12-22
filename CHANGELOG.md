@@ -11,6 +11,7 @@ Notable changes to usee are listed here. The format follows [Keep a Changelog](h
 ### Changed
 
 - Opening a project saves it in a new format, version 12, which usee 0.1.3 and older cannot open.
+- usee now runs on Electron 45.8.2, up from 45.3.4, with the security fixes Chromium and V8 have had since.
 
 ### Fixed
 
