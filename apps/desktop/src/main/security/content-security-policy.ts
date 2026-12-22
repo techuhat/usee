@@ -9,11 +9,11 @@ const PRODUCTION_DIRECTIVES: Directives = {
   'default-src': ["'none'"],
   'script-src': ["'self'"],
   'style-src': ["'self'"],
-  'img-src': ["'self'", 'data:', 'blob:'],
+  'img-src': ["'self'", 'data:', 'blob:', 'app://media'],
   'font-src': ["'self'"],
   // Export's worker reads the open project's recordings in byte ranges to decode them in order.
   'connect-src': ["'self'", 'app://media'],
-  // The open project's media (main/project/project-media.ts).
+  // The open project's media (main/project/project-media.ts); its images are in img-src.
   'media-src': ["'self'", 'blob:', 'app://media'],
   'worker-src': ["'self'"],
   'manifest-src': ["'self'"],

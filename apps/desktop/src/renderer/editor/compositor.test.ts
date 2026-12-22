@@ -14,9 +14,9 @@ import {
 type Call = readonly [string, ...unknown[]];
 
 /** A 2D context that records what is drawn: each method call, and each property set as `name=`. */
-function recordingContext(width: number, height: number) {
+function recordingContext(width: number, height: number, canvas: object = { width, height }) {
   const calls: Call[] = [];
-  const target: Record<string | symbol, unknown> = { canvas: { width, height } };
+  const target: Record<string | symbol, unknown> = { canvas };
   const context = new Proxy(target, {
     get: (object, key) =>
       key in object
@@ -37,6 +37,30 @@ function recordingContext(width: number, height: number) {
     },
   });
   return { context: context as unknown as CanvasRenderingContext2D, calls };
+}
+
+/** An OffscreenCanvas whose context records what is drawn on it, kept in the order they are made. */
+class RecordingCanvas {
+  static made: RecordingCanvas[] = [];
+  readonly recording: ReturnType<typeof recordingContext>;
+  constructor(
+    readonly width: number,
+    readonly height: number,
+  ) {
+    this.recording = recordingContext(width, height, this);
+    RecordingCanvas.made.push(this);
+  }
+  getContext() {
+    return this.recording.context;
+  }
+}
+
+/** A decoded picture of a size, as the compositor sees one. */
+class Bitmap {
+  constructor(
+    readonly width: number,
+    readonly height: number,
+  ) {}
 }
 
 const source = {} as CanvasImageSource;
@@ -388,6 +412,72 @@ describe('the styled canvas', () => {
       new DecodedFrame() as unknown as CanvasImageSource,
     );
     expect(named(calls, 'drawImage')).toEqual([]);
+  });
+
+  describe('with an image behind the picture', () => {
+    const behind = (blur?: number) =>
+      ({
+        ...SOLID,
+        background: {
+          kind: 'image',
+          assetId: 'backdrop',
+          ...(blur === undefined ? {} : { blur }),
+        },
+      }) as const;
+    const photo = () => new Bitmap(1000, 1000) as unknown as ImageBitmap;
+
+    beforeEach(() => {
+      vi.stubGlobal('ImageBitmap', Bitmap);
+      vi.stubGlobal('OffscreenCanvas', RecordingCanvas);
+      RecordingCanvas.made = [];
+    });
+
+    it('covers the canvas once and copies that behind every frame', () => {
+      const image = photo();
+      const { context, calls } = recordingContext(1280, 720);
+      paintCanvas(context, behind(), SOURCE, undefined, image);
+      const [covered] = RecordingCanvas.made;
+      // As wide as the canvas and centred, its overflow above and below cropped.
+      expect(named(covered?.recording.calls ?? [], 'drawImage')).toEqual([
+        ['drawImage', image, 0, -280, 1280, 1280],
+      ]);
+      expect(named(covered?.recording.calls ?? [], 'filter=')).toEqual([]);
+      expect(named(calls, 'drawImage')).toEqual([['drawImage', covered, 0, 0]]);
+
+      paintCanvas(context, behind(), SOURCE, undefined, image);
+      expect(RecordingCanvas.made).toHaveLength(1);
+      expect(named(calls, 'drawImage')).toHaveLength(2);
+    });
+
+    it('draws it again for another size, another blur or another picture', () => {
+      const image = photo();
+      paintCanvas(recordingContext(1280, 720).context, behind(), SOURCE, undefined, image);
+      paintCanvas(recordingContext(640, 360).context, behind(), SOURCE, undefined, image);
+      expect(RecordingCanvas.made).toHaveLength(2);
+      paintCanvas(recordingContext(640, 360).context, behind(0.1), SOURCE, undefined, image);
+      expect(RecordingCanvas.made).toHaveLength(4); // the covered picture, then its blur
+      paintCanvas(recordingContext(640, 360).context, behind(0.1), SOURCE, undefined, photo());
+      expect(RecordingCanvas.made).toHaveLength(6);
+    });
+
+    it('blurs it over itself enlarged, so no edge fades and the picture keeps its scale', () => {
+      const { context, calls } = recordingContext(1280, 720);
+      paintCanvas(context, behind(0.05), SOURCE, undefined, photo());
+      const [covered, blurred] = RecordingCanvas.made;
+      const drawn = blurred?.recording.calls ?? [];
+      expect(named(drawn, 'filter=')).toEqual([['filter=', 'blur(36px)']]);
+      const layers = named(drawn, 'drawImage');
+      expect(layers.map((layer) => layer[1])).toEqual([covered, covered]);
+      // First 1 + 6 × blur about the centre, past the blur's reach, then in its own place.
+      expectCall(
+        layers.map((layer) => ['drawImage', ...layer.slice(2)]),
+        [
+          [-192, -108, 1664, 936],
+          [0, 0, 1280, 720],
+        ],
+      );
+      expect(named(calls, 'drawImage')).toEqual([['drawImage', blurred, 0, 0]]);
+    });
   });
 
   it('shadows the picture only when the style has a shadow, under the shape traced', () => {

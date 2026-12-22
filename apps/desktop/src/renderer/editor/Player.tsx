@@ -74,6 +74,8 @@ export interface PlayerProps {
   readonly playback: PlaybackStore;
   /** Derived cursor paths by pointer stream ID. */
   readonly cursorPaths: ReadonlyMap<string, CursorPath>;
+  /** The canvas's image background, once it has loaded. */
+  readonly backgroundImage: ImageBitmap | undefined;
   /** Shows the whole frame, without the camera, while an effect is edited over it. */
   readonly fullFrame: boolean;
   /** Drawn over the picture, in a box exactly covering it. */
@@ -89,7 +91,14 @@ export interface PlayerProps {
  * recording's own audio plays with its video; a separate audio track is not
  * previewed yet.
  */
-export function Player({ project, playback, cursorPaths, fullFrame, children }: PlayerProps) {
+export function Player({
+  project,
+  playback,
+  cursorPaths,
+  backgroundImage,
+  fullFrame,
+  children,
+}: PlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const currentClip = useRef<SnapshotClip | undefined>(undefined);
@@ -209,7 +218,7 @@ export function Player({ project, playback, cursorPaths, fullFrame, children }: 
         drawFrame(context, source, frameSize, frame);
       } else {
         fitCanvas(canvas, outputCanvasSize(canvasStyle, frameSize));
-        const place = paintCanvas(context, canvasStyle, frameSize, source);
+        const place = paintCanvas(context, canvasStyle, frameSize, source, backgroundImage);
         const motionBlur = canvasStyle.motionBlur ?? 0;
         if (isCropView(frame.camera)) {
           paintShadow(context, canvasStyle, () => tracePicture(context, place));
@@ -368,12 +377,22 @@ export function Player({ project, playback, cursorPaths, fullFrame, children }: 
     return () => video.cancelVideoFrameCallback(handle);
   }, [playing]);
 
-  // New effects, cursor settings or a loaded pointer stream: draw the paused frame again.
+  // New effects, settings, a loaded pointer stream or image: draw the paused frame again.
   useEffect(() => {
     if (!playback.getState().playing) {
       paint();
     }
-  }, [track, assets, cursorPaths, cursorSettings, autoZooms, canvasStyle, fullFrame, playback]);
+  }, [
+    track,
+    assets,
+    cursorPaths,
+    cursorSettings,
+    autoZooms,
+    canvasStyle,
+    backgroundImage,
+    fullFrame,
+    playback,
+  ]);
 
   useEffect(() => () => projector.dispose(), [projector]);
 

@@ -1,4 +1,4 @@
-import type { CanvasStyleDto } from '@usee/contracts';
+import type { CanvasStyleDto, ProjectSnapshot } from '@usee/contracts';
 
 import { ColorField, CommitSlider } from './controls';
 import { Section, Segmented, Swatches, type Choice, type Swatch } from './ui';
@@ -30,8 +30,10 @@ const SHAPES: readonly Choice<Aspect>[] = [
   { value: '4:5', label: '4:5', title: 'Portrait', icon: <ShapeGlyph width={14} height={17.5} /> },
 ];
 
+type BackgroundSwatch = Swatch & { readonly background: Background };
+
 /** Backgrounds to start from: gradients first, then plain colours. */
-export const BACKGROUNDS: readonly (Swatch & { readonly background: Background })[] = [
+export const BACKGROUNDS: readonly BackgroundSwatch[] = [
   blurredSource('soft', 'Soft blur', 0.04),
   gradient('dusk', 'Dusk', '#1b2550', '#6d3bd1'),
   gradient('aurora', 'Aurora', '#0f3443', '#34e89e'),
@@ -67,21 +69,49 @@ function blurredSource(id: string, name: string, blur: number) {
   };
 }
 
-const sameBackground = (a: Background, b: Background) => JSON.stringify(a) === JSON.stringify(b);
+/** An image is the same background whatever its blur, which has a slider of its own. */
+const sameBackground = (a: Background, b: Background) =>
+  a.kind === 'image' && b.kind === 'image'
+    ? a.assetId === b.assetId
+    : JSON.stringify(a) === JSON.stringify(b);
 
 const percent = (value: number) => `${Math.round(value * 100)}%`;
 
 /** The output canvas: its shape, background, padding, corners, shadow and motion blur. */
 export function CanvasPanel({
   style,
+  images,
+  imageFailed,
   onChange,
+  onChooseImage,
 }: {
   readonly style: CanvasStyleDto;
+  /** The pictures the project holds, to pick from beside the presets. */
+  readonly images: ProjectSnapshot['images'];
+  /** The image behind the recording could not be loaded. */
+  readonly imageFailed: boolean;
   readonly onChange: (style: CanvasStyleDto) => void;
+  /** Asks for a picture file, which then goes behind the recording. */
+  readonly onChooseImage: () => void;
 }) {
   const setBackground = (background: Background) => onChange({ ...style, background });
   const { background } = style;
-  const preset = BACKGROUNDS.find((swatch) => sameBackground(swatch.background, background));
+  // One image takes another's place without changing the blur.
+  const blur = background.kind === 'image' ? background.blur : undefined;
+  const swatches: readonly BackgroundSwatch[] = [
+    ...BACKGROUNDS,
+    ...images.map(({ id, mediaUrl }, index) => ({
+      id,
+      name: `Image ${index + 1}`,
+      paint: `url("${mediaUrl}") center / cover`,
+      background: {
+        kind: 'image' as const,
+        assetId: id,
+        ...(blur === undefined ? {} : { blur }),
+      },
+    })),
+  ];
+  const selected = swatches.find((swatch) => sameBackground(swatch.background, background));
   return (
     <div className="inspector-body" data-testid="canvas-panel">
       <Section title="Shape">
@@ -95,19 +125,22 @@ export function CanvasPanel({
 
       <Section
         title="Background"
-        aside={<span className="section-note">{preset?.name ?? 'Custom'}</span>}
+        aside={<span className="section-note">{selected?.name ?? 'Custom'}</span>}
       >
         <Swatches
           label="Background"
-          swatches={BACKGROUNDS}
-          selected={preset?.id}
+          swatches={swatches}
+          selected={selected?.id}
           onPick={(swatch) => {
-            const picked = BACKGROUNDS.find((candidate) => candidate.id === swatch.id);
+            const picked = swatches.find((candidate) => candidate.id === swatch.id);
             if (picked !== undefined) {
               setBackground(picked.background);
             }
           }}
         />
+        <button type="button" onClick={onChooseImage}>
+          Choose image
+        </button>
         {background.kind === 'solid' && (
           <ColorField
             label="Colour"
@@ -153,6 +186,29 @@ export function CanvasPanel({
             />
             <p className="field-note">Uses the recorded picture behind the framed video.</p>
           </>
+        )}
+        {background.kind === 'image' && (
+          <>
+            <CommitSlider
+              label="Backdrop blur"
+              value={background.blur ?? 0}
+              min={0}
+              max={0.15}
+              step={0.01}
+              format={(value) => (value === 0 ? 'Off' : percent(value))}
+              onCommit={(blur) => setBackground({ ...background, blur })}
+            />
+            {imageFailed && (
+              <p className="field-note" role="alert">
+                usee could not load this image. Choose another one.
+              </p>
+            )}
+          </>
+        )}
+        {style.padding === 0 && style.aspect === 'source' && (
+          <p className="field-note">
+            The recording covers the whole canvas. Add padding to see the background.
+          </p>
         )}
       </Section>
 

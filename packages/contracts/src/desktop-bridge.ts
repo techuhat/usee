@@ -76,6 +76,8 @@ export interface DesktopBridge {
   undoProjectEdit(): Promise<Result<ProjectSnapshot>>;
   redoProjectEdit(): Promise<Result<ProjectSnapshot>>;
   saveProject(): Promise<Result<ProjectSnapshot>>;
+  /** Lets the user pick a picture for the canvas background; null when they do not (ADR-015). */
+  chooseBackgroundImage(): Promise<Result<ProjectSnapshot | null>>;
   getWaveform(request: WaveformRequest): Promise<Result<Waveform | null>>;
   getPointerTrack(request: AssetReference): Promise<Result<PointerTrackDto | null>>;
   getExportQueue(): Promise<Result<ExportQueueViewDto>>;

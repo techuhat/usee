@@ -30,6 +30,7 @@ import { AnnotationEditor, BlurMaskEditor, ZoomFrameEditor } from './PreviewOver
 import type { ProjectStore } from './project-store';
 import { formatTimecode } from './timecode';
 import { Timeline, type EffectEdge } from './Timeline';
+import { useBackgroundImage } from './use-background-image';
 import { useCursorPaths } from './use-cursor-paths';
 import { useFilmstrips } from './use-filmstrips';
 import { usePictureAnalysis } from './use-picture-analysis';
@@ -212,6 +213,8 @@ export function EditorView({
   // The cursor as drawn: each recorded pointer stream, smoothed as the project says.
   const smoothing = project?.cursor.smoothing ?? 0;
   const cursorPaths = useCursorPaths(pointerTracks, smoothing);
+
+  const backgroundImage = useBackgroundImage(project);
 
   const assetsWithAudio = (project?.assets ?? [])
     .filter((asset) => asset.hasAudio)
@@ -645,6 +648,7 @@ export function EditorView({
             project={project}
             playback={playback}
             cursorPaths={cursorPaths}
+            backgroundImage={backgroundImage === 'failed' ? undefined : backgroundImage}
             fullFrame={editing !== undefined}
           >
             {overlay}
@@ -722,7 +726,15 @@ export function EditorView({
                   </p>
                 </div>
               ))}
-            {tab === 'canvas' && <CanvasPanel style={project.canvas} onChange={setCanvas} />}
+            {tab === 'canvas' && (
+              <CanvasPanel
+                style={project.canvas}
+                images={project.images}
+                imageFailed={backgroundImage === 'failed'}
+                onChange={setCanvas}
+                onChooseImage={() => void store.getState().chooseBackgroundImage()}
+              />
+            )}
             {tab === 'cursor' && (
               <CursorPanel
                 settings={project.cursor}

@@ -49,6 +49,7 @@ describe('createDesktopBridge', () => {
     expect(Object.isFrozen(bridge)).toBe(true);
     expect(Object.keys(bridge).sort()).toEqual(
       [
+        'chooseBackgroundImage',
         'chooseRecordingRegion',
         'closeProject',
         'discardRecording',

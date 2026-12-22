@@ -242,6 +242,16 @@ export const desktopInvokeChannels = Object.freeze({
     request: z.undefined(),
     response: projectSnapshotSchema,
   }),
+  /**
+   * Opens the system's dialog for a picture to put behind the recording
+   * (ADR-015). Replies with the project once it is there, or null when none was
+   * chosen; the renderer neither names the file nor learns its name.
+   */
+  chooseBackgroundImage: defineInvokeChannel({
+    channel: 'desktop.project.choose-background-image',
+    request: z.undefined(),
+    response: projectSnapshotSchema.nullable(),
+  }),
   getWaveform: defineInvokeChannel({
     channel: 'desktop.project.get-waveform',
     request: waveformRequestSchema,

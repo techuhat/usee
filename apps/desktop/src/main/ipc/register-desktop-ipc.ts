@@ -38,6 +38,7 @@ export interface DesktopIpcDependencies {
     | 'undo'
     | 'redo'
     | 'save'
+    | 'chooseBackgroundImage'
     | 'waveform'
     | 'pointerTrack'
     | 'pictureChanges'
@@ -50,6 +51,8 @@ export interface DesktopIpcDependencies {
   >;
   readonly settings: Settings;
   readonly regionPicker: RegionPicker;
+  /** Asks the user for a picture file; undefined when they pick none. */
+  readonly chooseImageFile: () => Promise<string | undefined>;
   /** Opens the projects folder in the system file manager. */
   readonly showProjectsFolder: () => Promise<Result<null>>;
 }
@@ -93,6 +96,9 @@ export function registerDesktopIpc(
   router.handle(channels.undoProjectEdit, () => projects.undo());
   router.handle(channels.redoProjectEdit, () => projects.redo());
   router.handle(channels.saveProject, () => projects.save());
+  router.handle(channels.chooseBackgroundImage, (): Promise<Result<ProjectSnapshot | null>> =>
+    projects.chooseBackgroundImage(dependencies.chooseImageFile),
+  );
   router.handle(channels.getWaveform, ({ assetId }) => projects.waveform(assetId));
   router.handle(channels.getPointerTrack, ({ assetId }) => projects.pointerTrack(assetId));
   router.handle(channels.getExportQueue, async () => {

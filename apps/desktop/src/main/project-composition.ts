@@ -41,6 +41,13 @@ export interface Projects {
   undo(): Result<ProjectSnapshot>;
   redo(): Result<ProjectSnapshot>;
   save(): Promise<Result<ProjectSnapshot>>;
+  /**
+   * Puts the picture `choose` returns the path of behind the open project's
+   * recording. Null when none was chosen, or no project is open any more.
+   */
+  chooseBackgroundImage(
+    choose: () => Promise<string | undefined>,
+  ): Promise<Result<ProjectSnapshot | null>>;
   waveform(assetId: string): Promise<Result<Waveform | null>>;
   pointerTrack(assetId: string): Promise<Result<PointerTrackDto | null>>;
   /** Plans the open project's automatic camera again, as when the focus settings change. */
@@ -294,6 +301,22 @@ export function composeProjects(
     undo: () => toResult(session.undo()),
     redo: () => toResult(session.redo()),
     save: async () => toResult(await session.save()),
+    async chooseBackgroundImage(choose) {
+      const projectPath = session.state?.projectPath;
+      const file = projectPath === undefined ? undefined : await choose();
+      if (projectPath === undefined || file === undefined) {
+        return ok(null);
+      }
+      const image = await repository.importImage(projectPath, file);
+      if (!image.ok) {
+        logger.log('WARN', 'project.image.refused', 'desktop.project', {
+          code: image.error.code,
+        });
+        return image;
+      }
+      session.addBackgroundImage(projectPath, image.value);
+      return ok(snapshot());
+    },
     async waveform(assetId) {
       const state = session.state;
       return state === null ? ok(null) : repository.readWaveform(state.projectPath, assetId);

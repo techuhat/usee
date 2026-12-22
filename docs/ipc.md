@@ -38,6 +38,8 @@ Source media never crosses IPC. Each playable asset has a URL, `app://media/<tok
 
 The project list carries each of the 50 newest projects' thumbnail inline as a JPEG data URL, and `saveProjectThumbnail` (`desktop.project.save-thumbnail`) keeps one for the open project: at most 120 000 bytes that start as a JPEG does. No path crosses either way.
 
+`desktop.project.choose-background-image` takes nothing from the renderer: main opens Windows' own file dialog and replies with the project once the picture is behind the recording, or null when the user chose none (ADR-015). A snapshot lists the images its project holds, each with an ID and a URL of the same kind as a recording's. Main checks the file again each time the renderer asks for it, and answers with the whole of it. Neither the file's path nor its name crosses.
+
 Picture focus adds `desktop.project.get-picture-changes` and `desktop.project.save-picture-changes`: the renderer names a video asset of the open project, and sends what it found in its picture as a bounded list of normalized boxes (`packages/contracts/src/picture-changes.ts`); main writes it under the bundle's `derived/` by asset ID and plans the camera again. No path crosses either way.
 
 ## Settings

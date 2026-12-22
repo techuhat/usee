@@ -479,7 +479,7 @@ export function paintCanvas(
   style: CanvasStyle,
   sourceSize: PixelSize,
   sourceFrame?: CanvasImageSource,
-  backgroundImage?: CanvasImageSource,
+  backgroundImage?: ImageBitmap,
 ): PictureRect {
   const { width: W, height: H } = context.canvas;
   context.save();
@@ -519,13 +519,49 @@ export function paintCanvas(
     context.fillStyle = '#0b1020';
     context.fillRect(0, 0, W, H);
     if (backgroundImage !== undefined) {
-      context.imageSmoothingQuality = 'high';
-      coverImage(context, backgroundImage, W, H);
+      context.drawImage(imageBackdrop(backgroundImage, W, H, background.blur ?? 0), 0, 0);
     }
   }
 
   context.restore();
   return pictureRectOf(style, sourceSize.width / sourceSize.height, W, H);
+}
+
+/** Each image background as it was last drawn: the same one goes behind every frame. */
+const imageBackdrops = new WeakMap<
+  ImageBitmap,
+  { readonly canvas: OffscreenCanvas; readonly blur: number }
+>();
+
+/**
+ * An image background covering `W`×`H`, its blur a fraction of the smaller
+ * side, drawn again only when one of these has changed.
+ */
+function imageBackdrop(image: ImageBitmap, W: number, H: number, blur: number): OffscreenCanvas {
+  const last = imageBackdrops.get(image);
+  if (last?.canvas.width === W && last.canvas.height === H && last.blur === blur) {
+    return last.canvas;
+  }
+  let canvas = new OffscreenCanvas(W, H);
+  const covered = canvas.getContext('2d');
+  if (covered !== null) {
+    covered.fillStyle = '#0b1020'; // under the see-through parts of a PNG or WebP
+    covered.fillRect(0, 0, W, H);
+    covered.imageSmoothingQuality = 'high';
+    coverImage(covered, image, W, H);
+  }
+  const blurred = blur > 0 ? new OffscreenCanvas(W, H).getContext('2d') : null;
+  if (blurred !== null) {
+    blurred.filter = `blur(${blur * Math.min(W, H)}px)`;
+    // A blur fades a picture out at its edges. The same picture enlarged past
+    // them lies underneath, so the one on top fades into it, not into the dark,
+    // and need not grow with the blur.
+    coverImage(blurred, canvas, W, H, 1 + 6 * blur);
+    coverImage(blurred, canvas, W, H);
+    canvas = blurred.canvas;
+  }
+  imageBackdrops.set(image, { canvas, blur });
+  return canvas;
 }
 
 /**

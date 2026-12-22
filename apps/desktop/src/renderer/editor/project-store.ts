@@ -23,6 +23,7 @@ export type ProjectBridge = Pick<
   | 'undoProjectEdit'
   | 'redoProjectEdit'
   | 'saveProject'
+  | 'chooseBackgroundImage'
   | 'getWaveform'
   | 'getPointerTrack'
   | 'onProjectChanged'
@@ -58,6 +59,8 @@ export interface ProjectActions {
   readonly undo: () => Promise<void>;
   readonly redo: () => Promise<void>;
   readonly save: () => Promise<void>;
+  /** Lets the user pick a picture to put behind the recording. */
+  readonly chooseBackgroundImage: () => Promise<void>;
   readonly loadWaveform: (assetId: AssetId) => Promise<void>;
   readonly loadPointerTrack: (streamId: AssetId) => Promise<void>;
   readonly dismissError: () => void;
@@ -122,12 +125,13 @@ export function createProjectStore(bridge: ProjectBridge): ProjectStore {
       }
     }
 
-    async function run(call: () => Promise<Result<ProjectSnapshot>>): Promise<void> {
+    /** Shows what a call to main came back with: its snapshot, or why it failed. */
+    async function run(call: () => Promise<Result<ProjectSnapshot | null>>): Promise<void> {
       const result = await call();
-      if (result.ok) {
-        accept(result.value);
-      } else {
+      if (!result.ok) {
         set({ error: result.error });
+      } else if (result.value !== null) {
+        accept(result.value);
       }
     }
 
@@ -184,6 +188,11 @@ export function createProjectStore(bridge: ProjectBridge): ProjectStore {
       undo: () => run(() => bridge.undoProjectEdit()),
       redo: () => run(() => bridge.redoProjectEdit()),
       save: () => run(() => bridge.saveProject()),
+      chooseBackgroundImage: () => {
+        // The last file's error, if it had one, says nothing about the next.
+        set({ error: undefined });
+        return run(() => bridge.chooseBackgroundImage());
+      },
 
       loadWaveform: async (assetId) => {
         if (assetId in get().waveforms) {

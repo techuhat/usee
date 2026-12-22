@@ -97,6 +97,7 @@ export function createDesktopBridge(
     undoProjectEdit: () => invoke(channels.undoProjectEdit, undefined),
     redoProjectEdit: () => invoke(channels.redoProjectEdit, undefined),
     saveProject: () => invoke(channels.saveProject, undefined),
+    chooseBackgroundImage: () => invoke(channels.chooseBackgroundImage, undefined),
     getWaveform: (request) => invoke(channels.getWaveform, request),
     getPointerTrack: (request) => invoke(channels.getPointerTrack, request),
     getExportQueue: () => invoke(channels.getExportQueue, undefined),

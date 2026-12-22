@@ -66,6 +66,9 @@ function fakeBridge() {
     undoProjectEdit: vi.fn<ProjectBridge['undoProjectEdit']>(),
     redoProjectEdit: vi.fn<ProjectBridge['redoProjectEdit']>(),
     saveProject: vi.fn<ProjectBridge['saveProject']>(),
+    chooseBackgroundImage: vi.fn<ProjectBridge['chooseBackgroundImage']>(() =>
+      Promise.resolve(ok(snapshot('p', 1))),
+    ),
     getWaveform: vi.fn<ProjectBridge['getWaveform']>(() =>
       Promise.resolve(ok({ peaksPerSecond: 100, peaks: 'AID/' })),
     ),
@@ -132,6 +135,33 @@ describe('project store', () => {
     await store.getState().edit({ type: 'delete', clipId: asClipId('c') });
     expect(store.getState().error).toEqual(failure);
     store.getState().dismissError();
+    expect(store.getState().error).toBeUndefined();
+  });
+
+  it('shows the project with the image chosen, and stays as it is when none was', async () => {
+    const { bridge } = fakeBridge();
+    const store = createProjectStore(bridge);
+    await store.getState().open('C:/p.screenproj');
+    bridge.chooseBackgroundImage.mockResolvedValueOnce(ok(null));
+    await store.getState().chooseBackgroundImage();
+    expect(store.getState().project?.revision).toBe(0);
+
+    await store.getState().chooseBackgroundImage();
+    expect(store.getState().project?.revision).toBe(1);
+
+    const failure = createAppError({
+      category: 'project',
+      code: 'project.image-unsupported',
+      retryable: false,
+      userMessageKey: 'errors.project.image-unsupported',
+      correlationId: asCorrelationId('corr'),
+    });
+    bridge.chooseBackgroundImage.mockResolvedValueOnce(err(failure));
+    await store.getState().chooseBackgroundImage();
+    expect(store.getState()).toMatchObject({ error: failure, project: { revision: 1 } });
+
+    // Choosing again starts over: what was wrong with the last file no longer matters.
+    await store.getState().chooseBackgroundImage();
     expect(store.getState().error).toBeUndefined();
   });
 

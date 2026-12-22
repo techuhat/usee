@@ -19,6 +19,8 @@ describe('buildContentSecurityPolicy', () => {
     expect(policy.get('object-src')).toEqual(["'none'"]);
     expect(policy.get('frame-ancestors')).toEqual(["'none'"]);
     expect(policy.get('media-src')).toEqual(["'self'", 'blob:', 'app://media']);
+    // The images of the open project, for the editor's swatches.
+    expect(policy.get('img-src')).toEqual(["'self'", 'data:', 'blob:', 'app://media']);
     // Export decodes the open project's recordings from byte ranges; nothing remote.
     expect(policy.get('connect-src')).toEqual(["'self'", 'app://media']);
     expect([...policy.values()].flat()).not.toContain("'unsafe-eval'");

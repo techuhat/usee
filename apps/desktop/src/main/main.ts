@@ -232,6 +232,19 @@ async function start(): Promise<void> {
       owner: () => mainWindow,
       listDisplays: () => service.listDisplays(),
     }),
+    async chooseImageFile() {
+      if (mainWindow === undefined || mainWindow.isDestroyed()) {
+        return undefined;
+      }
+      const { filePaths } = await dialog.showOpenDialog(mainWindow, {
+        title: 'Choose an image',
+        buttonLabel: 'Choose',
+        // What the file holds decides, not its name (ADR-015); this only shortens the list.
+        filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'jfif', 'webp'] }],
+        properties: ['openFile', 'dontAddToRecent'],
+      });
+      return filePaths[0];
+    },
     async showProjectsFolder() {
       const folder = recordingEnvironment.projectsRoot;
       await mkdir(folder, { recursive: true });

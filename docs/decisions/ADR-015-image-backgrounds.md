@@ -34,7 +34,7 @@ Bringing an image in is not an edit: it takes no undo step and goes into every s
 
 ### Drawing
 
-Preview and export load the image the same way, from `app://media` like the recording, and turn it as its metadata says. An image larger than the largest output needs, one that covers 3840 × 2160, is reduced once. It then covers the canvas, centred, its overflow cropped.
+Preview and export load the image the same way, from `app://media` like the recording, and turn it as its metadata says. An image with more than twice the pixels needed to cover the largest output, 3840 × 2160, is reduced to that once; below that, reducing would save little. It then covers the canvas, centred, its overflow cropped. The see-through parts of a PNG or WebP show the default background's dark blue.
 
 The covered image, blurred or not, is drawn once for each output size and blur and then copied behind every frame. A blur filter fades at a picture's edges, which would darken the canvas there. So the image is drawn twice under the same filter: first enlarged past the edges, then at its own scale. The picture therefore does not zoom as the blur changes.
 
@@ -46,7 +46,7 @@ An export's plan names the image asset. Preparing an export fails when the proje
 - The file is untrusted. Main bounds how much it reads, checks the type and size in the bytes, and never decodes the picture. Decoding is left to the sandboxed renderer, with Chromium's own decoders, as for the recording. The size limit is there for a small file that unpacks into a huge picture.
 - The copy's name comes from its hash and its type, never from the user's file name, so a name can neither leave the project's folder nor end up in the project or the logs.
 - The copy keeps what the file holds besides the picture, such as where a photo was taken, so it is in the project's folder if the user shares that. An exported video holds only the pixels.
-- The media server serves images only for the open project or a running export, under the same per-project token and by the asset's ID, with a content type from its own list. One that fails the check above is not found.
+- The media server serves images only for the open project or a running export, under the same per-project token and by the asset's ID, with a content type from its own list. One that fails the check above is not found. The Canvas panel shows its swatches from there too, so the page's `img-src` allows `app://media`.
 
 ## Benchmark and maintenance
 
