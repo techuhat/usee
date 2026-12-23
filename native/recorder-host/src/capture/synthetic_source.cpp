@@ -7,12 +7,15 @@
 
 namespace usee::recorder_host {
 
-SyntheticSource::SyntheticSource(const D3DContext& d3d, FrameCallback on_frame, FrameSize size)
-    : device_(d3d.device), on_frame_(std::move(on_frame)), size_(size) {
+SyntheticSource::SyntheticSource(const D3DContext& d3d, PictureCallback on_picture, FrameSize size)
+    : device_(d3d.device), on_picture_(std::move(on_picture)), size_(size) {
   context_ = d3d.context.as<ID3D11DeviceContext1>();
-  texture_ = create_frame_texture(device_.get(), size_.width, size_.height);
-  check_hr(device_->CreateRenderTargetView(texture_.get(), nullptr, target_.put()),
-           ErrorCategory::capture, "capture.source-unavailable");
+  for (auto& canvas : canvases_) {
+    canvas = std::make_shared<Canvas>();
+    canvas->texture = create_frame_texture(device_.get(), size_.width, size_.height);
+    check_hr(device_->CreateRenderTargetView(canvas->texture.get(), nullptr, canvas->target.put()),
+             ErrorCategory::capture, "capture.source-unavailable");
+  }
 }
 
 SyntheticSource::~SyntheticSource() { stop(); }
@@ -53,10 +56,15 @@ void SyntheticSource::run() {
     const LONG left = static_cast<LONG>(step * (size_.width - kBox) / (kSteps - 1));
     const D3D11_RECT rect{left, 280, left + kBox, 280 + kBox};
 
-    context_->ClearView(target_.get(), background, nullptr, 0);
-    context_->ClearView(target_.get(), tile, tiles.data(), static_cast<UINT>(tiles.size()));
-    context_->ClearView(target_.get(), box, &rect, 1);
-    on_frame_(texture_.get(), size_, now);
+    const auto free = std::find_if(canvases_.begin(), canvases_.end(),
+                                   [](const auto& canvas) { return canvas.use_count() == 1; });
+    if (free != canvases_.end()) {
+      ID3D11RenderTargetView* const target = (*free)->target.get();
+      context_->ClearView(target, background, nullptr, 0);
+      context_->ClearView(target, tile, tiles.data(), static_cast<UINT>(tiles.size()));
+      context_->ClearView(target, box, &rect, 1);
+      on_picture_({(*free)->texture, size_, now, *free});
+    }
 
     std::this_thread::sleep_for(std::chrono::microseconds(kFrameHns / 10));
   }

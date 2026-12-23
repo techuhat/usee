@@ -6,6 +6,7 @@
 #include "audio/wasapi_capture.h"
 #include "capture/display_capture.h"
 #include "capture/synthetic_source.h"
+#include "encode/output_size.h"
 #include "input/display_pointer_tracker.h"
 #include "input/synthetic_pointer.h"
 #include "media/png_writer.h"
@@ -66,6 +67,19 @@ double monitor_scale(HMONITOR monitor) noexcept {
              : 1.0;
 }
 
+// Copies what `picture` covers of `region` into the corner of `target`.
+void copy_region(ID3D11DeviceContext* context, const CapturedPicture& picture,
+                 const FrameRegion& region, ID3D11Texture2D* target) {
+  D3D11_TEXTURE2D_DESC description{};
+  picture.texture->GetDesc(&description);
+  const UINT right = std::min({region.x + region.width, picture.content.width, description.Width});
+  const UINT bottom = std::min({region.y + region.height, picture.content.height, description.Height});
+  if (right > region.x && bottom > region.y) {
+    const D3D11_BOX box{region.x, region.y, 0, right, bottom, 1};
+    context->CopySubresourceRegion(target, 0, 0, 0, 0, picture.texture.get(), 0, &box);
+  }
+}
+
 json::JsonObject error_context(const HostError& error) {
   json::JsonObject context;
   json::set_string(context, L"code", error.code());
@@ -110,24 +124,21 @@ SessionStartInfo RecordingSession::start() {
   try {
     journal_ = std::make_unique<Journal>(options_.directory / L"journal.ndjson");
 
-    const auto on_frame = [this](ID3D11Texture2D* texture, FrameSize content,
-                                 std::int64_t capture_hns) {
+    const auto on_picture = [this](const CapturedPicture& picture) {
       ++frames_captured_;
-      if (frame_store_) {
-        frame_store_->publish(texture, content, capture_hns);
-      }
+      frame_store_.publish(picture);
     };
     const auto on_lost = [this] {
       fail(HostError(ErrorCategory::capture, "capture.source-closed", false));
     };
     if (options_.synthetic_source) {
-      source_ = std::make_unique<SyntheticSource>(d3d_, on_frame, options_.synthetic_size);
+      source_ = std::make_unique<SyntheticSource>(d3d_, on_picture, options_.synthetic_size);
     } else if (options_.window != nullptr) {
       source_ = std::make_unique<DisplayCapture>(d3d_, options_.window, options_.include_cursor,
-                                                 on_frame, on_lost);
+                                                 on_picture, on_lost);
     } else {
       source_ = std::make_unique<DisplayCapture>(d3d_, options_.monitor, options_.include_cursor,
-                                                 on_frame, on_lost);
+                                                 on_picture, on_lost);
     }
 
     const FrameSize source_size = source_->size();
@@ -136,13 +147,13 @@ SessionStartInfo RecordingSession::start() {
         options_.region.value_or(FrameRegion{0, 0, source_size.width, source_size.height});
     const FrameSize capture_size{kept.width, kept.height};
     const FrameSize size = fit_within(capture_size, kMaxOutputSize);
-    frame_store_ = std::make_unique<FrameStore>(d3d_.device.get(), d3d_.context, kept, size);
+    kept_ = kept;
+    converter_ = std::make_unique<PictureConverter>(d3d_, kept, size);
     pool_ = winrt::make_self<SamplePool>(d3d_.device.get(), size, kSamplePoolSize);
 
     video_format_.size = size;
     video_format_.fps_numerator = options_.fps_numerator;
     video_format_.fps_denominator = options_.fps_denominator;
-    video_format_.bitrate = default_bitrate(size, options_.fps_numerator, options_.fps_denominator);
     video_format_.gop_frames =
         static_cast<unsigned>(std::max<std::int64_t>(1, 2 * options_.fps_numerator / options_.fps_denominator));
     frames_per_segment_ = std::max<std::int64_t>(
@@ -448,10 +459,11 @@ void RecordingSession::encode_frame(std::int64_t index) {
     }
     return;
   }
-  const auto stored = frame_store_->copy_latest_to(lease->texture);
+  const auto stored = frame_store_.take_latest();
   if (!stored) {
     return;  // nothing captured yet
   }
+  converter_->convert(stored->picture, *lease->target);
 
   const std::int64_t segment = index / frames_per_segment_;
   if (!video_.writer || segment != video_.segment) {
@@ -466,7 +478,7 @@ void RecordingSession::encode_frame(std::int64_t index) {
                                 frame_time_hns(index, numerator, denominator);
 
   try {
-    video_.writer->write(lease->sample.get(), lease->texture, time, duration);
+    video_.writer->write(lease->sample.get(), lease->target->texture.get(), time, duration);
   } catch (const HostError& error) {
     if (video_.frames != 0 || video_.writer->mode() != VideoInputMode::gpu) {
       throw;
@@ -481,7 +493,7 @@ void RecordingSession::encode_frame(std::int64_t index) {
     input_mode_ = VideoInputMode::cpu_software;
     discard_prepared_video_writer();
     video_.writer = create_video_writer(video_.ordinal);
-    video_.writer->write(nullptr, lease->texture, time, duration);
+    video_.writer->write(nullptr, lease->target->texture.get(), time, duration);
     prepare_next_video_writer();
   }
 
@@ -489,7 +501,7 @@ void RecordingSession::encode_frame(std::int64_t index) {
     // A new picture: how long before its frame time Windows composed it, on
     // the session's clock, so a picture composed while paused is not "old".
     capture_latency_.add(epoch_hns_ + frame_time_hns(index, numerator, denominator) -
-                         pause_clock_.unpaused(stored->capture_hns));
+                         pause_clock_.unpaused(stored->picture.time_hns));
   }
   video_.last_index = index;
   ++video_.frames;
@@ -875,9 +887,12 @@ ScreenshotInfo RecordingSession::take_screenshot() {
   if (!started_ || stopped_) {
     throw HostError(ErrorCategory::capture, "capture.session-not-found", false);
   }
-  // The newest frame as the recording has it: cropped to a region and no
-  // larger than the video, so taking one costs the recording nothing.
-  const FrameSize size = video_format_.size;
+  // The recorded part of the newest picture, a pixel for each of the screen's.
+  const auto picture = frame_store_.latest();
+  if (!picture) {
+    throw HostError(ErrorCategory::capture, "capture.screenshot-unavailable", true);
+  }
+  const FrameSize size{kept_.width, kept_.height};
   D3D11_TEXTURE2D_DESC description{};
   description.Width = size.width;
   description.Height = size.height;
@@ -890,9 +905,7 @@ ScreenshotInfo RecordingSession::take_screenshot() {
   winrt::com_ptr<ID3D11Texture2D> staging;
   check_hr(d3d_.device->CreateTexture2D(&description, nullptr, staging.put()),
            ErrorCategory::capture, "capture.screenshot-unavailable", true);
-  if (!frame_store_->copy_still_to(staging.get())) {
-    throw HostError(ErrorCategory::capture, "capture.screenshot-unavailable", true);
-  }
+  copy_region(d3d_.context.get(), *picture, kept_, staging.get());
   D3D11_MAPPED_SUBRESOURCE mapped{};
   check_hr(d3d_.context->Map(staging.get(), 0, D3D11_MAP_READ, 0, &mapped),
            ErrorCategory::capture, "capture.screenshot-unavailable", true);

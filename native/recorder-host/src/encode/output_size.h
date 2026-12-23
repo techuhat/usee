@@ -1,5 +1,8 @@
 #pragma once
 
+#include <algorithm>
+#include <cstdint>
+
 #include "capture/frame_source.h"
 
 namespace usee::recorder_host {
@@ -19,27 +22,5 @@ inline FrameSize fit_within(FrameSize source, FrameSize bounds) {
   }
   return {even(std::uint64_t{source.width} * bounds.height / source.height), even(bounds.height)};
 }
-
-// Downscales BGRA frames on the GPU's video engine (ID3D11VideoProcessor), so
-// a large display is encoded at a size the encoder can sustain without the
-// frame ever leaving the GPU.
-class GpuScaler {
- public:
-  GpuScaler(ID3D11Device* device, winrt::com_ptr<ID3D11DeviceContext> context, FrameSize input,
-            FrameSize output, ID3D11Texture2D* output_texture);
-
-  // Copies `box` of `source`, at most the input's size, into the scaler's
-  // input, then scales it into the output texture. Both steps are queued on
-  // the GPU.
-  void scale(ID3D11Texture2D* source, const D3D11_BOX& box);
-
- private:
-  winrt::com_ptr<ID3D11DeviceContext> context_;
-  winrt::com_ptr<ID3D11VideoContext> video_context_;
-  winrt::com_ptr<ID3D11VideoProcessor> processor_;
-  winrt::com_ptr<ID3D11Texture2D> input_;
-  winrt::com_ptr<ID3D11VideoProcessorInputView> input_view_;
-  winrt::com_ptr<ID3D11VideoProcessorOutputView> output_view_;
-};
 
 }  // namespace usee::recorder_host

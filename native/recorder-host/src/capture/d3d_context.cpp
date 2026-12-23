@@ -8,8 +8,8 @@ namespace usee::recorder_host {
 
 namespace {
 
-HRESULT create_device(D3D_DRIVER_TYPE driver, D3DContext& result) {
-  constexpr UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT;
+HRESULT create_device(D3D_DRIVER_TYPE driver, UINT video, D3DContext& result) {
+  const UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT | video;
   constexpr D3D_FEATURE_LEVEL levels[] = {D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0,
                                           D3D_FEATURE_LEVEL_10_1, D3D_FEATURE_LEVEL_10_0};
   return D3D11CreateDevice(nullptr, driver, nullptr, flags, levels,
@@ -19,13 +19,15 @@ HRESULT create_device(D3D_DRIVER_TYPE driver, D3DContext& result) {
 
 }  // namespace
 
-D3DContext create_d3d_context() {
+D3DContext create_d3d_context(bool software) {
   D3DContext result;
-  HRESULT hr = create_device(D3D_DRIVER_TYPE_HARDWARE, result);
+  // Video support is what a hardware encoder needs; WARP may refuse to be made with it.
+  HRESULT hr = software ? E_FAIL
+                        : create_device(D3D_DRIVER_TYPE_HARDWARE, D3D11_CREATE_DEVICE_VIDEO_SUPPORT, result);
   if (FAILED(hr)) {
     result.device = nullptr;
     result.context = nullptr;
-    hr = create_device(D3D_DRIVER_TYPE_WARP, result);
+    hr = create_device(D3D_DRIVER_TYPE_WARP, 0, result);
     result.is_software_adapter = true;
   }
   check_hr(hr, ErrorCategory::capture, "capture.device-unavailable");
@@ -63,6 +65,32 @@ winrt::com_ptr<ID3D11Texture2D> create_frame_texture(ID3D11Device* device, unsig
   check_hr(device->CreateTexture2D(&description, nullptr, texture.put()), ErrorCategory::capture,
            "capture.out-of-video-memory", true);
   return texture;
+}
+
+Nv12Texture create_nv12_texture(ID3D11Device* device, FrameSize size) {
+  D3D11_TEXTURE2D_DESC description{};
+  description.Width = size.width;
+  description.Height = size.height;
+  description.MipLevels = 1;
+  description.ArraySize = 1;
+  description.Format = DXGI_FORMAT_NV12;
+  description.SampleDesc.Count = 1;
+  description.Usage = D3D11_USAGE_DEFAULT;
+  description.BindFlags = D3D11_BIND_RENDER_TARGET;
+
+  Nv12Texture result;
+  check_hr(device->CreateTexture2D(&description, nullptr, result.texture.put()),
+           ErrorCategory::capture, "capture.out-of-video-memory", true);
+  // The view's format picks the plane.
+  D3D11_RENDER_TARGET_VIEW_DESC view{};
+  view.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2D;
+  view.Format = DXGI_FORMAT_R8_UNORM;
+  check_hr(device->CreateRenderTargetView(result.texture.get(), &view, result.luma.put()),
+           ErrorCategory::capture, "capture.converter-unavailable");
+  view.Format = DXGI_FORMAT_R8G8_UNORM;
+  check_hr(device->CreateRenderTargetView(result.texture.get(), &view, result.chroma.put()),
+           ErrorCategory::capture, "capture.converter-unavailable");
+  return result;
 }
 
 }  // namespace usee::recorder_host

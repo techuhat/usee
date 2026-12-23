@@ -2,7 +2,6 @@
 
 #include "encode/sample_pool.h"
 
-#include "capture/d3d_context.h"
 #include "util/host_error.h"
 
 namespace usee::recorder_host {
@@ -18,11 +17,11 @@ SamplePool::SamplePool(ID3D11Device* device, FrameSize size, size_t capacity) {
   entries_.reserve(capacity);
   for (UINT32 slot = 0; slot < capacity; ++slot) {
     Entry entry;
-    entry.texture = create_frame_texture(device, size.width, size.height);
+    entry.target = create_nv12_texture(device, size);
 
     winrt::com_ptr<IMFMediaBuffer> buffer;
-    check_hr(MFCreateDXGISurfaceBuffer(__uuidof(ID3D11Texture2D), entry.texture.get(), 0, FALSE,
-                                       buffer.put()),
+    check_hr(MFCreateDXGISurfaceBuffer(__uuidof(ID3D11Texture2D), entry.target.texture.get(), 0,
+                                       FALSE, buffer.put()),
              ErrorCategory::encoding, "encoding.sample-allocation-failed");
     DWORD length = 0;
     check_hr(buffer.as<IMF2DBuffer>()->GetContiguousLength(&length), ErrorCategory::encoding,
@@ -54,7 +53,7 @@ std::optional<SamplePool::Lease> SamplePool::acquire() {
 
   Entry& entry = entries_[slot];
   // The pool gives up its reference so the encoder's release triggers Invoke.
-  Lease lease{std::move(entry.sample), entry.texture.get()};
+  Lease lease{std::move(entry.sample), &entry.target};
   if (FAILED(lease.sample.as<IMFTrackedSample>()->SetAllocator(this, nullptr))) {
     entry.sample = std::move(lease.sample);
     free_.push_back(slot);

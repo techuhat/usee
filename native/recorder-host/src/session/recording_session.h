@@ -17,6 +17,7 @@
 #include "capture/frame_source.h"
 #include "encode/aac_encoder.h"
 #include "encode/audio_segment_writer.h"
+#include "encode/picture_converter.h"
 #include "encode/sample_pool.h"
 #include "encode/video_segment_writer.h"
 #include "input/pointer_events.h"
@@ -202,7 +203,10 @@ class RecordingSession {
 
   std::unique_ptr<Journal> journal_;
   std::unique_ptr<FrameSource> source_;
-  std::unique_ptr<FrameStore> frame_store_;
+  FrameStore frame_store_;
+  // The rectangle of the source that is recorded.
+  FrameRegion kept_;
+  std::unique_ptr<PictureConverter> converter_;
   winrt::com_ptr<SamplePool> pool_;
   std::unique_ptr<AudioSource> audio_source_;
   std::unique_ptr<AudioSource> system_source_;

@@ -2,6 +2,9 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
+
+#include <winrt/base.h>
 
 namespace usee::recorder_host {
 
@@ -18,10 +21,17 @@ struct FrameRegion {
   unsigned height = 0;
 };
 
-// Receives each captured frame on the source's own thread. `texture` is valid
-// only for the duration of the call; `time_hns` is on the QPC timeline.
-using FrameCallback =
-    std::function<void(ID3D11Texture2D* texture, FrameSize content, std::int64_t time_hns)>;
+// One picture of a source. The source has only a few textures to give and each
+// picture that is kept holds one of them, so keep the newest alone.
+struct CapturedPicture {
+  winrt::com_ptr<ID3D11Texture2D> texture;
+  FrameSize content;            // how much of the texture, from its corner, is the picture
+  std::int64_t time_hns = 0;    // when Windows shows it, on the QPC timeline
+  std::shared_ptr<void> lease;  // gives the texture back once the last copy is gone
+};
+
+// Receives each new picture on the source's own thread.
+using PictureCallback = std::function<void(const CapturedPicture& picture)>;
 
 // Called once if the source disappears (display unplugged, device lost).
 using SourceLostCallback = std::function<void()>;

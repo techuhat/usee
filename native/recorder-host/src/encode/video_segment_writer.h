@@ -12,7 +12,6 @@ struct VideoFormat {
   FrameSize size;
   std::int64_t fps_numerator = 60;
   std::int64_t fps_denominator = 1;
-  unsigned bitrate = 0;
   unsigned gop_frames = 120;
 };
 
@@ -42,8 +41,8 @@ class VideoSegmentWriter {
   VideoSegmentWriter(const VideoSegmentWriter&) = delete;
   VideoSegmentWriter& operator=(const VideoSegmentWriter&) = delete;
 
-  // GPU mode: `sample` wraps `texture`. CPU mode: `texture` is read back and
-  // `sample` is ignored.
+  // GPU mode: `sample` wraps `texture`, which is NV12. CPU mode: `texture` is
+  // read back and `sample` is ignored.
   void write(IMFSample* sample, ID3D11Texture2D* texture, std::int64_t time_hns,
              std::int64_t duration_hns);
   void finalize();
@@ -67,9 +66,5 @@ class VideoSegmentWriter {
   EncoderInfo encoder_;
   bool finalized_ = false;
 };
-
-// Bitrate heuristic for screen content: 0.1 bits per pixel per frame,
-// clamped to 2-40 Mbps (about 12.4 Mbps at 1080p/60).
-unsigned default_bitrate(FrameSize size, std::int64_t fps_numerator, std::int64_t fps_denominator);
 
 }  // namespace usee::recorder_host

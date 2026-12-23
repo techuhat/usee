@@ -19,11 +19,11 @@ add_library(recorder_host_core STATIC
   src/capture/d3d_context.cpp
   src/capture/display_capture.cpp
   src/capture/displays.cpp
-  src/capture/gpu_scaler.cpp
   src/capture/synthetic_source.cpp
   src/capture/windows.cpp
   src/encode/aac_encoder.cpp
   src/encode/audio_segment_writer.cpp
+  src/encode/picture_converter.cpp
   src/encode/sample_pool.cpp
   src/encode/video_segment_writer.cpp
   src/host_server.cpp
@@ -50,7 +50,27 @@ add_library(recorder_host_core STATIC
   src/util/utf.cpp
 )
 
-target_include_directories(recorder_host_core PUBLIC src)
+# The converter's shaders (ADR-016), as C++ arrays: an entry point of
+# picture_converter.hlsl each. fxc comes with the Windows SDK.
+find_program(FXC fxc REQUIRED)
+set(SHADER_SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/encode/picture_converter.hlsl)
+set(SHADER_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/shaders)
+file(MAKE_DIRECTORY ${SHADER_DIRECTORY})
+function(add_shader entry profile name)
+  add_custom_command(
+    OUTPUT ${SHADER_DIRECTORY}/${entry}.h
+    COMMAND ${FXC} /nologo /WX /O3 /T ${profile} /E ${entry} /Vn ${name}
+            /Fh ${SHADER_DIRECTORY}/${entry}.h ${SHADER_SOURCE}
+    DEPENDS ${SHADER_SOURCE}
+    VERBATIM)
+  target_sources(recorder_host_core PRIVATE ${SHADER_DIRECTORY}/${entry}.h)
+endfunction()
+add_shader(cover vs_4_0 kCoverShader)
+add_shader(average ps_4_0 kAverageShader)
+add_shader(luma ps_4_0 kLumaShader)
+add_shader(chroma ps_4_0 kChromaShader)
+
+target_include_directories(recorder_host_core PUBLIC src PRIVATE ${SHADER_DIRECTORY})
 target_compile_definitions(recorder_host_core PUBLIC
   UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 WINVER=0x0A00)
 target_compile_options(recorder_host_core PUBLIC
@@ -69,6 +89,7 @@ add_executable(recorder-host-tests
   tests/audio_tests.cpp
   tests/input_tests.cpp
   tests/media_tests.cpp
+  tests/picture_tests.cpp
   tests/protocol_tests.cpp
   tests/session_tests.cpp
 )

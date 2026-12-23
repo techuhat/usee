@@ -25,12 +25,15 @@ test.skip(
   'Export needs the native recorder host and the FFmpeg runtime (npm run build:ffmpeg).',
 );
 
-test('an export shows the recording’s colours, a saturated yellow included', async () => {
-  test.setTimeout(240_000);
+/**
+ * Records `source`, exports it and compares three places of both, half a second in, as the editor
+ * plays them. Gives the recording's yellow box as it shows.
+ */
+async function exportKeepsColours(source: 'display' | 'window'): Promise<readonly number[]> {
   const launched = await launchDesktopApp();
   try {
     const page = await launched.app.firstWindow();
-    await recordSynthetic(page, { seconds: 2, withTone: false });
+    await recordSynthetic(page, { seconds: 2, withTone: false, source });
     // No zoom: the export is the recording scaled to 1080p, so places line up.
     await page.getByRole('tab', { name: '3D camera' }).click();
     await page.getByLabel('Zoom in on clicks').uncheck();
@@ -111,8 +114,23 @@ test('an export shows the recording’s colours, a saturated yellow included', a
         expect(Math.abs((played[channel] ?? 0) - level)).toBeLessThanOrEqual(3);
       });
     }
-    expect(samples['box']?.recording[0]).toBeGreaterThan(200);
+    return samples['box']?.recording ?? [];
   } finally {
     await launched.close();
   }
-});
+}
+
+for (const [source, what] of [
+  ['display', 'a screen'],
+  // Fewer than 720 lines, which a player takes for BT.601 unless the file says otherwise.
+  ['window', 'a small window'],
+] as const) {
+  test(`an export of ${what} shows the recording’s colours, a saturated yellow included`, async () => {
+    test.setTimeout(240_000);
+    const box = await exportKeepsColours(source);
+    // The yellow the synthetic source draws (synthetic_source.cpp), in the recording itself.
+    [242, 191, 51].forEach((level, channel) => {
+      expect(Math.abs((box[channel] ?? 0) - level)).toBeLessThanOrEqual(3);
+    });
+  });
+}

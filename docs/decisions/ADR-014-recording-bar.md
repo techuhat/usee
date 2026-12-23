@@ -41,7 +41,7 @@ As a result segments still tile the clock, audio still ends with the video, and 
 
 ### Screenshots
 
-A screenshot is the newest frame as the recording has it: the same crop for a region or a window, and the same size as the video. Recordings are scaled to fit 1920 × 1080, so a screenshot is never larger than that. It is a PNG without alpha.
+A screenshot is the newest frame as the recording has it: the same crop for a region or a window. It is a PNG without alpha. Until ADR-016 it had the size of the video, which is scaled to fit 1920 × 1080; since then it has a pixel for each of the screen's.
 
 - It comes from the frame the host already holds, so it needs no second capture and costs the recording nothing. Capture goes on during a pause, so a screenshot taken then shows the screen as it is at that moment.
 - The host writes `screenshot-00000.png`, `screenshot-00001.png` and so on into the session directory, its only place to write. Main checks the name against its pattern and moves the file at once to `Pictures\usee` as `usee screenshot 2026-12-10 14-30-05.png`, the local date and time. A name already taken gets " (2)" and so on; nothing is ever overwritten.
@@ -68,7 +68,7 @@ Three IPC channels without parameters, `desktop.recording.pause`, `desktop.recor
 
 ## Benchmark and maintenance
 
-- A screenshot is one GPU copy of the latest frame into a staging texture, then a PNG encode on the host's request thread. The D3D11 context is multithread-protected, so the encoder waits at most for the copy and the map.
+- A screenshot is one GPU copy of the latest frame into a staging texture, then a PNG encode on the host's request thread, 0.4 s for a 4K screen on the development machine. The D3D11 context is multithread-protected, so the encoder waits at most for the copy and the map.
 - Pause adds a lookup under a mutex per frame, audio packet and pointer event.
 - Telling usee's controls apart costs one hit test of the window under the pointer per poll, 120 a second. Windows answers it without sending a message to another thread's window, so a hung app cannot hold the pointer up.
 

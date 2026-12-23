@@ -9,17 +9,17 @@
 
 namespace usee::recorder_host {
 
-// Windows Graphics Capture of one monitor or one window (ADR-009). Frames
+// Windows Graphics Capture of one monitor or one window (ADR-009). Pictures
 // arrive on a free-threaded frame pool, so the callback runs off any UI
 // thread; it must stay short. Windows shows its capture border while
 // recording; the host never bypasses it.
 class DisplayCapture final : public FrameSource {
  public:
   DisplayCapture(const D3DContext& d3d, HMONITOR monitor, bool include_cursor,
-                 FrameCallback on_frame, SourceLostCallback on_lost);
+                 PictureCallback on_picture, SourceLostCallback on_lost);
   // A window as Windows composes it, its frame included. Windows refuses some
   // windows (protected content); that is `capture.source-unavailable`.
-  DisplayCapture(const D3DContext& d3d, HWND window, bool include_cursor, FrameCallback on_frame,
+  DisplayCapture(const D3DContext& d3d, HWND window, bool include_cursor, PictureCallback on_picture,
                  SourceLostCallback on_lost);
   ~DisplayCapture() override;
 
@@ -42,7 +42,7 @@ class DisplayCapture final : public FrameSource {
   winrt::Windows::Graphics::Capture::GraphicsCaptureItem::Closed_revoker closed_;
   winrt::Windows::Graphics::SizeInt32 pool_size_{};
   FrameSize size_{};
-  FrameCallback on_frame_;
+  PictureCallback on_picture_;
   SourceLostCallback on_lost_;
   std::atomic<bool> stopped_{false};
 };

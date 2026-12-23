@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <atomic>
 #include <thread>
 
@@ -18,7 +19,7 @@ class SyntheticSource final : public FrameSource {
   static constexpr unsigned kWidth = 1280;
   static constexpr unsigned kHeight = 720;
 
-  SyntheticSource(const D3DContext& d3d, FrameCallback on_frame,
+  SyntheticSource(const D3DContext& d3d, PictureCallback on_picture,
                   FrameSize size = {kWidth, kHeight});
   ~SyntheticSource() override;
 
@@ -27,13 +28,18 @@ class SyntheticSource final : public FrameSource {
   void stop() noexcept override;
 
  private:
+  // One texture to draw into while no picture of it is kept.
+  struct Canvas {
+    winrt::com_ptr<ID3D11Texture2D> texture;
+    winrt::com_ptr<ID3D11RenderTargetView> target;
+  };
+
   void run();
 
   winrt::com_ptr<ID3D11Device> device_;
   winrt::com_ptr<ID3D11DeviceContext1> context_;
-  winrt::com_ptr<ID3D11Texture2D> texture_;
-  winrt::com_ptr<ID3D11RenderTargetView> target_;
-  FrameCallback on_frame_;
+  std::array<std::shared_ptr<Canvas>, 3> canvases_;
+  PictureCallback on_picture_;
   FrameSize size_;
   std::int64_t origin_hns_ = 0;
   std::atomic<bool> running_{false};

@@ -27,24 +27,56 @@ winrt::com_ptr<IMFMediaType> video_type(const GUID& subtype, const VideoFormat& 
                  "encoding.media-type-failed");
   check_encoding(MFSetAttributeRatio(type.get(), MF_MT_PIXEL_ASPECT_RATIO, 1, 1),
                  "encoding.media-type-failed");
+  // The colours PictureConverter draws. The file repeats them; a player that is
+  // told nothing takes a picture of fewer than 720 lines for BT.601 (ADR-016).
+  const std::pair<GUID, UINT32> colours[] = {
+      {MF_MT_VIDEO_PRIMARIES, MFVideoPrimaries_BT709},
+      {MF_MT_TRANSFER_FUNCTION, MFVideoTransFunc_709},
+      {MF_MT_YUV_MATRIX, MFVideoTransferMatrix_BT709},
+      {MF_MT_VIDEO_NOMINAL_RANGE, MFNominalRange_16_235},
+  };
+  for (const auto& [key, value] : colours) {
+    check_encoding(type->SetUINT32(key, value), "encoding.media-type-failed");
+  }
   return type;
 }
 
-void set_codec_value(ICodecAPI* codec, const GUID& property, UINT32 value) {
-  VARIANT variant{};
-  variant.vt = VT_UI4;
-  variant.ulVal = value;
-  // Optional tuning; encoders that do not support a property keep their default.
-  codec->SetValue(&property, &variant);
+// How coarsely the encoder may round, on H.264's own scale, which means the
+// same to every encoder. At 18 the eye cannot tell text from the original.
+constexpr UINT64 kQuantization = 18;
+
+// What the encoder is set up with. An encoder that does not know a setting
+// keeps its default.
+winrt::com_ptr<IMFAttributes> encoder_settings(const VideoFormat& format) {
+  winrt::com_ptr<IMFAttributes> settings;
+  check_encoding(MFCreateAttributes(settings.put(), 4), "encoding.writer-failed");
+  // Every picture as good as the first, whatever it takes. An encoder that
+  // keeps to a bitrate shows each new page blurred, and pads a still one with
+  // bytes that say nothing (ADR-016).
+  check_encoding(settings->SetUINT32(CODECAPI_AVEncCommonRateControlMode,
+                                     eAVEncCommonRateControlMode_Quality),
+                 "encoding.writer-failed");
+  check_encoding(settings->SetUINT64(CODECAPI_AVEncVideoEncodeQP, kQuantization),
+                 "encoding.writer-failed");
+  check_encoding(settings->SetUINT32(CODECAPI_AVEncMPVGOPSize, format.gop_frames),
+                 "encoding.writer-failed");
+  // No picture is coded after a later one: with such pictures the file shows
+  // everything a frame late.
+  check_encoding(settings->SetUINT32(CODECAPI_AVEncMPVDefaultBPictureCount, 0),
+                 "encoding.writer-failed");
+  return settings;
+}
+
+// Encoders ask for a bitrate, though one that keeps to a quality ignores it:
+// 0.1 bits a pixel, about 12.4 Mbps at 1080p and 60 fps.
+unsigned nominal_bitrate(const VideoFormat& format) {
+  const double fps =
+      static_cast<double>(format.fps_numerator) / static_cast<double>(format.fps_denominator);
+  const double bits = static_cast<double>(format.size.width) * format.size.height * fps * 0.1;
+  return static_cast<unsigned>(std::clamp(bits, 2'000'000.0, 40'000'000.0));
 }
 
 }  // namespace
-
-unsigned default_bitrate(FrameSize size, std::int64_t fps_numerator, std::int64_t fps_denominator) {
-  const double fps = static_cast<double>(fps_numerator) / static_cast<double>(fps_denominator);
-  const double bits = static_cast<double>(size.width) * size.height * fps * 0.1;
-  return static_cast<unsigned>(std::clamp(bits, 2'000'000.0, 40'000'000.0));
-}
 
 VideoSegmentWriter::VideoSegmentWriter(const std::filesystem::path& path,
                                        const VideoFormat& format, const D3DContext& d3d,
@@ -66,23 +98,19 @@ VideoSegmentWriter::VideoSegmentWriter(const std::filesystem::path& path,
            ErrorCategory::storage, "storage.segment-create-failed");
 
   auto output = video_type(MFVideoFormat_H264, format);
-  check_encoding(output->SetUINT32(MF_MT_AVG_BITRATE, format.bitrate), "encoding.media-type-failed");
+  check_encoding(output->SetUINT32(MF_MT_AVG_BITRATE, nominal_bitrate(format)),
+                 "encoding.media-type-failed");
   check_encoding(output->SetUINT32(MF_MT_MPEG2_PROFILE, eAVEncH264VProfile_High),
                  "encoding.media-type-failed");
   check_encoding(writer_->AddStream(output.get(), &stream_), "encoding.encoder-unavailable");
 
-  // BGRA8 is RGB32 in Media Foundation terms; a positive stride means top-down rows.
-  auto input = video_type(MFVideoFormat_RGB32, format);
-  check_encoding(input->SetUINT32(MF_MT_DEFAULT_STRIDE, format.size.width * 4),
+  // The encoder's own format, so the sink writer adds no converter, which would
+  // also squeeze the pictures into a constant frame rate.
+  auto input = video_type(MFVideoFormat_NV12, format);
+  check_encoding(input->SetUINT32(MF_MT_DEFAULT_STRIDE, format.size.width),
                  "encoding.media-type-failed");
-  check_encoding(writer_->SetInputMediaType(stream_, input.get(), nullptr),
+  check_encoding(writer_->SetInputMediaType(stream_, input.get(), encoder_settings(format).get()),
                  "encoding.encoder-unavailable");
-
-  winrt::com_ptr<ICodecAPI> codec;
-  if (SUCCEEDED(writer_->GetServiceForStream(stream_, GUID_NULL, __uuidof(ICodecAPI),
-                                             codec.put_void()))) {
-    set_codec_value(codec.get(), CODECAPI_AVEncMPVGOPSize, format.gop_frames);
-  }
 
   check_encoding(writer_->BeginWriting(), "encoding.encoder-unavailable");
   detect_encoder();
@@ -93,7 +121,7 @@ VideoSegmentWriter::VideoSegmentWriter(const std::filesystem::path& path,
     description.Height = format.size.height;
     description.MipLevels = 1;
     description.ArraySize = 1;
-    description.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+    description.Format = DXGI_FORMAT_NV12;
     description.SampleDesc.Count = 1;
     description.Usage = D3D11_USAGE_STAGING;
     description.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
@@ -161,8 +189,10 @@ void VideoSegmentWriter::write_cpu(ID3D11Texture2D* texture, std::int64_t time_h
   check_hr(context_->Map(staging_.get(), 0, D3D11_MAP_READ, 0, &mapped), ErrorCategory::capture,
            "capture.readback-failed");
 
-  const DWORD row_bytes = format_.size.width * 4;
-  const DWORD total_bytes = row_bytes * format_.size.height;
+  // The luma rows, then the chroma rows, which are half as many.
+  const DWORD row_bytes = format_.size.width;
+  const DWORD rows = format_.size.height * 3 / 2;
+  const DWORD total_bytes = row_bytes * rows;
   winrt::com_ptr<IMFMediaBuffer> buffer;
   HRESULT hr = MFCreateMemoryBuffer(total_bytes, buffer.put());
   BYTE* destination = nullptr;
@@ -172,7 +202,7 @@ void VideoSegmentWriter::write_cpu(ID3D11Texture2D* texture, std::int64_t time_h
   if (SUCCEEDED(hr)) {
     hr = MFCopyImage(destination, static_cast<LONG>(row_bytes),
                      static_cast<const BYTE*>(mapped.pData), static_cast<LONG>(mapped.RowPitch),
-                     row_bytes, format_.size.height);
+                     row_bytes, rows);
     buffer->Unlock();
   }
   context_->Unmap(staging_.get(), 0);

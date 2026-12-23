@@ -17,11 +17,16 @@ Notable changes to usee are listed here. The format follows [Keep a Changelog](h
 - Eleven plain backgrounds, from chalk to black, replace the gradient presets. A plain colour can still run into a second one of your choice, and projects you have keep their background. New projects start on black instead of navy.
 - The cursor and the annotations offer the same six colours. A cursor keeps the colour it has.
 - The pictures in your list of recordings are twice as sharp, for recordings made from now on.
+- A recording takes the space its picture needs. A page of text takes about a tenth of what it did, and less still while nothing on it moves; a game or a film can take more, so that it stays sharp.
+- A screenshot taken while recording has the screen's own resolution, also where the recording is smaller.
 - Opening a project saves it in a new format, version 12, which usee 0.1.3 and older cannot open.
 - usee now runs on Electron 45.8.2, up from 45.3.4, with the security fixes Chromium and V8 have had since.
 
 ### Fixed
 
+- Text in recordings is black, white or grey again where it is so on the screen. Its edges used to turn blue or yellow, and thin strokes of a screen larger than 1080p broke when it was recorded at 1080p.
+- A new page is sharp in its first picture. It used to start blurred and sharpen over the next ones.
+- A recording of a small window keeps its colours: the file now says which it holds, where players had to guess.
 - Exporting a recording that this computer cannot decode in order, only seek through, no longer fails now and then with "A video frame could not be rendered", and no longer shows some frames late.
 
 ## [0.1.3] - 2026-12-11

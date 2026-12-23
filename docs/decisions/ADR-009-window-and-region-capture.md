@@ -16,7 +16,7 @@ A recording has one picture source:
 
 - **Display**: as today.
 - **Window**: one top-level window, captured with WGC's `CreateForWindow`. The picture is the window as Windows composes it, its frame included.
-- **Region**: a rectangle of one display, in that display's pixels: the display is captured with WGC as today and each frame's rectangle is copied on the GPU before scaling and encoding. The rectangle is drawn by the user on an overlay over that display; it is at least 64 x 64 pixels, and main gives it even sides so H.264 encodes it unscaled.
+- **Region**: a rectangle of one display, in that display's pixels: the display is captured with WGC as today and each frame's rectangle is copied on the GPU before scaling and encoding (since ADR-016 the converter reads only that rectangle, without a copy). The rectangle is drawn by the user on an overlay over that display; it is at least 64 x 64 pixels, and main gives it even sides so H.264 encodes it unscaled.
 
 The output size is fixed when a recording starts, from the window's or the region's size (scaled down to the encoder's limit, as a display is). A window resized while it is recorded keeps that size: the part that overlaps is copied, as a display that changes resolution is today. A window that closes ends the recording with `capture.source-closed`; what was recorded is kept.
 

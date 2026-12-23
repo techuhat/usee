@@ -30,7 +30,9 @@ Reference machine: AMD Ryzen 3 3250U (2 cores, 4 threads), Radeon Vega 3 integra
 
 Native 4K at 60 fps is beyond this hardware, so the host scales any display larger than 1920×1080 down on the GPU's video engine before encoding. That is the explicit fallback the 1440p/4K gate requires. Memory stayed flat in both runs: the overload policy drops late ticks instead of queueing them. A 10-second run with the microphone kept audio and video within 70 ms of each other, with no discontinuities.
 
-Open: the hardware encoder averaged about 25 Mbps against a 12.4 Mbps target, so rate control needs tuning; the 30-minute soak and A/V drift runs are still to do.
+Since 2026-12-23 the host scales with shaders of its own in place of the video engine, and the encoder keeps to a quality instead of a bitrate: it had averaged about 25 Mbps against a 12.4 Mbps target, more than half of it padding on a still page (ADR-016). On the same machine a page of text now takes about 1 Mbps while it stands still, 3.3 Mbps while it scrolls and 10.8 Mbps for a film-like picture, all at 1080p and 60 fps, and converting and encoding run at about 110 pictures a second.
+
+Open: the 30-minute soak and A/V drift runs are still to do.
 
 ## Design choices that protect performance
 

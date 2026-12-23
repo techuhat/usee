@@ -8,9 +8,9 @@ Implemented in Phase 1:
 
 - Windows Graphics Capture of one display through D3D11, at a constant 30 or 60 fps.
 - WASAPI microphone capture on the same QPC session clock.
-- H.264 (Media Foundation, hardware with a software fallback) and AAC in self-contained segments.
+- Colour conversion and scaling with its own pixel shaders, H.264 at a constant quality (Media Foundation, hardware with a software fallback; ADR-016) and AAC in self-contained segments.
 - A journal flushed per record, and segments hashed with SHA-256, for crash recovery.
-- Bounded memory under load: one buffered frame and a fixed GPU texture pool; late ticks are dropped and counted.
+- Bounded memory under load: one held picture and fixed GPU texture pools; late ticks are dropped and counted.
 - A synthetic test-pattern source, so automated tests never capture the real screen.
 
 Planned: window capture and GPU region crop, system-audio loopback, pointer and click tracking, synchronized pause.
@@ -33,7 +33,7 @@ src/ipc/                      named-pipe server (DACL, first instance, overlappe
 src/protocol/                 framing, JSON helpers, message envelopes
 src/capture/                  D3D11 device, display enumeration, WGC capture, synthetic source
 src/audio/                    WASAPI microphone capture and endpoint enumeration
-src/encode/                   H.264 and AAC segment writers, GPU sample pool
+src/encode/                   colour conversion and scaling, H.264 and AAC segment writers, GPU sample pool
 src/session/                  recording session, frame store, journal, media clock, worker queue
 src/util/                     errors, launch configuration, logging, SHA-256, UTF-8
 tests/                        unit tests (no third-party framework)
@@ -48,4 +48,4 @@ npm run build:native             # Release build plus unit tests
 node scripts/build-native.mjs --debug --no-tests
 ```
 
-The script finds Visual Studio with `vswhere`, enters its developer environment, and uses the CMake and Ninja bundled with it. The executable is `build/release/recorder-host.exe`, built with the static CRT and `/W4 /WX`. With the host built, `npm test` also runs the integration tests that drive it.
+The script finds Visual Studio with `vswhere`, enters its developer environment, and uses the CMake and Ninja bundled with it. The build compiles the shaders with `fxc` from the Windows SDK. The executable, which holds them, is `build/release/recorder-host.exe`, built with the static CRT and `/W4 /WX`. With the host built, `npm test` also runs the integration tests that drive it.
