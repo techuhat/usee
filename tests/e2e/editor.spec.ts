@@ -85,6 +85,10 @@ test('edits a recording, saves the edit and opens it again', async () => {
       'src',
       /^data:image\/jpeg;base64,/,
     );
+    // All of it fits the window, the recordings too: Home has nothing to scroll.
+    const toScroll = () =>
+      page.locator('.page').evaluate((element) => element.scrollHeight - element.clientHeight);
+    await expect.poll(toScroll).toBe(0);
     await page.getByRole('button', { name: 'Open' }).first().click();
     await expect(clips).toHaveCount(1);
 

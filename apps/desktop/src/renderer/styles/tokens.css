@@ -99,7 +99,7 @@
    * One width for every page, so nothing jumps from one to the next: as wide as
    * lets the whole of Home fit the window's height (styles/home.css).
    */
-  --page-width: clamp(54rem, calc((100dvh - 6.25rem) / 0.703), 88rem);
+  --page-width: clamp(54rem, calc((100dvh - 6.625rem) / 0.703), 88rem);
 
   --quick: 140ms ease-out;
   --settle: 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
