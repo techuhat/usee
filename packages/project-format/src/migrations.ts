@@ -243,9 +243,10 @@ const allowAnnotations: ProjectMigration = {
 };
 
 /**
- * v11 → v12 (Phase 8): a project may hold images, and an image background
- * may be blurred (ADR-015). Existing assets and backgrounds remain valid; the
- * version makes an older build refuse a project with an asset it cannot read.
+ * v11 → v12 (Phase 8): a project may hold images, an image background may be
+ * blurred (ADR-015), and the cursor may have a highlight. What a project had
+ * remains valid; the version makes an older build refuse a project with an
+ * asset it cannot read.
  */
 const allowImages: ProjectMigration = {
   fromVersion: 11,

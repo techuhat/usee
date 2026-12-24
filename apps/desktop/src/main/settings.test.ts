@@ -46,7 +46,16 @@ describe('the settings manager', () => {
     expect(projectLooksFrom(settings.current())).toEqual({
       autoZoom: { enabled: true, scale: 2, disabled: [] },
       canvas: DEFAULT_APP_SETTINGS.newProjects.canvas,
+      cursor: { visible: true, size: 1.5, smoothing: 0.5, clickEffect: 'ripple' },
     });
+  });
+
+  it('highlights the cursor of new recordings once it is asked to', async () => {
+    const settings = await load();
+    const highlight = { shape: 'line', color: '#ffe14d', size: 1 } as const;
+    await settings.update({ newProjects: { ...DEFAULT_APP_SETTINGS.newProjects, highlight } });
+    const { cursor } = projectLooksFrom((await load()).current());
+    expect(cursor.highlight).toEqual(highlight);
   });
 
   it('saves a change and reads it back on the next start', async () => {

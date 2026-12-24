@@ -22,6 +22,7 @@ import {
   type AutoZoomSettings,
   type CanvasStyle,
   type Clip,
+  type CursorSettings,
   type EventAsset,
   type MediaAsset,
   type RecordingSource,
@@ -73,6 +74,7 @@ export interface RecordingProjectInput {
 export interface RecordingProjectLooks {
   readonly autoZoom: AutoZoomSettings;
   readonly canvas: CanvasStyle;
+  readonly cursor: CursorSettings;
 }
 
 function recordingSource(input: RecordingProjectInput): RecordingSource {
@@ -152,7 +154,7 @@ export function createRecordingProject(input: RecordingProjectInput): ProjectMan
         defaultFrameRate: input.frameRate,
         previewQuality: 'full',
         colorSpace: 'sdr',
-        cursor: DEFAULT_CURSOR_SETTINGS,
+        cursor: input.looks?.cursor ?? DEFAULT_CURSOR_SETTINGS,
         autoZoom: input.looks?.autoZoom ?? DEFAULT_AUTO_ZOOM_SETTINGS,
         canvas: input.looks?.canvas ?? DEFAULT_CANVAS_STYLE,
       },

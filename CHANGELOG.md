@@ -7,6 +7,7 @@ Notable changes to usee are listed here. The format follows [Keep a Changelog](h
 ### Added
 
 - An image behind the recording: choose a PNG, JPEG or WebP picture in the Canvas panel and show it sharp or blurred. The project keeps its own copy, so you can move or delete the file.
+- A highlight at the cursor, so that viewers see where it is: a circle around it, or a line across the picture to read along, in a highlighter's colours. With the spotlight on, the line dims everything above and below it. Choose it for one recording in the Cursor panel, or for every new one on Home or in Settings.
 - A light theme. Home, Recordings, Settings and the welcome tour are light or dark as Windows is; the editor stays dark, the better to judge a picture in.
 - Home shows how your next recording will look, and moves as you switch on zooming or 3D motion.
 

@@ -197,16 +197,24 @@ describe('createRecordingProject', () => {
         cornerRadius: 0.03,
         shadow: { opacity: 0.45, blur: 0.04, offsetY: 0.01 },
       },
+      cursor: {
+        visible: true,
+        size: 1.5,
+        smoothing: 0.5,
+        clickEffect: 'ripple',
+        highlight: { shape: 'line', color: '#ffe14d', size: 1 },
+      },
     } as const;
     const styled = createRecordingProject({ ...input, looks });
-    expect(styled.project.settings.autoZoom).toEqual(looks.autoZoom);
-    expect(styled.project.settings.canvas).toEqual(looks.canvas);
+    expect(styled.project.settings).toMatchObject(looks);
+    // All of it is in the file.
     const encoded = encodeManifest(styled);
-    expect(encoded.ok).toBe(true);
+    expect(encoded.ok && decodeManifest(encoded.value)).toEqual({ ok: true, value: styled });
 
     const plain = createRecordingProject(input).project.settings;
     expect(plain.autoZoom).toEqual({ enabled: true, scale: 2, disabled: [] });
     expect(plain.canvas.padding).toBe(0);
+    expect(plain.cursor.highlight).toBeUndefined();
   });
 
   it('round-trips through the v1 codec', () => {

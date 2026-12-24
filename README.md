@@ -51,7 +51,7 @@ You can also get the installer from the [latest release](https://github.com/tech
     </td>
     <td valign="top">
       <b>🖱️ Smooth cursor</b><br>
-      Smooth movement that stays on the real pointer, in the size and colour you choose, with a click effect (ripple, pulse, ring or bounce) and a spotlight.
+      Smooth movement that stays on the real pointer, in the size and colour you choose, with a click effect (ripple, pulse, ring or bounce) and a spotlight. A highlight shows viewers where it is: a circle, or a line to read along.
     </td>
   </tr>
   <tr>

@@ -96,31 +96,59 @@
 /* --- Its looks ---------------------------------------------------------------------- */
 
 .look-choices {
+  container: looks / inline-size;
   display: grid;
   gap: 0.625rem;
   padding: 0 0.25rem;
 }
 
-.look-papers,
-.look-motion {
-  display: flex;
+.look-papers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4rem;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 2rem;
+  gap: 1rem;
 }
 
-.look-motion {
-  flex-wrap: wrap;
+/* One line in any window: the backgrounds give way before the line does. */
+.look-papers .swatches {
+  display: grid;
+  grid-auto-columns: minmax(0, 2.125rem);
+  grid-auto-flow: column;
+}
+
+.look-papers .swatch {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
 }
 
 .look-papers .note {
   color: var(--ink);
   font: var(--type-label);
+  text-align: right;
   white-space: nowrap;
 }
 
+/* Where they have little room, as in the tour, its name leaves its own to the backgrounds. */
+@container looks (max-width: 29rem) {
+  .look-papers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .look-papers .note {
+    display: none;
+  }
+}
+
+/* The switches stand side by side where both fit, otherwise one under the other. */
+.look-motion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 2rem;
+}
+
 .look-motion .switch {
-  flex: 1;
+  flex: 1 0 auto;
 }
 
 /* --- What it is set up with ------------------------------------------------------------ */

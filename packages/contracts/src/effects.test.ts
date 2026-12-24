@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { effectSchema } from './effects';
+import { cursorSettingsSchema, effectSchema } from './effects';
 
 function zoomWithPose(value: unknown) {
   return {
@@ -42,5 +42,21 @@ describe('effect schema', () => {
     expect(accepts({ anchor, scale: 1.5 }, { lens: 75 })).toBe(false);
     expect(accepts({ anchor, scale: 1.5 }, {}, { hold: true })).toBe(true);
     expect(accepts({ anchor, scale: 1.5 }, {}, { hold: 'yes' })).toBe(false);
+  });
+});
+
+describe('cursor settings schema', () => {
+  it('keeps a highlight of a known shape, colour and size, and may have none', () => {
+    const cursor = { visible: true, size: 1.5, smoothing: 0.5, clickEffect: 'ripple' };
+    expect(cursorSettingsSchema.parse(cursor)).toEqual(cursor);
+    const highlight = { shape: 'circle', color: '#ffe14d', size: 1 };
+    for (const right of [highlight, { ...highlight, shape: 'line', size: 3 }]) {
+      const marked = { ...cursor, highlight: right };
+      expect(cursorSettingsSchema.parse(marked)).toEqual(marked);
+    }
+    for (const wrong of [{ shape: 'square' }, { color: 'yellow' }, { size: 0.4 }, { size: 3.1 }]) {
+      const marked = { ...cursor, highlight: { ...highlight, ...wrong } };
+      expect(cursorSettingsSchema.safeParse(marked).success).toBe(false);
+    }
   });
 });

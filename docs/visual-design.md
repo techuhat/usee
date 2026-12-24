@@ -25,7 +25,7 @@ usee shows other people's pictures. A room for judging pictures is grey, so that
 
 `editor/backgrounds.ts` lists what can go behind a recording: its own picture, blurred, and eleven plain papers from Chalk to Black. No preset starts as a gradient. A plain colour can take a second one, which starts a third darker than the first, so it falls off as a lit paper does. A new project starts on Black (`#101010`), which shows only once the picture has room around it. A project made before v0.1.4 keeps the background it had.
 
-What people draw on a recording has its own palette, `MARK_COLOURS` in `editor/controls.tsx`: six colours that stay visible over any picture, the same for the cursor and for annotations.
+What people draw on a recording has its own palette, `MARK_COLOURS` in `editor/controls.tsx`: six colours that stay visible over any picture, the same for the cursor and for annotations. The cursor's highlight has five of its own (`editor/highlights.tsx`), a highlighter pen's, pale enough to read words through.
 
 ## Where things are
 

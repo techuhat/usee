@@ -38,6 +38,7 @@ export type {
   BlurRegion,
   BoxAnnotation,
   ClickEffect,
+  CursorHighlight,
   CursorSettings,
   CustomEffect,
   Effect,

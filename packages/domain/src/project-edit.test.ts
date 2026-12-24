@@ -15,7 +15,7 @@ import {
 
 import { DEFAULT_AUTO_ZOOM_SETTINGS } from './analysis';
 import { DEFAULT_CANVAS_STYLE } from './canvas';
-import { DEFAULT_CURSOR_SETTINGS, type ZoomEffect } from './effects';
+import { DEFAULT_CURSOR_SETTINGS, type CursorSettings, type ZoomEffect } from './effects';
 import type { Project } from './project';
 import { applyProjectCommand } from './project-edit';
 
@@ -354,5 +354,38 @@ describe('cursor look', () => {
       context,
     );
     expect(tinted.ok && tinted.value.settings.cursor.color).toBe('#ff3366');
+  });
+
+  it('highlights the cursor, changes the highlight a part at a time, and takes it away', () => {
+    const { cursor } = project.settings;
+    const set = (from: Project, settings: CursorSettings) => {
+      const result = applyProjectCommand(from, { type: 'set-cursor', settings }, context);
+      if (!result.ok) throw new Error(result.error);
+      return result.value;
+    };
+    const highlight = { shape: 'circle', color: '#ffe14d', size: 1 } as const;
+    const marked = set(project, { ...cursor, highlight });
+    expect(marked.settings.cursor.highlight).toEqual(highlight);
+    // The same highlight again is no edit; another shape, colour or size is.
+    expect(set(marked, { ...cursor, highlight: { ...highlight } })).toBe(marked);
+    for (const change of [{ shape: 'line' }, { color: '#7ee36b' }, { size: 2 }] as const) {
+      const changed = set(marked, { ...cursor, highlight: { ...highlight, ...change } });
+      expect(changed.settings.cursor.highlight).toEqual({ ...highlight, ...change });
+    }
+    expect(set(marked, cursor).settings.cursor).not.toHaveProperty('highlight');
+  });
+
+  it('refuses a highlight without a colour or out of its sizes', () => {
+    const { cursor } = project.settings;
+    const highlight = { shape: 'line', color: '#ffe14d', size: 1 } as const;
+    for (const wrong of [{ color: 'yellow' }, { size: 0.4 }, { size: 3.1 }, { size: Number.NaN }]) {
+      expect(
+        applyProjectCommand(
+          project,
+          { type: 'set-cursor', settings: { ...cursor, highlight: { ...highlight, ...wrong } } },
+          context,
+        ),
+      ).toEqual({ ok: false, error: 'settings-invalid' });
+    }
   });
 });

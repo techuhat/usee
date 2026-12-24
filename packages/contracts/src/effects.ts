@@ -141,6 +141,15 @@ export const effectSchema = z.discriminatedUnion('kind', [
 ]);
 export type EffectDto = z.output<typeof effectSchema>;
 
+export const cursorHighlightSchema = z
+  .object({
+    shape: z.enum(['circle', 'line']),
+    color: colourSchema,
+    size: z.number().min(0.5).max(3),
+  })
+  .readonly();
+export type CursorHighlightDto = z.output<typeof cursorHighlightSchema>;
+
 export const cursorSettingsSchema = z
   .object({
     visible: z.boolean(),
@@ -148,6 +157,7 @@ export const cursorSettingsSchema = z
     smoothing: z.number().min(0).max(1),
     clickEffect: z.enum(['none', 'ripple', 'pulse', 'ring', 'bounce']),
     color: colourSchema.exactOptional(),
+    highlight: cursorHighlightSchema.exactOptional(),
     spotlight: z.number().min(0).max(1).exactOptional(),
   })
   .readonly();

@@ -74,6 +74,7 @@ const still: FrameComposition = {
   clickEffect: 'ripple',
   cursorHeight: 0.05,
   cursorColor: '#ffffff',
+  highlight: undefined,
   spotlight: 0,
   cameraMotion: 0,
 };
@@ -525,6 +526,92 @@ describe('cursor colour, spotlight and motion blur', () => {
     const on = recordingContext(640, 360);
     drawFrame(on.context, source, SOURCE, { ...pointed, spotlight: 0.6 });
     expect(named(on.calls, 'createRadialGradient')).toHaveLength(1);
+  });
+
+  describe('the highlight', () => {
+    // The camera at 2x on a canvas 360 high: the cursor's box is 0.05 * 720 = 36 px.
+    const BOX = 36;
+    const circle = { shape: 'circle', color: '#ffe14d', size: 1 } as const;
+    const line = { ...circle, shape: 'line' } as const;
+    const at = { x: 0.6, y: 0.4, shape: 'arrow' } as const;
+    // (0.6 - 0.5) * 2 * 640 + 320 and (0.4 - 0.5) * 2 * 360 + 180.
+    const [X, Y] = [448, 108];
+    const drawn = (frame: Partial<FrameComposition>) => {
+      const { context, calls } = recordingContext(640, 360);
+      drawFrame(context, source, SOURCE, { ...pointed, cursor: at, ...frame });
+      return calls;
+    };
+
+    it('is a disc around the cursor, as large as it is asked to be', () => {
+      expectCall(named(drawn({ highlight: circle }), 'arc'), [[X, Y, 1.1 * BOX, 0, 2 * Math.PI]]);
+      expectCall(named(drawn({ highlight: { ...circle, size: 2 } }), 'arc'), [
+        [X, Y, 2.2 * BOX, 0, 2 * Math.PI],
+      ]);
+    });
+
+    it('or a line across the whole picture at the cursor’s height, its ends out of sight', () => {
+      const [rect] = named(drawn({ highlight: { ...line, size: 1.5 } }), 'rect');
+      const [left = 0, top = 0, width = 0, height = 0] = (rect?.slice(1) ?? []) as number[];
+      expect(top).toBeCloseTo(Y - (1.5 * BOX) / 2, 6);
+      expect(height).toBeCloseTo(1.5 * BOX, 6);
+      expect(left).toBeLessThan(-1);
+      expect(left + width).toBeGreaterThan(641);
+    });
+
+    it('inks a light page as a marker does, and lights up a dark one', () => {
+      const calls = drawn({ highlight: circle });
+      expect(calls).toContainEqual(['fillStyle=', '#ffe14d']);
+      const modes = named(calls, 'globalCompositeOperation=').map(([, mode]) => mode);
+      expect(modes).toEqual(expect.arrayContaining(['multiply', 'screen']));
+      // Its edge is drawn as it is, and so is all that comes after.
+      expect(modes.at(-1)).toBe('source-over');
+    });
+
+    it('lies on the picture, under annotations, clicks and the cursor', () => {
+      const calls = drawn({
+        highlight: line,
+        annotations: [
+          {
+            opacity: 1,
+            shape: {
+              kind: 'box',
+              bounds: { x: 0.1, y: 0.1, width: 0.2, height: 0.2 },
+              color: '#ff0000',
+              lineWidth: 0.01,
+            },
+          },
+        ],
+        clicks: [{ x: 0.6, y: 0.4, progress: 0.5 }],
+      });
+      const order = ['drawImage', 'rect', 'roundRect', 'arc', 'rotate'].map((name) =>
+        calls.findIndex((call) => call[0] === name),
+      );
+      expect(order).not.toContain(-1);
+      expect(order).toEqual([...order].sort((a, b) => a - b));
+    });
+
+    it('is gone with the cursor', () => {
+      const calls = drawn({ highlight: circle, cursor: undefined });
+      expect(named(calls, 'arc')).toEqual([]);
+    });
+
+    it('leaves a line in the light and the rest of the page dim, for reading along', () => {
+      const calls = drawn({ highlight: line, spotlight: 0.5 });
+      expect(named(calls, 'createRadialGradient')).toEqual([]);
+      expect(calls).toContainEqual(['fillStyle=', 'rgba(0, 0, 0, 0.325)']);
+      expectCall(named(calls, 'fillRect'), [
+        [0, 0, 640, Y - BOX / 2],
+        [0, Y + BOX / 2, 640, 360 - (Y + BOX / 2)],
+      ]);
+    });
+
+    it('never has the spotlight dim a disc', () => {
+      const calls = drawn({ highlight: { ...circle, size: 3 }, spotlight: 0.5 });
+      expectCall(named(calls, 'createRadialGradient'), [[X, Y, 3.3 * BOX, X, Y, 10.3 * BOX]]);
+      expectCall(named(drawn({ spotlight: 0.5 }), 'createRadialGradient'), [
+        [X, Y, 2 * BOX, X, Y, 9 * BOX],
+      ]);
+    });
   });
 
   it('blurs a moving camera more the faster it moves, and never a still one', () => {

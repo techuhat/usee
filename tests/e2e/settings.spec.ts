@@ -29,12 +29,15 @@ test('settings shape new recordings, and the 3D camera is one click away', async
     const nav = page.getByRole('navigation', { name: 'Main' });
     await expect(nav.getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
 
-    // Settings: a 30 fps default, 3D motion and a background for new recordings, 4K exports.
+    // Settings: a 30 fps default, 3D motion, a background and a reading line for new
+    // recordings, 4K exports.
     await nav.getByRole('button', { name: 'Settings' }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'Settings' })).toBeVisible();
     await page.getByRole('radio', { name: '30 fps', exact: true }).click();
     await page.getByLabel('3D motion toward each action').check();
     await page.getByRole('radio', { name: 'Coral', exact: true }).click();
+    await page.getByRole('radio', { name: 'Reading line', exact: true }).click();
+    await page.getByRole('radio', { name: 'Green', exact: true }).click();
     await page.getByRole('radio', { name: '4K, 30 fps', exact: true }).click();
 
     // Saved in the app-data folder, never in a project.
@@ -52,6 +55,7 @@ test('settings shape new recordings, and the 3D camera is one click away', async
           autoZoom: true,
           turn3d: 0.6,
           canvas: { padding: 0.08, background: { kind: 'solid', color: '#d9694f' } },
+          highlight: { shape: 'line', color: '#7ee36b', size: 1 },
         },
         export: { presetId: 'mp4-h264-4k30' },
       });
@@ -60,12 +64,14 @@ test('settings shape new recordings, and the 3D camera is one click away', async
     await nav.getByRole('button', { name: 'Home' }).click();
     await expect(page.getByRole('radio', { name: '30 fps', exact: true })).toBeChecked();
     await expect(page.getByLabel('3D motion toward each action')).toBeChecked();
+    await expect(page.getByRole('radio', { name: 'Reading line', exact: true })).toBeChecked();
     await recordSynthetic(page, { seconds: 2, withTone: false });
 
     const project = await openProject(page);
     expect(project.frameRate).toEqual({ numerator: 30, denominator: 1 });
     expect(project.autoZoom).toMatchObject({ enabled: true, turn3d: 0.6 });
     expect(project.canvas).toMatchObject({ padding: 0.08, cornerRadius: 0.03 });
+    expect(project.cursor.highlight).toEqual({ shape: 'line', color: '#7ee36b', size: 1 });
 
     // The 3D camera tab leads with the moves; with nothing selected, one adds a 3D zoom.
     await page.getByRole('tab', { name: '3D camera' }).click();

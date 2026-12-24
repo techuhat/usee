@@ -120,17 +120,10 @@ export function Player({
       clip.timelineStartUs,
     ]) ?? null,
   );
-  const { visible, size, smoothing, clickEffect, color, spotlight } = project.cursor;
+  const cursorJson = JSON.stringify(project.cursor);
   const cursorSettings = useMemo(
-    () => ({
-      visible,
-      size,
-      smoothing,
-      clickEffect,
-      ...(color === undefined ? {} : { color }),
-      ...(spotlight === undefined ? {} : { spotlight }),
-    }),
-    [visible, size, smoothing, clickEffect, color, spotlight],
+    () => JSON.parse(cursorJson) as ProjectSnapshot['cursor'],
+    [cursorJson],
   );
   // The generated camera layer under each asset's clips, while auto-zoom is on.
   const autoZoomJson = JSON.stringify(project.autoZoom);

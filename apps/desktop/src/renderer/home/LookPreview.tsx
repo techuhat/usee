@@ -1,6 +1,11 @@
 import { useState } from 'react';
 
-import type { CanvasStyleDto, CaptureSource, NewProjectDefaults } from '@usee/contracts';
+import type {
+  CanvasStyleDto,
+  CaptureSource,
+  CursorHighlightDto,
+  NewProjectDefaults,
+} from '@usee/contracts';
 
 import type { PointerChoice } from '../recording/pointer-choice';
 import { CLICK, Desktop, PageWindow, POINTER, VIEW_BOX } from '../shell/Desktop';
@@ -38,6 +43,30 @@ function areaOf(shape: number): { x: number; y: number; width: number; height: n
   const width = Math.min(640, 350 * shape);
   const height = width / shape;
   return { x: 470 - width / 2, y: 330 - height / 2, width, height };
+}
+
+/** How high the box around the drawn pointer is; a highlight is measured by it. */
+const POINTER_BOX = 53;
+
+/** The highlight at the drawn pointer, as the editor draws it (editor/compositor.ts). */
+function Highlight({ shape, color, size }: CursorHighlightDto) {
+  const box = POINTER_BOX * size;
+  const mark =
+    shape === 'circle' ? (
+      <circle r={box * 1.1} />
+    ) : (
+      <rect x={-CLICK.x - 4} y={-box / 2} width="1288" height={box} />
+    );
+  return (
+    <>
+      <g className="mark-ink" fill={color}>
+        {mark}
+      </g>
+      <g className="mark-edge" stroke={color}>
+        {mark}
+      </g>
+    </>
+  );
 }
 
 /**
@@ -95,7 +124,12 @@ export function LookPreview({
           )}
           {pointer !== 'hidden' && (
             <g transform={`translate(${CLICK.x} ${CLICK.y})`}>
-              {pointer === 'smooth' && <circle className="click-ring" r="30" />}
+              {pointer === 'smooth' && (
+                <>
+                  {looks.highlight !== undefined && <Highlight {...looks.highlight} />}
+                  <circle className="click-ring" r="30" />
+                </>
+              )}
               <path className="pointer" d={POINTER} transform="scale(2.5)" />
             </g>
           )}

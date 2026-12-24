@@ -9,6 +9,7 @@ import type {
 
 import { CommitSlider } from '../editor/controls';
 import { EXPORT_QUALITIES, type ExportPresetId } from '../editor/export-qualities';
+import { HighlightInks } from '../editor/highlights';
 import { EDITOR_SHORTCUTS, ShortcutList } from '../editor/shortcuts';
 import { Row, Segmented, Select, Swatches, Switch, type Choice } from '../editor/ui';
 import { messageFor } from '../messages';
@@ -16,7 +17,7 @@ import { STOP_KEYS } from '../recording/format';
 import { POINTER_CHOICES, pointerChoiceOf, pointerSettings } from '../recording/pointer-choice';
 import { FRAME_RATES } from '../recording/RecordingPanel';
 import type { RuntimeInfoState } from '../runtime/use-runtime-info';
-import { DEFAULT_TURN } from './LookChoices';
+import { DEFAULT_TURN, HighlightRow } from './LookChoices';
 import { canvasForLook, LOOK_SWATCHES, lookOf } from './looks';
 import type { SettingsStore } from './settings-store';
 
@@ -219,6 +220,18 @@ export function SettingsPage({
           disabled={!newProjects.autoZoom || newProjects.turn3d === 0}
           onCommit={(turn3d) => looks({ turn3d })}
         />
+        <HighlightRow
+          looks={newProjects}
+          onChange={(marked) => void update({ newProjects: marked })}
+        />
+        {newProjects.highlight !== undefined && (
+          <Row label="Highlight colour">
+            <HighlightInks
+              highlight={newProjects.highlight}
+              onChange={(highlight) => looks({ highlight })}
+            />
+          </Row>
+        )}
       </Group>
 
       <Group title="Automatic camera">

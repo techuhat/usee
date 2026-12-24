@@ -16,8 +16,10 @@ import {
 import {
   DEFAULT_AUTO_ZOOM_SETTINGS,
   DEFAULT_CANVAS_STYLE,
+  DEFAULT_CURSOR_SETTINGS,
   type AutoZoomSettings,
   type CanvasStyle,
+  type CursorSettings,
 } from '@usee/domain';
 
 import type { Logger } from './logging/logger';
@@ -140,11 +142,12 @@ export async function loadSettings(options: SettingsOptions): Promise<Settings> 
 export interface ProjectLooks {
   readonly autoZoom: AutoZoomSettings;
   readonly canvas: CanvasStyle;
+  readonly cursor: CursorSettings;
 }
 
 /** The looks a new recording's project starts with, from the settings. */
 export function projectLooksFrom(settings: AppSettings): ProjectLooks {
-  const { autoZoom, zoomScale, turn3d, canvas } = settings.newProjects;
+  const { autoZoom, zoomScale, turn3d, canvas, highlight } = settings.newProjects;
   return {
     autoZoom: {
       ...DEFAULT_AUTO_ZOOM_SETTINGS,
@@ -155,5 +158,6 @@ export function projectLooksFrom(settings: AppSettings): ProjectLooks {
     // Without a background a recording starts on the app's own canvas, not on the one that
     // was its default when these settings were saved.
     canvas: canvas.padding === 0 ? DEFAULT_CANVAS_STYLE : canvas,
+    cursor: { ...DEFAULT_CURSOR_SETTINGS, ...(highlight === undefined ? {} : { highlight }) },
   };
 }

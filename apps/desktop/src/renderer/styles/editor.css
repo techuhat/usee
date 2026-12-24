@@ -476,6 +476,20 @@
   border: 2.5px solid currentColor;
 }
 
+.glyph-circle,
+.glyph-line {
+  border: 1.5px solid currentColor;
+  background: color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.glyph-line {
+  width: 1.75rem;
+  height: 0.625rem;
+  margin-block: 0.1875rem;
+  border-inline: 0;
+  border-radius: 0;
+}
+
 .glyph-bounce {
   width: 0.875rem;
   border-radius: 0;

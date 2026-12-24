@@ -11,7 +11,12 @@ export type { Brand } from './brand';
 export type { CancellationToken } from './cancellation';
 export type { DesktopBridge } from './desktop-bridge';
 export { DESKTOP_BRIDGE_KEY } from './desktop-bridge';
-export type { AnnotationShapeDto, CursorSettingsDto, EffectDto } from './effects';
+export type {
+  AnnotationShapeDto,
+  CursorHighlightDto,
+  CursorSettingsDto,
+  EffectDto,
+} from './effects';
 export {
   exportFrameContextSchema,
   exportFrameRequestSchema,

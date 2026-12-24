@@ -177,8 +177,17 @@ export function cursorSettingsProblem(settings: CursorSettings): string | undefi
   if (!(settings.size >= 0.5 && settings.size <= 3)) {
     return 'cursor size must be 0.5-3';
   }
-  if (settings.color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(settings.color)) {
+  if (settings.color !== undefined && !HEX_COLOUR.test(settings.color)) {
     return 'the cursor colour is not a colour';
+  }
+  const { highlight } = settings;
+  if (highlight !== undefined) {
+    if (!HEX_COLOUR.test(highlight.color)) {
+      return 'the highlight colour is not a colour';
+    }
+    if (!(highlight.size >= 0.5 && highlight.size <= 3)) {
+      return 'highlight size must be 0.5-3';
+    }
   }
   if (settings.spotlight !== undefined && !inUnit(settings.spotlight)) {
     return 'the spotlight must be 0-1';

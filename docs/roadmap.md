@@ -39,16 +39,17 @@ Status: **Done**; **Partial**; **Next**, buildable without an open decision; **L
 
 ## Cursor
 
-| Feature                                    | Status | Notes                  |
-| ------------------------------------------ | ------ | ---------------------- |
-| Show or hide, size, colour                 | Done   |                        |
-| Smoothing that stays on the real pointer   | Done   | ADR-010                |
-| Click effects: ripple, pulse, ring, bounce | Done   |                        |
-| Spotlight around the pointer               | Done   |                        |
-| Cursor styles                              | Next   | Artwork drawn for usee |
-| Hide the cursor while it is idle           | Next   |                        |
-| Click sounds                               | Next   | Sounds made for usee   |
-| A cursor that turns with its movement      | Later  |                        |
+| Feature                                      | Status | Notes                  |
+| -------------------------------------------- | ------ | ---------------------- |
+| Show or hide, size, colour                   | Done   |                        |
+| Smoothing that stays on the real pointer     | Done   | ADR-010                |
+| Click effects: ripple, pulse, ring, bounce   | Done   |                        |
+| Spotlight around the pointer                 | Done   |                        |
+| Highlight: a circle, or a line to read along | Done   |                        |
+| Cursor styles                                | Next   | Artwork drawn for usee |
+| Hide the cursor while it is idle             | Next   |                        |
+| Click sounds                                 | Next   | Sounds made for usee   |
+| A cursor that turns with its movement        | Later  |                        |
 
 ## Canvas
 

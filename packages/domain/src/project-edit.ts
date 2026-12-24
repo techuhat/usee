@@ -74,6 +74,9 @@ function sameSettings(a: CursorSettings, b: CursorSettings): boolean {
     a.smoothing === b.smoothing &&
     a.clickEffect === b.clickEffect &&
     a.color === b.color &&
+    a.highlight?.shape === b.highlight?.shape &&
+    a.highlight?.color === b.highlight?.color &&
+    a.highlight?.size === b.highlight?.size &&
     a.spotlight === b.spotlight
   );
 }

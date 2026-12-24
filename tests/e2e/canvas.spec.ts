@@ -80,6 +80,8 @@ test('styles the output canvas: shape, background and shadow, saved and undoable
     await nudge('Motion blur');
     await nudge('Backdrop blur');
     await page.getByRole('tab', { name: 'Cursor' }).click();
+    // A line at the cursor to read along, with the rest of the picture dimmed.
+    await page.getByRole('radio', { name: 'Reading line', exact: true }).click();
     await nudge('Spotlight');
     await expect
       .poll(() =>
@@ -106,7 +108,9 @@ test('styles the output canvas: shape, background and shadow, saved and undoable
     expect(canvas.background.kind).toBe('blurred-source');
     expect(canvas.shadow.opacity).toBeGreaterThan(0);
     expect(canvas.motionBlur ?? 0).toBeGreaterThan(0);
-    expect(manifest.value.project.settings.cursor.spotlight ?? 0).toBeGreaterThan(0);
+    const { cursor } = manifest.value.project.settings;
+    expect(cursor.highlight).toEqual({ shape: 'line', color: '#ffe14d', size: 1 });
+    expect(cursor.spotlight ?? 0).toBeGreaterThan(0);
   } finally {
     await launched.close();
   }

@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { canvasStyleSchema } from './canvas';
 import { exportPresetIdSchema } from './desktop-export';
+import { cursorHighlightSchema } from './effects';
 
 /**
  * The user's preferences (docs/state-management.md, "Settings"). Main owns
@@ -46,6 +47,8 @@ export const newProjectDefaultsSchema = z
     canvas: canvasStyleSchema.refine((style) => style.background.kind !== 'image', {
       message: 'a default canvas cannot use an image background',
     }),
+    /** The mark at the cursor (docs/project-format.md); absent means none. */
+    highlight: cursorHighlightSchema.exactOptional(),
   })
   .strict()
   .readonly();

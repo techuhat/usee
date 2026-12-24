@@ -134,6 +134,19 @@ export const CLICK_EFFECTS: readonly ClickEffect[] = Object.freeze([
 ]);
 
 /**
+ * A mark at the cursor, as a highlighter pen would leave it, so that viewers
+ * see where it is: a disc around it, or a line across the whole picture at its
+ * height, to read along.
+ */
+export interface CursorHighlight {
+  readonly shape: 'circle' | 'line';
+  /** The ink, a hex colour. */
+  readonly color: string;
+  /** Size relative to the cursor as drawn, 0.5-3. */
+  readonly size: number;
+}
+
+/**
  * How the editor draws a recorded pointer, for the whole project. The cursor
  * is drawn from the raw stream, so these settings change nothing recorded.
  */
@@ -147,9 +160,12 @@ export interface CursorSettings {
   readonly clickEffect: ClickEffect;
   /** The cursor's fill, a hex colour; white when absent (since manifest v8). */
   readonly color?: string;
+  /** The mark at the cursor; none when absent (since manifest v12). */
+  readonly highlight?: CursorHighlight;
   /**
-   * How much the picture dims away from the cursor, so it stands out: 0 (or
-   * absent) is none, up to 1 the darkest (since manifest v8).
+   * How much the picture dims away from the cursor, or above and below a
+   * reading line, so it stands out: 0 (or absent) is none, up to 1 the darkest
+   * (since manifest v8).
    */
   readonly spotlight?: number;
 }

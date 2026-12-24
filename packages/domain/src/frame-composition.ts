@@ -3,7 +3,7 @@ import { activeBlursAt, type ActiveBlur } from './blur-mask';
 import { followPointer } from './camera-follow';
 import { cameraViewAt, type CameraView } from './camera-view';
 import { activeClicksAt, cursorAt, type ActiveClick, type CursorPath } from './cursor-path';
-import type { ClickEffect, CursorSettings, Effect } from './effects';
+import type { ClickEffect, CursorHighlight, CursorSettings, Effect } from './effects';
 import type { CursorShape } from './interaction';
 
 /**
@@ -60,6 +60,8 @@ export interface FrameComposition {
   readonly cursorHeight: number;
   /** The cursor's fill colour. */
   readonly cursorColor: string;
+  /** The mark at the cursor, if it has one. */
+  readonly highlight: CursorHighlight | undefined;
   /** How much the picture dims away from the cursor, 0-1. */
   readonly spotlight: number;
   /**
@@ -126,6 +128,7 @@ export function composeFrame(
       clickEffect: 'none',
       cursorHeight: 0,
       cursorColor: '#ffffff',
+      highlight: undefined,
       spotlight: 0,
       cameraMotion,
     };
@@ -145,6 +148,7 @@ export function composeFrame(
     clickEffect: settings.clickEffect,
     cursorHeight: (CURSOR_BOX_PX * path.display.dpiScale * settings.size) / path.display.height,
     cursorColor: settings.color ?? '#ffffff',
+    highlight: settings.highlight,
     spotlight: settings.spotlight ?? 0,
     cameraMotion,
   };

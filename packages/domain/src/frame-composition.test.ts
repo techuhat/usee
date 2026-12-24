@@ -193,16 +193,19 @@ describe('frame composition', () => {
   });
 });
 
-describe('cursor colour, spotlight and camera motion', () => {
-  it('draws the cursor in its colour, white unless set, with the spotlight as set', () => {
+describe('cursor colour, highlight, spotlight and camera motion', () => {
+  it('draws the cursor in its colour, white unless set, with the highlight and spotlight as set', () => {
     const plain = composeFrame([], 0.5 * SECOND, pointer);
     expect(plain.cursorColor).toBe('#ffffff');
+    expect(plain.highlight).toBeUndefined();
     expect(plain.spotlight).toBe(0);
+    const highlight = { shape: 'line', color: '#ffe14d', size: 1.5 } as const;
     const styled = composeFrame([], 0.5 * SECOND, {
       ...pointer,
-      settings: { ...pointer.settings, color: '#ff3366', spotlight: 0.6 },
+      settings: { ...pointer.settings, color: '#ff3366', highlight, spotlight: 0.6 },
     });
     expect(styled.cursorColor).toBe('#ff3366');
+    expect(styled.highlight).toEqual(highlight);
     expect(styled.spotlight).toBe(0.6);
   });
 

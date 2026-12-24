@@ -518,6 +518,11 @@ option::checkmark {
   color: var(--ink);
 }
 
+/* Side by side with its name, a choice gives each word the room it needs before sharing the rest. */
+.row > .segmented {
+  grid-auto-columns: minmax(max-content, 1fr);
+}
+
 .row > .segmented > .segment {
   min-height: 1.625rem;
   padding: 0 0.625rem;

@@ -4,6 +4,7 @@ import {
   type BlurRegion,
   type CanvasStyle,
   type ClickEffect,
+  type CursorHighlight,
   type ActiveAnnotation,
   type FrameComposition,
 } from '@usee/domain';
@@ -80,6 +81,74 @@ function drawClick(
     case 'none':
       return;
   }
+}
+
+/** How far a disc of size 1 reaches from the cursor, in cursor box heights; a line is one high. */
+const DISC_RADIUS = 1.1;
+
+/**
+ * Dims the picture away from the cursor at (`x`, `y`), so that the eye follows
+ * it: ever darker around it, or evenly above and below a reading line.
+ */
+function drawSpotlight(
+  context: RenderCanvasContext,
+  strength: number,
+  highlight: CursorHighlight | undefined,
+  x: number,
+  y: number,
+  boxPx: number,
+  area: Rect,
+): void {
+  const dark = `rgba(0, 0, 0, ${0.65 * strength})`;
+  if (highlight?.shape === 'line') {
+    const top = y - (boxPx * highlight.size) / 2;
+    const bottom = y + (boxPx * highlight.size) / 2;
+    context.fillStyle = dark;
+    context.fillRect(area.x, area.y, area.w, top - area.y);
+    context.fillRect(area.x, bottom, area.w, area.y + area.h - bottom);
+    return;
+  }
+  const clear = boxPx * Math.max(2, DISC_RADIUS * (highlight?.size ?? 0));
+  const light = context.createRadialGradient(x, y, clear, x, y, clear + boxPx * 7);
+  light.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  light.addColorStop(1, dark);
+  context.fillStyle = light;
+  context.fillRect(area.x, area.y, area.w, area.h);
+}
+
+/**
+ * Marks the cursor at (`x`, `y`) as a highlighter pen would. The ink darkens a
+ * light page around its words, which stay as black as they were, and lights up
+ * a dark one; its edge shows on both.
+ */
+function drawHighlight(
+  context: RenderCanvasContext,
+  { shape, color, size }: CursorHighlight,
+  x: number,
+  y: number,
+  boxPx: number,
+  area: Rect,
+): void {
+  context.beginPath();
+  if (shape === 'circle') {
+    context.arc(x, y, boxPx * DISC_RADIUS * size, 0, 2 * Math.PI);
+  } else {
+    // From edge to edge of the picture, its own ends out of sight.
+    context.rect(area.x - boxPx, y - (boxPx * size) / 2, area.w + 2 * boxPx, boxPx * size);
+  }
+  context.fillStyle = color;
+  context.globalCompositeOperation = 'multiply';
+  context.globalAlpha = 0.65;
+  context.fill();
+  context.globalCompositeOperation = 'screen';
+  context.globalAlpha = 0.2;
+  context.fill();
+  context.globalCompositeOperation = 'source-over';
+  context.globalAlpha = 0.85;
+  context.lineWidth = Math.max(1, boxPx * 0.06);
+  context.strokeStyle = color;
+  context.stroke();
+  context.globalAlpha = 1;
 }
 
 /**
@@ -279,9 +348,10 @@ function drawAnnotation(
 /**
  * Draws one composed frame into `area` of the canvas (the whole canvas by
  * default): the source through the camera, its blurred regions, the
- * spotlight, annotations, then click effects and the cursor. Positions in `frame` are normalized to the source,
- * so everything zooms with it. A caller that insets or rounds the picture
- * clips `area` before calling this.
+ * spotlight and the cursor's highlight, annotations, then click effects and
+ * the cursor. Positions in `frame` are normalized to the source, so everything
+ * zooms with it. A caller that insets or rounds the picture clips `area`
+ * before calling this.
  */
 export function drawFrame(
   context: RenderCanvasContext,
@@ -361,15 +431,15 @@ export function drawFrame(
   }
 
   const boxPx = frame.cursorHeight * scaleY;
-  if (frame.spotlight > 0 && frame.cursor !== undefined && boxPx > 0) {
-    // The picture dims away from the cursor, so the eye follows it.
+  if (frame.cursor !== undefined && boxPx > 0) {
     const x = frame.cursor.x * scaleX + offsetX;
     const y = frame.cursor.y * scaleY + offsetY;
-    const light = context.createRadialGradient(x, y, boxPx * 2, x, y, boxPx * 9);
-    light.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    light.addColorStop(1, `rgba(0, 0, 0, ${0.65 * frame.spotlight})`);
-    context.fillStyle = light;
-    context.fillRect(area.x, area.y, area.w, area.h);
+    if (frame.spotlight > 0) {
+      drawSpotlight(context, frame.spotlight, frame.highlight, x, y, boxPx, area);
+    }
+    if (frame.highlight !== undefined) {
+      drawHighlight(context, frame.highlight, x, y, boxPx, area);
+    }
   }
   for (const annotation of frame.annotations) {
     drawAnnotation(

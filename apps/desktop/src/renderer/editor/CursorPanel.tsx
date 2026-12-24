@@ -1,6 +1,7 @@
 import type { CursorSettingsDto } from '@usee/contracts';
 
 import { ColorField, CommitSlider, MARK_COLOURS } from './controls';
+import { highlightChoiceOf, HighlightInks, HIGHLIGHTS, withHighlight } from './highlights';
 import { Section, Segmented, Swatches, Switch, type Choice } from './ui';
 
 type ClickEffect = CursorSettingsDto['clickEffect'];
@@ -13,6 +14,12 @@ const CLICK_EFFECTS: readonly Choice<ClickEffect>[] = [
   { value: 'bounce', label: 'Bounce', icon: <span className="click-glyph glyph-bounce" /> },
 ];
 
+/** The highlights, each drawn as it looks. */
+const DRAWN_HIGHLIGHTS = HIGHLIGHTS.map((choice) => ({
+  ...choice,
+  icon: <span className={`click-glyph glyph-${choice.value}`} />,
+}));
+
 /** How the recorded cursor is drawn, for the whole project. */
 export function CursorPanel({
   settings,
@@ -24,6 +31,7 @@ export function CursorPanel({
   readonly onChange: (settings: CursorSettingsDto) => void;
 }) {
   const change = (patch: Partial<CursorSettingsDto>) => onChange({ ...settings, ...patch });
+  const { highlight } = settings;
   const color = settings.color ?? '#ffffff';
   const off = !hasPointer;
   return (
@@ -89,7 +97,39 @@ export function CursorPanel({
         />
       </Section>
 
-      <Section title="Focus">
+      <Section title="Highlight">
+        <Segmented
+          label="Highlight"
+          value={highlightChoiceOf(settings)}
+          choices={DRAWN_HIGHLIGHTS}
+          disabled={off}
+          onChange={(choice) => onChange(withHighlight(settings, choice))}
+        />
+        {highlight !== undefined && (
+          <>
+            <HighlightInks
+              highlight={highlight}
+              disabled={off}
+              onChange={(inked) => change({ highlight: inked })}
+            />
+            <ColorField
+              label="Custom"
+              value={highlight.color}
+              disabled={off}
+              onCommit={(picked) => change({ highlight: { ...highlight, color: picked } })}
+            />
+            <CommitSlider
+              label="Size"
+              value={highlight.size}
+              min={0.5}
+              max={3}
+              step={0.1}
+              format={(value) => `${value.toFixed(1)}×`}
+              disabled={off}
+              onCommit={(size) => change({ highlight: { ...highlight, size } })}
+            />
+          </>
+        )}
         <CommitSlider
           label="Spotlight"
           value={settings.spotlight ?? 0}
@@ -100,7 +140,11 @@ export function CursorPanel({
           disabled={off}
           onCommit={(spotlight) => change({ spotlight })}
         />
-        <p className="note">Dims the picture away from the cursor, so the eye follows it.</p>
+        <p className="note">
+          {highlight?.shape === 'line'
+            ? 'The spotlight dims everything above and below the line, for reading along.'
+            : 'The spotlight dims the picture away from the cursor, so the eye follows it.'}
+        </p>
       </Section>
     </div>
   );
