@@ -34,10 +34,11 @@ void SyntheticSource::stop() noexcept {
 }
 
 void SyntheticSource::run() {
-  constexpr std::int64_t kFrameHns = kHnsPerSecond / 60;
-  constexpr std::int64_t kStepHns = kHnsPerSecond / 4;
-  constexpr std::int64_t kSteps = 16;  // a lap of the box every 4 seconds
-  constexpr LONG kTile = 80;           // 16 x 9 tiles
+  constexpr std::int64_t kHertz = 60;
+  constexpr std::int64_t kStepFrames = kHertz / 4;
+  constexpr std::int64_t kStretchFrames = 2 * kHertz;  // busy, then quiet
+  constexpr std::int64_t kSteps = 16;                  // a lap of the box every 4 seconds
+  constexpr LONG kTile = 80;                           // 16 x 9 tiles
   constexpr LONG kBox = 160;
 
   std::vector<D3D11_RECT> tiles;
@@ -50,23 +51,31 @@ void SyntheticSource::run() {
   const float tile[4] = {0.16f, 0.24f, 0.45f, 1.0f};
   const float box[4] = {0.95f, 0.75f, 0.2f, 1.0f};
 
+  const winrt::handle refresh{CreateWaitableTimerExW(
+      nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS)};
+  std::int64_t shown_step = -1;
   while (running_) {
-    const std::int64_t now = qpc_now_hns();
-    const std::int64_t step = (now - origin_hns_) / kStepHns % kSteps;
-    const LONG left = static_cast<LONG>(step * (size_.width - kBox) / (kSteps - 1));
-    const D3D11_RECT rect{left, 280, left + kBox, 280 + kBox};
-
+    const std::int64_t frame = (qpc_now_hns() - origin_hns_) * kHertz / kHnsPerSecond;
+    const std::int64_t step = frame / kStepFrames;
     const auto free = std::find_if(canvases_.begin(), canvases_.end(),
                                    [](const auto& canvas) { return canvas.use_count() == 1; });
-    if (free != canvases_.end()) {
+    if (free != canvases_.end() && (frame / kStretchFrames % 2 == 0 || step != shown_step)) {
+      const LONG left = static_cast<LONG>(step % kSteps * (size_.width - kBox) / (kSteps - 1));
+      const D3D11_RECT rect{left, 280, left + kBox, 280 + kBox};
       ID3D11RenderTargetView* const target = (*free)->target.get();
       context_->ClearView(target, background, nullptr, 0);
       context_->ClearView(target, tile, tiles.data(), static_cast<UINT>(tiles.size()));
       context_->ClearView(target, box, &rect, 1);
-      on_picture_({(*free)->texture, size_, now, *free});
+      on_picture_({(*free)->texture, size_, origin_hns_ + frame_time_hns(frame, kHertz, 1), *free});
+      shown_step = step;
     }
 
-    std::this_thread::sleep_for(std::chrono::microseconds(kFrameHns / 10));
+    LARGE_INTEGER wait{};  // negative: from now, in 100 ns units
+    wait.QuadPart = std::min<std::int64_t>(
+        qpc_now_hns() - origin_hns_ - frame_time_hns(frame + 1, kHertz, 1), -1);
+    if (SetWaitableTimer(refresh.get(), &wait, 0, nullptr, nullptr, FALSE)) {
+      WaitForSingleObject(refresh.get(), INFINITE);
+    }
   }
 }
 

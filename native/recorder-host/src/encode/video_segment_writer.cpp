@@ -86,6 +86,9 @@ VideoSegmentWriter::VideoSegmentWriter(const std::filesystem::path& path,
   check_encoding(MFCreateAttributes(attributes.put(), 4), "encoding.writer-failed");
   check_encoding(attributes->SetGUID(MF_TRANSCODE_CONTAINERTYPE, MFTranscodeContainerType_MPEG4),
                  "encoding.writer-failed");
+  // Its threads' turn comes before that of the programs being recorded.
+  check_encoding(attributes->SetString(MF_READWRITE_MMCSS_CLASS, L"Capture"),
+                 "encoding.writer-failed");
   check_encoding(attributes->SetUINT32(MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS,
                                        mode == VideoInputMode::gpu ? TRUE : FALSE),
                  "encoding.writer-failed");
@@ -172,7 +175,17 @@ void VideoSegmentWriter::detect_encoder() {
 }
 
 void VideoSegmentWriter::write(IMFSample* sample, ID3D11Texture2D* texture, std::int64_t time_hns,
-                               std::int64_t duration_hns) {
+                               std::int64_t duration_hns, bool keyframe) {
+  if (keyframe) {
+    // In line behind the pictures the encoder has yet to be given. One that
+    // cannot be asked has a keyframe every `gop_frames`.
+    winrt::com_ptr<IMFAttributes> ask;
+    check_encoding(MFCreateAttributes(ask.put(), 1), "encoding.write-failed");
+    check_encoding(ask->SetUINT32(CODECAPI_AVEncVideoForceKeyFrame, TRUE), "encoding.write-failed");
+    if (const auto config = writer_.try_as<IMFSinkWriterEncoderConfig>()) {
+      config->PlaceEncodingParameters(stream_, ask.get());
+    }
+  }
   if (mode_ == VideoInputMode::cpu_software) {
     write_cpu(texture, time_hns, duration_hns);
     return;

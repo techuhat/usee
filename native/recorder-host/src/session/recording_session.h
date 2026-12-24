@@ -2,7 +2,6 @@
 
 #include <atomic>
 #include <filesystem>
-#include <future>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -17,17 +16,13 @@
 #include "capture/frame_source.h"
 #include "encode/aac_encoder.h"
 #include "encode/audio_segment_writer.h"
-#include "encode/picture_converter.h"
-#include "encode/sample_pool.h"
-#include "encode/video_segment_writer.h"
 #include "input/pointer_events.h"
 #include "input/pointer_stream_writer.h"
-#include "session/capture_latency.h"
-#include "session/frame_store.h"
 #include "session/journal.h"
 #include "session/pause_clock.h"
 #include "session/segment_info.h"
 #include "session/task_queue.h"
+#include "session/video_recorder.h"
 #include "util/host_error.h"
 
 namespace usee::recorder_host {
@@ -41,7 +36,7 @@ struct SessionMetrics {
   std::uint64_t audio_discontinuities = 0;
 };
 
-// Called from capture, encoder, audio and worker threads; implementations must
+// Called from capture, recorder, audio and worker threads; implementations must
 // be thread-safe and quick.
 class SessionObserver {
  public:
@@ -109,10 +104,11 @@ struct SessionSummary {
   std::optional<HostError> failure;
 };
 
-// One recording: capture → constant-frame-rate encoder → 10-second (default)
-// segments, plus optional audio from one continuous AAC encoder, cut at the
-// frame nearest each video boundary, all on one QPC session clock. Segments are finalized, hashed and journaled on a
-// worker thread so the real-time threads never wait on disk.
+// One recording: the source's pictures in 10-second (default) segments, plus
+// optional audio from one continuous AAC encoder, cut into segments of the same
+// length, and the pointer, all on one QPC session clock. Segments are
+// finalized, hashed and journaled on a worker thread so the real-time threads
+// never wait on disk.
 class RecordingSession {
  public:
   RecordingSession(SessionOptions options, const D3DContext& d3d, SessionObserver& observer);
@@ -142,15 +138,6 @@ class RecordingSession {
   const std::string& id() const noexcept { return options_.session_id; }
 
  private:
-  struct VideoSegmentState {
-    std::shared_ptr<VideoSegmentWriter> writer;
-    int ordinal = 0;
-    std::int64_t segment = -1;
-    std::int64_t origin_index = 0;
-    std::int64_t last_index = -1;
-    std::int64_t frames = 0;
-  };
-
   struct AudioSegmentState {
     std::shared_ptr<AudioSegmentWriter> writer;
     int ordinal = 0;
@@ -160,25 +147,13 @@ class RecordingSession {
   };
 
   std::filesystem::path segment_path(StreamKind stream, int ordinal) const;
-  std::unique_ptr<VideoSegmentWriter> create_video_writer(int ordinal);
   void cleanup_failed_start() noexcept;
-
-  void encoder_loop();
-  bool wait_until(HANDLE timer, std::int64_t due_hns);
-  void encode_frame(std::int64_t index);
-  void begin_video_segment(std::int64_t index, std::int64_t segment);
-  void close_video_segment();
-  void prepare_next_video_writer();
-  void discard_prepared_video_writer() noexcept;
-  void finalize_video_segment(const VideoSegmentState& state);
 
   void on_audio_packet(const std::int16_t* samples, std::uint32_t frames, std::int64_t qpc_hns,
                        bool discontinuity);
   void write_audio(const std::int16_t* samples, std::uint32_t frames);
   void write_silence(std::int64_t frames);
   void write_aac_frame(IMFSample* frame, std::int64_t index);
-  std::int64_t audio_segment_start(std::int64_t segment) const;
-  std::int64_t audio_segment_at(std::int64_t frame) const;
   void begin_audio_segment(std::int64_t segment, std::int64_t origin_frame);
   void close_audio_segment();
   void finalize_audio_segment(const AudioSegmentState& state);
@@ -191,11 +166,12 @@ class RecordingSession {
   void lose_microphone(const HostError& error) noexcept;
   void lose_system_audio(const HostError& error) noexcept;
 
-  // The session's time now, in microseconds, without its pauses.
-  std::int64_t elapsed_us() const;
+  // The session's time now, without its pauses.
+  std::int64_t elapsed_hns() const;
+  std::int64_t elapsed_us() const { return hns_to_us(elapsed_hns()); }
   void record_segment(const SegmentInfo& segment);
   void fail(const HostError& error) noexcept;
-  void report_metrics(std::int64_t now_hns);
+  void report_metrics();
 
   SessionOptions options_;
   D3DContext d3d_;
@@ -203,34 +179,19 @@ class RecordingSession {
 
   std::unique_ptr<Journal> journal_;
   std::unique_ptr<FrameSource> source_;
-  FrameStore frame_store_;
   // The rectangle of the source that is recorded.
   FrameRegion kept_;
-  std::unique_ptr<PictureConverter> converter_;
-  winrt::com_ptr<SamplePool> pool_;
   std::unique_ptr<AudioSource> audio_source_;
   std::unique_ptr<AudioSource> system_source_;
   std::unique_ptr<AudioMixer> mixer_;
   std::unique_ptr<PointerStreamWriter> pointer_writer_;
   std::unique_ptr<PointerSource> pointer_source_;
 
-  VideoFormat video_format_;
-  std::int64_t frames_per_segment_ = 600;
   std::int64_t epoch_hns_ = 0;
   // Every timestamp written has the pauses before it taken out.
   PauseClock pause_clock_;
-  // Wakes the encoder thread as a pause ends.
-  winrt::handle resume_event_;
   // The microphone's next packet after a pause lines up with the session clock again.
   std::atomic<bool> audio_resumed_{false};
-  std::atomic<VideoInputMode> input_mode_{VideoInputMode::gpu};
-
-  // Encoder thread only.
-  std::unique_ptr<VideoSegmentWriter> first_writer_;
-  VideoSegmentState video_;
-  int next_video_ordinal_ = 0;
-  std::future<std::unique_ptr<VideoSegmentWriter>> prepared_video_;
-  int prepared_ordinal_ = -1;
 
   // Audio thread only, which is the mixer thread when there is a mixer (and
   // stop(), after that thread has joined).
@@ -243,12 +204,6 @@ class RecordingSession {
   winrt::handle mixer_stop_;
   std::thread mixer_thread_;
 
-  // Encoder thread only (and stop(), after that thread has joined).
-  CaptureLatencyMeter capture_latency_;
-
-  std::atomic<std::uint64_t> frames_captured_{0};
-  std::atomic<std::uint64_t> frames_encoded_{0};
-  std::atomic<std::uint64_t> frames_dropped_{0};
   std::atomic<std::uint64_t> audio_frames_{0};
   std::atomic<std::uint64_t> audio_discontinuities_{0};
   std::atomic<bool> audio_failed_{false};
@@ -261,9 +216,9 @@ class RecordingSession {
   std::mutex state_mutex_;
   std::vector<SegmentInfo> segments_;
   std::optional<HostError> failure_;
+  // Set once, under the mutex: a source may be lost while it is being opened.
+  std::unique_ptr<VideoRecorder> video_;
 
-  winrt::handle stop_event_;
-  std::thread encoder_thread_;
   bool started_ = false;
   bool stopped_ = false;
   // The request thread only.

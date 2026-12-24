@@ -30,7 +30,8 @@ export interface VideoAsset extends TimedAsset, RecordedMedia {
    * How much older than its timestamp the picture in a frame is, as the
    * recorder measured it (since v10), negative when the picture is shown
    * after its timestamp: its interaction streams are read that much earlier,
-   * or later (pointerTimeOrigin). Absent when it was not measured.
+   * or later (pointerTimeOrigin). Absent when it was not measured, and in
+   * recordings whose pictures are at their own times (ADR-017).
    */
   readonly captureLatencyUs?: number;
   readonly dimensions: PixelSize;

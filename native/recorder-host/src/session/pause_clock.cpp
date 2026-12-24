@@ -69,18 +69,6 @@ std::optional<std::int64_t> PauseClock::recorded(std::int64_t qpc_hns) const {
   return unpaused_locked(qpc_hns);
 }
 
-std::optional<std::int64_t> PauseClock::when(std::int64_t unpaused_hns) const {
-  std::lock_guard lock(mutex_);
-  std::int64_t paused = 0;
-  for (const Pause& pause : pauses_) {
-    if (pause.to == kRunning) {
-      return std::nullopt;
-    }
-    paused += pause.to - pause.from;
-  }
-  return unpaused_hns + paused;
-}
-
 PauseClock::KeptAudio PauseClock::keep_audio(std::int64_t qpc_hns, std::uint32_t frames) const {
   // The first frame of the packet captured at or after `time`.
   const auto first_frame_from = [qpc_hns](std::int64_t time) -> std::int64_t {

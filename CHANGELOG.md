@@ -19,11 +19,14 @@ Notable changes to usee are listed here. The format follows [Keep a Changelog](h
 - The pictures in your list of recordings are twice as sharp, for recordings made from now on.
 - A recording takes the space its picture needs. A page of text takes about a tenth of what it did, and less still while nothing on it moves; a game or a film can take more, so that it stays sharp.
 - A screenshot taken while recording has the screen's own resolution, also where the recording is smaller.
+- A recording has every picture the screen showed, up to the frame rate you chose, where on a 60 Hz screen it used to have about half of them. It also takes less than half the processor time, so what you record runs more smoothly.
+- The display stays on while a recording runs.
 - Opening a project saves it in a new format, version 12, which usee 0.1.3 and older cannot open.
 - usee now runs on Electron 45.8.2, up from 45.3.4, with the security fixes Chromium and V8 have had since.
 
 ### Fixed
 
+- The cursor is where it was. It used to be up to a tenth of a second off the picture, most of all while other programs kept the computer busy, and to move in uneven steps while the preview played.
 - Text in recordings is black, white or grey again where it is so on the screen. Its edges used to turn blue or yellow, and thin strokes of a screen larger than 1080p broke when it was recorded at 1080p.
 - A new page is sharp in its first picture. It used to start blurred and sharpen over the next ones.
 - A recording of a small window keeps its colours: the file now says which it holds, where players had to guess.

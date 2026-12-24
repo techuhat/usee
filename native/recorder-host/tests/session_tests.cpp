@@ -1,8 +1,6 @@
 #include "pch.h"
 
 #include "capture/displays.h"
-#include "session/capture_latency.h"
-#include "session/frame_store.h"
 #include "session/media_clock.h"
 #include "session/pause_clock.h"
 #include "session/segment_naming.h"
@@ -11,55 +9,6 @@
 
 using namespace usee::recorder_host;
 
-TEST(frame_store_keeps_the_newest_picture_and_says_whether_it_is_new) {
-  FrameStore store;
-  CHECK(!store.take_latest() && !store.latest());
-
-  auto first_texture = std::make_shared<int>(1);
-  const std::weak_ptr<int> first = first_texture;
-  store.publish({nullptr, FrameSize{32, 16}, 1'234, std::move(first_texture)});
-  // A screenshot leaves the picture new for the encoder.
-  CHECK(store.latest()->time_hns == 1'234);
-  auto taken = store.take_latest();
-  CHECK(taken && taken->picture.time_hns == 1'234 && taken->fresh);
-  // Encoded again before another arrives: the same picture, no longer new.
-  taken = store.take_latest();
-  CHECK(taken && taken->picture.time_hns == 1'234 && !taken->fresh);
-
-  store.publish({nullptr, FrameSize{32, 16}, 5'678, std::make_shared<int>(2)});
-  taken = store.take_latest();
-  CHECK(taken && taken->picture.time_hns == 5'678 && taken->fresh);
-  // The source has the older picture's texture back.
-  CHECK(first.expired());
-}
-
-TEST(capture_latency_is_the_median_age_of_new_pictures) {
-  CaptureLatencyMeter meter;
-  CHECK(!meter.median_us());
-  for (const std::int64_t ms : {12, 14, 30, 13, 15}) {
-    meter.add(ms * 10'000 + 2'000);  // 12.2 ms and so on, in 100 ns units
-  }
-  CHECK(meter.median_us() == 14'500);  // 14.2 ms, at the middle of its millisecond
-  CHECK(meter.percentile_us(0.2) == 12'500);
-  CHECK(meter.percentile_us(0.9) == 30'500);
-  CHECK(meter.samples() == 5 && meter.newer() == 0);
-  // A picture shown after its frame time has a negative age, kept to the millisecond below.
-  CaptureLatencyMeter newer;
-  for (const std::int64_t hns : {-122'000, -112'000, -102'000}) {
-    newer.add(hns);  // -12.2, -11.2 and -10.2 ms
-  }
-  CHECK(newer.median_us() == -11'500);  // -11.2 ms lies in [-12, -11) ms
-  CHECK(newer.newer() == 3);
-  CHECK(newer.youngest_us() == -12'200);
-  // Beyond a quarter second before or three quarters after, an age is held at the end.
-  CaptureLatencyMeter edges;
-  edges.add(-5'000'000);
-  CHECK(edges.median_us() == -249'500);
-  edges.add(50'000'000);
-  edges.add(50'000'000);
-  CHECK(edges.median_us() == 749'500);
-}
-
 TEST(frame_times_are_exact_for_integer_and_ntsc_rates) {
   CHECK(frame_time_hns(0, 60, 1) == 0);
   CHECK(frame_time_hns(1, 60, 1) == 166'666);
@@ -67,15 +16,6 @@ TEST(frame_times_are_exact_for_integer_and_ntsc_rates) {
   CHECK(frame_time_hns(600, 60, 1) == 10 * kHnsPerSecond);
   // 59.94 fps: 60000 frames take exactly 1001 seconds.
   CHECK(frame_time_hns(60'000, 60'000, 1001) == 1001 * kHnsPerSecond);
-}
-
-TEST(frame_index_at_inverts_frame_time) {
-  for (std::int64_t index = 0; index < 5000; index += 7) {
-    CHECK(frame_index_at(frame_time_hns(index, 60, 1), 60, 1) == index);
-    CHECK(frame_index_at(frame_time_hns(index + 1, 60, 1) - 1, 60, 1) == index);
-    CHECK(frame_index_at(frame_time_hns(index, 30'000, 1001), 30'000, 1001) == index);
-  }
-  CHECK(frame_index_at(-5, 60, 1) == 0);
 }
 
 TEST(audio_frame_durations_convert_exactly) {
@@ -155,16 +95,6 @@ TEST(pause_clock_takes_each_pause_out_of_later_times) {
   // Times before a pause keep their place.
   CHECK(clock.unpaused(1'500) == 1'500);
   CHECK(clock.unpaused(7'000) == 4'000);
-}
-
-TEST(pause_clock_says_when_a_moment_comes_only_while_recording) {
-  PauseClock clock;
-  CHECK(clock.when(3'000) == 3'000);
-  CHECK(clock.pause(2'000));
-  CHECK(!clock.when(3'000).has_value());
-  CHECK(clock.resume(7'000));
-  CHECK(clock.when(3'000) == 8'000);
-  CHECK(clock.unpaused(*clock.when(3'000)) == 3'000);
 }
 
 TEST(pause_clock_keeps_the_audio_captured_outside_pauses) {

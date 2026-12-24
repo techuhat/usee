@@ -64,4 +64,13 @@ void log_event(LogLevel level, std::string_view event, const json::JsonObject& c
   }
 }
 
+void log_event(LogLevel level, std::string_view event, const HostError& error) {
+  json::JsonObject context;
+  json::set_string(context, L"code", error.code());
+  if (!error.detail().empty()) {
+    json::set_string(context, L"detail", error.detail());
+  }
+  log_event(level, event, context);
+}
+
 }  // namespace usee::recorder_host

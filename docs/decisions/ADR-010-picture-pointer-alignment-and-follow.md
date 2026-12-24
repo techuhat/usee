@@ -1,6 +1,6 @@
 # ADR-010: Picture and pointer on one clock, and a camera that follows the pointer
 
-- Status: Accepted
+- Status: Accepted. Recordings made since 2026-12-23 need no capture latency: their pictures are at their own times ([ADR-017](ADR-017-pictures-at-their-own-time.md)). What follows about it is for those made before.
 - Date: 2026-11-17
 - Owner: the project owner, who asked on 2026-11-17 for cursor tracking without delay and for the camera, in 2D and 3D, to move right; maintained with the recorder host and the domain's camera.
 

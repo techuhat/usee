@@ -8,6 +8,7 @@ import { effectSchema, type DesktopBridge, type EditProjectRequest } from '@usee
 import { decodeManifest, PROJECT_FORMAT_VERSION } from '@usee/project-format';
 
 import { hostExecutable, launchDesktopApp } from './launch-app';
+import { expectPreviewAt, previewMoment } from './preview-canvas';
 import { recordSynthetic } from './record';
 
 test.skip(!existsSync(hostExecutable), 'The native recorder host has not been built.');
@@ -87,11 +88,10 @@ async function edit(page: Page, command: EditProjectRequest['command']): Promise
 
 /** The frame the preview shows once it has stopped changing for a few tenths of a second. */
 async function settledFrame(page: Page): Promise<number> {
-  const canvas = page.getByTestId('preview-canvas');
   let last = Number.NaN;
   let steady = 0;
   for (let read = 0; read < 50 && steady < 3; read += 1) {
-    const now = Number(await canvas.getAttribute('data-source-us'));
+    const now = (await previewMoment(page)).sourceUs;
     steady = now === last ? steady + 1 : 0;
     last = now;
     await page.waitForTimeout(100);
@@ -106,7 +106,6 @@ async function settledFrame(page: Page): Promise<number> {
  * preview shows once settled, and corrects until it lands.
  */
 async function goTo(page: Page, frame: number): Promise<void> {
-  const canvas = page.getByTestId('preview-canvas');
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const at = await settledFrame(page);
     if (at === frame) {
@@ -116,11 +115,7 @@ async function goTo(page: Page, frame: number): Promise<void> {
       await page.keyboard.press(frame > at ? 'ArrowRight' : 'ArrowLeft');
     }
   }
-  const expectedUs = Math.floor(frame * FRAME_US);
-  await expect(canvas).toHaveAttribute('data-source-us', String(expectedUs));
-  await expect
-    .poll(async () => Math.abs(Number(await canvas.getAttribute('data-frame-us')) - expectedUs))
-    .toBeLessThanOrEqual(1_000);
+  await expectPreviewAt(page, Math.floor(frame * FRAME_US));
 }
 
 test('moves the camera in 3D: the generated camera turns, and a zoom takes presets, a lens and a drag', async () => {

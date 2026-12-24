@@ -51,7 +51,8 @@ Every transition is idempotent and journaled. UI receives only a projection of t
 - Record the capture topology at start: display dimensions, DPI scale, rotation, origin, color/HDR facts, and coordinate-space version.
 - Cursor positions use normalized source coordinates plus their topology version, so later rendering can map events correctly after crop/scale/rotation.
 - Store raw events and raw asset references immutably. Smoothed cursor paths, click bursts, and focus candidates are derivatives.
-- A frame is stamped with its tick on the frame grid, but its picture is older: Windows composed it a capture latency earlier. The host measures that latency per session, as the median over new pictures of frame time minus composition time, and journals it; the editor reads the pointer, clicks and camera that much earlier, so they meet the picture (ADR-010).
+- A picture is recorded at the time Windows gives it, when the screen showed it, and lasts until the next one (ADR-017). The pointer is read on the same clock, so the two meet as they are.
+- Recordings made before 2026-12-23 have a frame at each tick of a grid instead, with a picture somewhat older or newer than its tick. Their journal holds the session's median difference, and the editor reads the pointer, the clicks and the camera that much earlier (ADR-010).
 
 ## Live encoding and durability
 
@@ -76,24 +77,24 @@ The recorder writes short independently valid segments and a journal. It does no
 
 The Phase 1 vertical slice implements this contract for one display and an optional microphone; Phase 2 joins each finished recording into one file for the editor; Phase 8 adds one window or a region of a display as the source (ADR-009), system audio (ADR-013), and pause and screenshots from the recording bar (ADR-014). The wire protocol and journal are specified in [recorder-host-protocol.md](recorder-host-protocol.md).
 
-| Contract item                              | Status                                                                                                                       |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| Display capture (WGC/D3D11)                | Implemented; 30 or 60 fps constant frame rate; larger displays are averaged down on the GPU to fit 1920×1080                 |
-| Window capture (WGC)                       | Implemented (Phase 8, ADR-009): one window, at the size it had when recording started; the pointer follows it                |
-| Region crop                                | Implemented (Phase 8, ADR-009): a rectangle of one display, read on the GPU from each frame; the pointer is normalized to it |
-| Microphone (WASAPI)                        | Implemented; 48 kHz stereo AAC from one encoder per session, silence-padded across device gaps                               |
-| System-audio loopback                      | Implemented (Phase 8, ADR-013): the default playback device, mixed with any microphone into the one AAC track                |
-| Pointer and click tracking                 | Implemented (Phase 3): position, buttons and cursor shape at 120 Hz, never keystrokes                                        |
-| Lifecycle                                  | Idle → Preparing → Recording (paused and resumed at will) → Finalizing → Completed / Failed                                  |
-| Pause                                      | Implemented (Phase 8, ADR-014): left out of video, audio and pointer, so the recording plays as one take                     |
-| Screenshots while recording                | Implemented (Phase 8, ADR-014): the newest frame at the screen's own resolution, as a PNG in `Pictures\usee`                 |
-| Live encode                                | H.264 through Media Foundation, BT.709, at a constant quality (ADR-016); GPU input with a software fallback                  |
-| Segments and journal                       | 10-second segments; journal flushed per record; SHA-256 per segment                                                          |
-| Finalization                               | Segments are remuxed into one MP4 (video and audio) plus a waveform; if that fails, one clip each                            |
-| Unsupported source, microphone unavailable | Start fails with a typed, retryable error; nothing is captured                                                               |
-| Microphone lost mid-session                | Video continues; the UI shows "Microphone stopped"                                                                           |
-| System audio unavailable at start          | Start fails with `audio.system-unavailable`; nothing is captured                                                             |
-| System audio lost mid-session              | Video and any microphone continue; its part falls silent and the host logs it                                                |
-| Source closed mid-session                  | Recording stops; what was recorded is imported and the error shown                                                           |
-| Host crash                                 | Session stays staged; Recover merges the segments whose hashes still match, or Discard                                       |
-| Encoder overload                           | Late ticks are dropped and counted; memory stays bounded                                                                     |
+| Contract item                              | Status                                                                                                                                            |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Display capture (WGC/D3D11)                | Implemented; each new picture at its own time, at most 30 or 60 a second (ADR-017); larger displays are averaged down on the GPU to fit 1920×1080 |
+| Window capture (WGC)                       | Implemented (Phase 8, ADR-009): one window, at the size it had when recording started; the pointer follows it                                     |
+| Region crop                                | Implemented (Phase 8, ADR-009): a rectangle of one display, read on the GPU from each frame; the pointer is normalized to it                      |
+| Microphone (WASAPI)                        | Implemented; 48 kHz stereo AAC from one encoder per session, silence-padded across device gaps                                                    |
+| System-audio loopback                      | Implemented (Phase 8, ADR-013): the default playback device, mixed with any microphone into the one AAC track                                     |
+| Pointer and click tracking                 | Implemented (Phase 3): position, buttons and cursor shape at 120 Hz, never keystrokes                                                             |
+| Lifecycle                                  | Idle → Preparing → Recording (paused and resumed at will) → Finalizing → Completed / Failed                                                       |
+| Pause                                      | Implemented (Phase 8, ADR-014): left out of video, audio and pointer, so the recording plays as one take                                          |
+| Screenshots while recording                | Implemented (Phase 8, ADR-014): the newest frame at the screen's own resolution, as a PNG in `Pictures\usee`                                      |
+| Live encode                                | H.264 through Media Foundation, BT.709, at a constant quality (ADR-016); GPU input with a software fallback                                       |
+| Segments and journal                       | 10-second segments; journal flushed per record; SHA-256 per segment                                                                               |
+| Finalization                               | Segments are remuxed into one MP4 (video and audio) plus a waveform; if that fails, one clip each                                                 |
+| Unsupported source, microphone unavailable | Start fails with a typed, retryable error; nothing is captured                                                                                    |
+| Microphone lost mid-session                | Video continues; the UI shows "Microphone stopped"                                                                                                |
+| System audio unavailable at start          | Start fails with `audio.system-unavailable`; nothing is captured                                                                                  |
+| System audio lost mid-session              | Video and any microphone continue; its part falls silent and the host logs it                                                                     |
+| Source closed mid-session                  | Recording stops; what was recorded is imported and the error shown                                                                                |
+| Host crash                                 | Session stays staged; Recover merges the segments whose hashes still match, or Discard                                                            |
+| Encoder overload                           | Pictures the host is too late to take are left out and counted; memory stays bounded                                                              |

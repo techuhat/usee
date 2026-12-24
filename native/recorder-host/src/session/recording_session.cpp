@@ -16,19 +16,10 @@
 #include "util/sha256.h"
 #include "util/utf.h"
 
-#ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
-#define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
-#endif
-
 namespace usee::recorder_host {
 
 namespace {
 
-constexpr size_t kSamplePoolSize = 6;
-constexpr std::int64_t kMetricsIntervalHns = 5'000'000;  // 500 ms
-// A capture latency beyond this either way is not a screen's: two clocks that
-// disagree, or an encoder far behind. The pointer is then read as recorded (ADR-010).
-constexpr std::int64_t kMaxCaptureLatencyUs = 250'000;
 constexpr std::int64_t kMaxSilencePadFrames = 5 * kAudioSampleRate;
 // The mixer writes this far behind real time, so every source's packets land
 // before their frames are written (ADR-013).
@@ -80,24 +71,13 @@ void copy_region(ID3D11DeviceContext* context, const CapturedPicture& picture,
   }
 }
 
-json::JsonObject error_context(const HostError& error) {
-  json::JsonObject context;
-  json::set_string(context, L"code", error.code());
-  if (!error.detail().empty()) {
-    json::set_string(context, L"detail", error.detail());
-  }
-  return context;
-}
-
 }  // namespace
 
 RecordingSession::RecordingSession(SessionOptions options, const D3DContext& d3d,
                                    SessionObserver& observer)
     : options_(std::move(options)), d3d_(d3d), observer_(observer) {
-  stop_event_.attach(CreateEventW(nullptr, TRUE, FALSE, nullptr));
   mixer_stop_.attach(CreateEventW(nullptr, TRUE, FALSE, nullptr));
-  resume_event_.attach(CreateEventW(nullptr, FALSE, FALSE, nullptr));
-  if (!stop_event_ || !mixer_stop_ || !resume_event_) {
+  if (!mixer_stop_) {
     check_hr(HRESULT_FROM_WIN32(GetLastError()), ErrorCategory::native, "native.event-failed");
   }
 }
@@ -124,10 +104,7 @@ SessionStartInfo RecordingSession::start() {
   try {
     journal_ = std::make_unique<Journal>(options_.directory / L"journal.ndjson");
 
-    const auto on_picture = [this](const CapturedPicture& picture) {
-      ++frames_captured_;
-      frame_store_.publish(picture);
-    };
+    const auto on_picture = [this](const CapturedPicture& picture) { video_->add(picture); };
     const auto on_lost = [this] {
       fail(HostError(ErrorCategory::capture, "capture.source-closed", false));
     };
@@ -148,21 +125,21 @@ SessionStartInfo RecordingSession::start() {
     const FrameSize capture_size{kept.width, kept.height};
     const FrameSize size = fit_within(capture_size, kMaxOutputSize);
     kept_ = kept;
-    converter_ = std::make_unique<PictureConverter>(d3d_, kept, size);
-    pool_ = winrt::make_self<SamplePool>(d3d_.device.get(), size, kSamplePoolSize);
 
-    video_format_.size = size;
-    video_format_.fps_numerator = options_.fps_numerator;
-    video_format_.fps_denominator = options_.fps_denominator;
-    video_format_.gop_frames =
-        static_cast<unsigned>(std::max<std::int64_t>(1, 2 * options_.fps_numerator / options_.fps_denominator));
-    frames_per_segment_ = std::max<std::int64_t>(
-        1, options_.segment_duration_ms * options_.fps_numerator / (1000 * options_.fps_denominator));
-
-    // Open the first encoder before the clock starts, so a missing encoder is
-    // a start error rather than a failure mid-recording.
-    first_writer_ = create_video_writer(0);
-    const EncoderInfo encoder = first_writer_->encoder();
+    VideoRecorder::Options video_options{options_.directory, kept, size};
+    video_options.fps_numerator = options_.fps_numerator;
+    video_options.fps_denominator = options_.fps_denominator;
+    video_options.segment_hns = options_.segment_duration_ms * kHnsPerSecond / 1'000;
+    auto recorder = std::make_unique<VideoRecorder>(
+        video_options, d3d_, pause_clock_, worker_,
+        VideoRecorder::Events{[this](const SegmentInfo& segment) { record_segment(segment); },
+                              [this](const HostError& error) { fail(error); },
+                              [this] { report_metrics(); }});
+    const EncoderInfo encoder = recorder->encoder();
+    {
+      std::lock_guard lock(state_mutex_);
+      video_ = std::move(recorder);
+    }
 
     const auto on_packet = [this](const std::int16_t* samples, std::uint32_t frames,
                                   std::int64_t qpc_hns, bool discontinuity) {
@@ -314,7 +291,7 @@ SessionStartInfo RecordingSession::start() {
     if (pointer_source_) {
       pointer_source_->start();
     }
-    encoder_thread_ = std::thread([this] { encoder_loop(); });
+    video_->start(epoch_hns_);
     started_ = true;
     return {size, encoder, audio_source_ != nullptr || system_source_ != nullptr};
   } catch (...) {
@@ -344,7 +321,7 @@ void RecordingSession::cleanup_failed_start() noexcept {
     source_->stop();
     source_.reset();
   }
-  first_writer_.reset();
+  video_.reset();
   journal_.reset();
   // Remove exactly the files this call created, then the (now empty) directory.
   std::error_code ignored;
@@ -352,257 +329,6 @@ void RecordingSession::cleanup_failed_start() noexcept {
   std::filesystem::remove(options_.directory / L"journal.ndjson", ignored);
   std::filesystem::remove(options_.directory / kPointerFileName, ignored);
   std::filesystem::remove(options_.directory, ignored);
-}
-
-std::unique_ptr<VideoSegmentWriter> RecordingSession::create_video_writer(int ordinal) {
-  const auto path = segment_path(StreamKind::video, ordinal);
-  if (input_mode_ == VideoInputMode::gpu) {
-    try {
-      return std::make_unique<VideoSegmentWriter>(path, video_format_, d3d_, VideoInputMode::gpu);
-    } catch (const HostError& error) {
-      std::error_code ignored;
-      std::filesystem::remove(path, ignored);
-      input_mode_ = VideoInputMode::cpu_software;
-      log_event(LogLevel::warn, "session.encoder.software-fallback", error_context(error));
-    }
-  }
-  return std::make_unique<VideoSegmentWriter>(path, video_format_, d3d_,
-                                              VideoInputMode::cpu_software);
-}
-
-// --- Video ------------------------------------------------------------------
-
-bool RecordingSession::wait_until(HANDLE timer, std::int64_t due_hns) {
-  const std::int64_t delay = due_hns - qpc_now_hns();
-  if (delay > 0) {
-    LARGE_INTEGER due{};
-    due.QuadPart = -delay;  // negative: relative, in 100 ns units
-    if (SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE)) {
-      const HANDLE handles[] = {stop_event_.get(), timer};
-      return WaitForMultipleObjects(2, handles, FALSE, INFINITE) != WAIT_OBJECT_0;
-    }
-  }
-  return WaitForSingleObject(stop_event_.get(), 0) != WAIT_OBJECT_0;
-}
-
-void RecordingSession::encoder_loop() {
-  CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-  winrt::handle timer{CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
-                                             TIMER_ALL_ACCESS)};
-  if (!timer) {
-    timer.attach(CreateWaitableTimerExW(nullptr, nullptr, 0, TIMER_ALL_ACCESS));
-  }
-
-  const std::int64_t numerator = video_format_.fps_numerator;
-  const std::int64_t denominator = video_format_.fps_denominator;
-  std::int64_t index = 0;
-  std::int64_t next_metrics = epoch_hns_ + kMetricsIntervalHns;
-
-  try {
-    for (;;) {
-      const auto due = pause_clock_.when(epoch_hns_ + frame_time_hns(index, numerator, denominator));
-      if (!due) {
-        // Paused: no frame is due until the Resume.
-        const HANDLE handles[] = {stop_event_.get(), resume_event_.get()};
-        if (WaitForMultipleObjects(2, handles, FALSE, INFINITE) != WAIT_OBJECT_0 + 1) {
-          break;
-        }
-        continue;
-      }
-      if (!wait_until(timer.get(), *due)) {
-        break;
-      }
-      if (pause_clock_.when(epoch_hns_ + frame_time_hns(index, numerator, denominator)) != due) {
-        continue;  // paused while waiting
-      }
-      const std::int64_t now = qpc_now_hns();
-      const std::int64_t latest =
-          frame_index_at(pause_clock_.unpaused(now) - epoch_hns_, numerator, denominator);
-      if (latest > index) {
-        // The encoder fell behind real time; skipped ticks are dropped frames.
-        if (video_.writer) {
-          frames_dropped_ += static_cast<std::uint64_t>(latest - index);
-        }
-        index = latest;
-      }
-      encode_frame(index);
-      ++index;
-      if (now >= next_metrics) {
-        report_metrics(now);
-        next_metrics = now + kMetricsIntervalHns;
-      }
-    }
-  } catch (const HostError& error) {
-    fail(error);
-  } catch (const winrt::hresult_error& error) {
-    fail(HostError(ErrorCategory::encoding, "encoding.write-failed", false,
-                   format_hresult(error.code())));
-  } catch (...) {
-    fail(HostError(ErrorCategory::native, "native.unexpected", false));
-  }
-
-  try {
-    close_video_segment();
-  } catch (...) {
-    log_event(LogLevel::error, "session.video.close-failed");
-  }
-  discard_prepared_video_writer();
-  CoUninitialize();
-}
-
-void RecordingSession::encode_frame(std::int64_t index) {
-  auto lease = pool_->acquire();
-  if (!lease) {
-    // Every pooled texture is still inside the encoder.
-    if (video_.writer) {
-      ++frames_dropped_;
-    }
-    return;
-  }
-  const auto stored = frame_store_.take_latest();
-  if (!stored) {
-    return;  // nothing captured yet
-  }
-  converter_->convert(stored->picture, *lease->target);
-
-  const std::int64_t segment = index / frames_per_segment_;
-  if (!video_.writer || segment != video_.segment) {
-    begin_video_segment(index, segment);
-  }
-
-  const std::int64_t numerator = video_format_.fps_numerator;
-  const std::int64_t denominator = video_format_.fps_denominator;
-  const std::int64_t time = frame_time_hns(index, numerator, denominator) -
-                            frame_time_hns(video_.origin_index, numerator, denominator);
-  const std::int64_t duration = frame_time_hns(index + 1, numerator, denominator) -
-                                frame_time_hns(index, numerator, denominator);
-
-  try {
-    video_.writer->write(lease->sample.get(), lease->target->texture.get(), time, duration);
-  } catch (const HostError& error) {
-    if (video_.frames != 0 || video_.writer->mode() != VideoInputMode::gpu) {
-      throw;
-    }
-    // Some drivers accept the GPU input type but reject the first texture.
-    // Retry this segment on the software path and keep using it.
-    log_event(LogLevel::warn, "session.encoder.software-fallback", error_context(error));
-    const auto path = video_.writer->path();
-    video_.writer.reset();
-    std::error_code ignored;
-    std::filesystem::remove(path, ignored);
-    input_mode_ = VideoInputMode::cpu_software;
-    discard_prepared_video_writer();
-    video_.writer = create_video_writer(video_.ordinal);
-    video_.writer->write(nullptr, lease->target->texture.get(), time, duration);
-    prepare_next_video_writer();
-  }
-
-  if (stored->fresh) {
-    // A new picture: how long before its frame time Windows composed it, on
-    // the session's clock, so a picture composed while paused is not "old".
-    capture_latency_.add(epoch_hns_ + frame_time_hns(index, numerator, denominator) -
-                         pause_clock_.unpaused(stored->picture.time_hns));
-  }
-  video_.last_index = index;
-  ++video_.frames;
-  ++frames_encoded_;
-}
-
-void RecordingSession::begin_video_segment(std::int64_t index, std::int64_t segment) {
-  close_video_segment();
-
-  const int ordinal = next_video_ordinal_++;
-  std::unique_ptr<VideoSegmentWriter> writer;
-  if (ordinal == 0 && first_writer_) {
-    writer = std::move(first_writer_);
-  } else if (prepared_video_.valid() && prepared_ordinal_ == ordinal) {
-    try {
-      writer = prepared_video_.get();
-    } catch (...) {
-      writer = nullptr;
-    }
-  }
-  if (!writer || writer->mode() != input_mode_) {
-    if (writer) {
-      const auto path = writer->path();
-      writer.reset();
-      std::error_code ignored;
-      std::filesystem::remove(path, ignored);
-    }
-    writer = create_video_writer(ordinal);
-  }
-
-  video_ = {std::shared_ptr<VideoSegmentWriter>(std::move(writer)), ordinal, segment, index, -1, 0};
-  prepare_next_video_writer();
-}
-
-void RecordingSession::close_video_segment() {
-  if (!video_.writer) {
-    return;
-  }
-  VideoSegmentState state = std::move(video_);
-  video_ = {};
-  worker_.post([this, state] { finalize_video_segment(state); });
-}
-
-void RecordingSession::prepare_next_video_writer() {
-  discard_prepared_video_writer();
-  const int ordinal = next_video_ordinal_;
-  auto promise = std::make_shared<std::promise<std::unique_ptr<VideoSegmentWriter>>>();
-  prepared_video_ = promise->get_future();
-  prepared_ordinal_ = ordinal;
-  worker_.post([this, promise, ordinal] {
-    try {
-      promise->set_value(create_video_writer(ordinal));
-    } catch (...) {
-      promise->set_exception(std::current_exception());
-    }
-  });
-}
-
-void RecordingSession::discard_prepared_video_writer() noexcept {
-  if (!prepared_video_.valid()) {
-    return;
-  }
-  try {
-    auto writer = prepared_video_.get();
-    if (writer) {
-      const auto path = writer->path();
-      writer.reset();
-      std::error_code ignored;
-      std::filesystem::remove(path, ignored);
-    }
-  } catch (...) {
-    // Preparation failed; nothing was created.
-  }
-  prepared_ordinal_ = -1;
-}
-
-void RecordingSession::finalize_video_segment(const VideoSegmentState& state) {
-  try {
-    state.writer->finalize();
-    const auto digest = hash_file(state.writer->path());
-
-    const std::int64_t numerator = video_format_.fps_numerator;
-    const std::int64_t denominator = video_format_.fps_denominator;
-    const std::int64_t start_hns = frame_time_hns(state.origin_index, numerator, denominator);
-    const std::int64_t end_hns = frame_time_hns(state.last_index + 1, numerator, denominator);
-
-    SegmentInfo info;
-    info.stream = StreamKind::video;
-    info.index = state.ordinal;
-    info.file_name = segment_file_name(StreamKind::video, state.ordinal);
-    // Round both ends, then subtract: start + duration then equals the next
-    // segment's start exactly, so segments tile the session clock.
-    info.start_us = hns_to_us(start_hns);
-    info.duration_us = hns_to_us(end_hns) - info.start_us;
-    info.bytes = digest.bytes;
-    info.sha256 = digest.sha256_hex;
-    info.frames = state.frames;
-    record_segment(info);
-  } catch (const HostError& error) {
-    log_event(LogLevel::error, "session.segment.finalize-failed", error_context(error));
-  }
 }
 
 // --- Audio ------------------------------------------------------------------
@@ -680,11 +406,12 @@ void RecordingSession::write_silence(std::int64_t frames) {
 }
 
 // AAC frame `index` covers PCM frames from index * 1024 on the session clock.
-// It belongs to the segment its first frame falls in, so audio segments end
-// on frame boundaries within one AAC frame of the video boundary.
+// It belongs to the segment its first frame falls in, so an audio segment ends
+// within one AAC frame of a whole number of segment lengths.
 void RecordingSession::write_aac_frame(IMFSample* frame, std::int64_t index) {
   const std::int64_t position = index * kAacFrameSamples;
-  const std::int64_t segment = audio_segment_at(position);
+  const std::int64_t segment =
+      position / (options_.segment_duration_ms * kAudioSampleRate / 1'000);
   if (!audio_.writer || segment != audio_.segment) {
     begin_audio_segment(segment, position);
   }
@@ -693,26 +420,6 @@ void RecordingSession::write_aac_frame(IMFSample* frame, std::int64_t index) {
   const std::int64_t end = audio_frames_to_hns(offset + kAacFrameSamples, kAudioSampleRate);
   audio_.writer->write(frame, time, end - time);
   audio_.frames += kAacFrameSamples;
-}
-
-std::int64_t RecordingSession::audio_segment_start(std::int64_t segment) const {
-  const std::int64_t hns = frame_time_hns(segment * frames_per_segment_, video_format_.fps_numerator,
-                                          video_format_.fps_denominator);
-  return hns * kAudioSampleRate / kHnsPerSecond;
-}
-
-std::int64_t RecordingSession::audio_segment_at(std::int64_t frame) const {
-  const std::int64_t hns = frame * kHnsPerSecond / kAudioSampleRate;
-  std::int64_t segment =
-      frame_index_at(hns, video_format_.fps_numerator, video_format_.fps_denominator) /
-      frames_per_segment_;
-  while (segment > 0 && audio_segment_start(segment) > frame) {
-    --segment;
-  }
-  while (audio_segment_start(segment + 1) <= frame) {
-    ++segment;
-  }
-  return segment;
 }
 
 void RecordingSession::begin_audio_segment(std::int64_t segment, std::int64_t origin_frame) {
@@ -749,7 +456,7 @@ void RecordingSession::finalize_audio_segment(const AudioSegmentState& state) {
     info.frames = state.frames;
     record_segment(info);
   } catch (const HostError& error) {
-    log_event(LogLevel::error, "session.segment.finalize-failed", error_context(error));
+    log_event(LogLevel::error, "session.segment.finalize-failed", error);
   }
 }
 
@@ -757,7 +464,7 @@ void RecordingSession::fail_audio(const HostError& error) noexcept {
   if (audio_failed_.exchange(true)) {
     return;
   }
-  log_event(LogLevel::warn, "session.audio.failed", error_context(error));
+  log_event(LogLevel::warn, "session.audio.failed", error);
   try {
     auto failed = record("stream-failed");
     json::set_string(failed, L"stream", "audio");
@@ -812,7 +519,7 @@ void RecordingSession::lose_microphone(const HostError& error) noexcept {
   if (microphone_lost_.exchange(true)) {
     return;
   }
-  log_event(LogLevel::warn, "session.microphone.lost", error_context(error));
+  log_event(LogLevel::warn, "session.microphone.lost", error);
   observer_.on_stream_failed(options_.session_id, StreamKind::audio, error);
 }
 
@@ -821,7 +528,7 @@ void RecordingSession::lose_system_audio(const HostError& error) noexcept {
   if (system_audio_failed_.exchange(true)) {
     return;
   }
-  log_event(LogLevel::warn, "session.system-audio.lost", error_context(error));
+  log_event(LogLevel::warn, "session.system-audio.lost", error);
 }
 
 // --- Shared -----------------------------------------------------------------
@@ -842,9 +549,11 @@ void RecordingSession::fail(const HostError& error) noexcept {
       return;
     }
     failure_ = error;
+    if (video_) {
+      video_->end(elapsed_hns());
+    }
   }
-  SetEvent(stop_event_.get());
-  log_event(LogLevel::error, "session.failed", error_context(error));
+  log_event(LogLevel::error, "session.failed", error);
   try {
     auto failed = record("session-failed");
     json::set_string(failed, L"code", error.code());
@@ -854,8 +563,8 @@ void RecordingSession::fail(const HostError& error) noexcept {
   observer_.on_session_failed(options_.session_id, error);
 }
 
-std::int64_t RecordingSession::elapsed_us() const {
-  return hns_to_us(pause_clock_.unpaused(qpc_now_hns()) - epoch_hns_);
+std::int64_t RecordingSession::elapsed_hns() const {
+  return pause_clock_.unpaused(qpc_now_hns()) - epoch_hns_;
 }
 
 std::int64_t RecordingSession::pause() {
@@ -873,7 +582,7 @@ std::int64_t RecordingSession::resume() {
     // Where the recording picks up again: the journal and the reply say the same.
     const std::int64_t at_us = elapsed_us();
     audio_resumed_ = true;
-    SetEvent(resume_event_.get());
+    video_->wake();
     auto resumed = record("session-resumed");
     json::set_int(resumed, L"atUs", at_us);
     journal_->append(resumed);
@@ -888,7 +597,7 @@ ScreenshotInfo RecordingSession::take_screenshot() {
     throw HostError(ErrorCategory::capture, "capture.session-not-found", false);
   }
   // The recorded part of the newest picture, a pixel for each of the screen's.
-  const auto picture = frame_store_.latest();
+  const auto picture = video_->newest();
   if (!picture) {
     throw HostError(ErrorCategory::capture, "capture.screenshot-unavailable", true);
   }
@@ -922,12 +631,13 @@ ScreenshotInfo RecordingSession::take_screenshot() {
   return info;
 }
 
-void RecordingSession::report_metrics(std::int64_t now_hns) {
+void RecordingSession::report_metrics() {
+  const VideoCounts video = video_->counts();
   SessionMetrics metrics;
-  metrics.elapsed_us = hns_to_us(pause_clock_.unpaused(now_hns) - epoch_hns_);
-  metrics.frames_captured = frames_captured_;
-  metrics.frames_encoded = frames_encoded_;
-  metrics.frames_dropped = frames_dropped_;
+  metrics.elapsed_us = elapsed_us();
+  metrics.frames_captured = video.captured;
+  metrics.frames_encoded = video.encoded;
+  metrics.frames_dropped = video.dropped;
   metrics.audio_frames = audio_frames_;
   metrics.audio_discontinuities = audio_discontinuities_;
   observer_.on_metrics(options_.session_id, metrics);
@@ -938,11 +648,10 @@ SessionSummary RecordingSession::stop() {
     return summary_;
   }
   stopped_ = true;
-  // The recording's audio ends where Stop was asked for, as its video does;
-  // while paused, where the pause began.
-  audio_end_frame_ = audio_frame_at(pause_clock_.unpaused(qpc_now_hns()), epoch_hns_);
-
-  SetEvent(stop_event_.get());
+  // The recording ends where Stop was asked for; while paused, where the pause began.
+  const std::int64_t end_hns = elapsed_hns();
+  audio_end_frame_ = audio_frame_at(epoch_hns_ + end_hns, epoch_hns_);
+  video_->end(end_hns);
   source_->stop();
   if (pointer_source_) {
     pointer_source_->stop();
@@ -950,9 +659,7 @@ SessionSummary RecordingSession::stop() {
   if (pointer_writer_) {
     pointer_writer_->close();
   }
-  if (encoder_thread_.joinable()) {
-    encoder_thread_.join();
-  }
+  video_->join();
   if (audio_source_) {
     audio_source_->stop();
   }
@@ -986,9 +693,10 @@ SessionSummary RecordingSession::stop() {
   for (const auto& segment : summary_.segments) {
     summary_.duration_us = std::max(summary_.duration_us, segment.start_us + segment.duration_us);
   }
-  summary_.frames_captured = frames_captured_;
-  summary_.frames_encoded = frames_encoded_;
-  summary_.frames_dropped = frames_dropped_;
+  const VideoCounts video = video_->counts();
+  summary_.frames_captured = video.captured;
+  summary_.frames_encoded = video.encoded;
+  summary_.frames_dropped = video.dropped;
   summary_.audio_discontinuities = audio_discontinuities_;
   summary_.audio_failed = audio_failed_;
   summary_.system_audio_failed = system_audio_failed_;
@@ -998,26 +706,6 @@ SessionSummary RecordingSession::stop() {
   json::set_int(finalized, L"framesEncoded", static_cast<std::int64_t>(summary_.frames_encoded));
   json::set_int(finalized, L"framesDropped", static_cast<std::int64_t>(summary_.frames_dropped));
   json::set_int(finalized, L"segments", static_cast<std::int64_t>(summary_.segments.size()));
-  // Since protocol 1.3: what the editor shifts the pointer by to meet the picture.
-  if (const auto latency = capture_latency_.median_us();
-      latency && *latency >= -kMaxCaptureLatencyUs && *latency <= kMaxCaptureLatencyUs) {
-    json::set_int(finalized, L"captureLatencyUs", *latency);
-  } else if (latency) {
-    json::JsonObject context;
-    json::set_int(context, L"captureLatencyUs", *latency);
-    log_event(LogLevel::warn, "session.capture-latency.implausible", context);
-  }
-  // How the latency was spread, for support: numbers only, never a picture.
-  if (capture_latency_.samples() > 0) {
-    json::JsonObject spread;
-    json::set_int(spread, L"samples", static_cast<std::int64_t>(capture_latency_.samples()));
-    json::set_int(spread, L"newer", static_cast<std::int64_t>(capture_latency_.newer()));
-    json::set_int(spread, L"youngestUs", capture_latency_.youngest_us());
-    json::set_int(spread, L"p10Us", capture_latency_.percentile_us(0.1).value_or(0));
-    json::set_int(spread, L"medianUs", capture_latency_.median_us().value_or(0));
-    json::set_int(spread, L"p90Us", capture_latency_.percentile_us(0.9).value_or(0));
-    log_event(LogLevel::info, "session.capture-latency", spread);
-  }
   journal_->append(finalized);
   return summary_;
 }

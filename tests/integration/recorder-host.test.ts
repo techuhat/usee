@@ -80,7 +80,10 @@ describe.skipIf(!existsSync(hostPath))('recorder host with the synthetic source'
     expect(states).toEqual(['recording', 'finalizing', 'completed']);
     expect(summary.segments.length).toBeGreaterThanOrEqual(2);
     expect(events).toHaveLength(summary.segments.length);
-    expect(summary.framesEncoded).toBeGreaterThan(120);
+    // The pattern changes 60 times a second for two seconds, of which 30 are
+    // taken, and four times a second for the next two.
+    expect(summary.framesEncoded).toBeGreaterThan(70);
+    expect(summary.framesEncoded).toBeLessThan(120);
     expect(summary.durationUs).toBeGreaterThan(4_000_000);
 
     const sessionDirectory = path.join(stagingRoot, 'integration-1');
@@ -94,16 +97,11 @@ describe.skipIf(!existsSync(hostPath))('recorder host with the synthetic source'
       expect(mp4.topLevelBoxes).toEqual(expect.arrayContaining(['ftyp', 'moov', 'mdat']));
       expect(mp4.durationSeconds).toBeCloseTo(segment.durationUs / 1e6, 1);
 
-      // Segments never overlap. They tile the clock exactly unless the encoder
-      // fell behind at a boundary, which can only happen with dropped frames.
+      // Segments tile the clock: each picture is shown until the next one is.
       const previous = video[position - 1];
-      if (previous !== undefined) {
-        const previousEnd = previous.startUs + previous.durationUs;
-        expect(segment.startUs).toBeGreaterThanOrEqual(previousEnd);
-        if (summary.framesDropped === 0) {
-          expect(segment.startUs).toBe(previousEnd);
-        }
-      }
+      expect(segment.startUs).toBe(
+        previous === undefined ? 0 : previous.startUs + previous.durationUs,
+      );
     }
 
     // Every journal line the C++ host writes must satisfy the TypeScript contract.
@@ -118,11 +116,8 @@ describe.skipIf(!existsSync(hostPath))('recorder host with the synthetic source'
     });
     const finalized = journal.at(-1);
     expect(finalized?.record).toBe('session-finalized');
-    // The synthetic pattern is drawn every couple of milliseconds, so its
-    // pictures are hardly older than the frame times they are encoded at.
-    const latency = finalized?.record === 'session-finalized' ? finalized.captureLatencyUs : -1;
-    expect(latency).toBeGreaterThanOrEqual(500);
-    expect(latency).toBeLessThan(20_000);
+    // Each picture is at its own time, so there is no latency to make up for (ADR-017).
+    expect(finalized).not.toHaveProperty('captureLatencyUs');
     const closed = journal.filter((entry) => entry.record === 'segment-closed');
     // The journal alone is enough to recover the session: it lists the same segments.
     expect(closed.map((entry) => hostSegmentSchema.parse(entry))).toEqual(summary.segments);
@@ -520,12 +515,9 @@ describe.skipIf(!existsSync(hostPath))('recorder host with the synthetic source'
       const previous = audio[position - 1];
       if (previous !== undefined) expect(segment.startUs).toBe(end(previous));
     }
-    // Video segments never overlap, and tile the clock unless frames were dropped.
     for (const [position, segment] of video.entries()) {
       const previous = video[position - 1];
-      if (previous === undefined) continue;
-      expect(segment.startUs).toBeGreaterThanOrEqual(end(previous));
-      if (summary.framesDropped === 0) expect(segment.startUs).toBe(end(previous));
+      expect(segment.startUs).toBe(previous === undefined ? 0 : end(previous));
     }
     const videoEndUs = Math.max(...video.map(end));
     expect(Math.abs(Math.max(...audio.map(end)) - videoEndUs)).toBeLessThan(150_000);
@@ -541,11 +533,6 @@ describe.skipIf(!existsSync(hostPath))('recorder host with the synthetic source'
       { record: 'session-resumed', atUs: resumed.elapsedUs },
       expect.objectContaining({ record: 'session-finalized' }),
     ]);
-    // A picture's age is measured on the recording's clock, which a pause does not stretch.
-    const finalized = journal.at(-1);
-    const latency = finalized?.record === 'session-finalized' ? finalized.captureLatencyUs : -1;
-    expect(latency).toBeGreaterThanOrEqual(500);
-    expect(latency).toBeLessThan(20_000);
 
     // Screenshots are opaque PNGs at the size of the video.
     for (const fileName of [still.fileName, later.fileName]) {

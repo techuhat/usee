@@ -32,6 +32,8 @@ Native 4K at 60 fps is beyond this hardware, so the host scales any display larg
 
 Since 2026-12-23 the host scales with shaders of its own in place of the video engine, and the encoder keeps to a quality instead of a bitrate: it had averaged about 25 Mbps against a 12.4 Mbps target, more than half of it padding on a still page (ADR-016). On the same machine a page of text now takes about 1 Mbps while it stands still, 3.3 Mbps while it scrolls and 10.8 Mbps for a film-like picture, all at 1080p and 60 fps, and converting and encoding run at about 110 pictures a second.
 
+Since the same day the host records each picture once, at its own time, in place of a grid of frames (ADR-017, which has the full table). A window of 3840×2160 that changes at every refresh gave the file 58 pictures a second in place of 25, on 34% of one core in place of 78%, with 424 MB of memory in place of 479 MB, graphics memory included; one of 1920×1080 took 195 MB in place of 303 MB.
+
 Open: the 30-minute soak and A/V drift runs are still to do.
 
 ## Design choices that protect performance

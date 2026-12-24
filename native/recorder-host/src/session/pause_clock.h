@@ -25,9 +25,6 @@ class PauseClock {
   std::int64_t unpaused(std::int64_t qpc_hns) const;
   // As unpaused(), or nullopt for a moment inside a pause, which is not recorded.
   std::optional<std::int64_t> recorded(std::int64_t qpc_hns) const;
-  // When unpaused time `unpaused_hns`, later than every pause so far, comes on
-  // the QPC timeline; nullopt while paused, as it comes only after the Resume.
-  std::optional<std::int64_t> when(std::int64_t unpaused_hns) const;
 
   // Of a packet of `frames` 48 kHz audio frames, the first captured at
   // `qpc_hns`, the run not captured while paused: `skip` frames from the

@@ -9,11 +9,13 @@
 
 namespace usee::recorder_host {
 
-// A test pattern at 60 fps: a checkerboard with a box that moves a step every
-// 250 ms after start(). It exercises the whole encode, segment and journal
-// pipeline without touching the user's screen, so CI and automated tests never
-// capture real content, and a frame shows the same picture at the same moment
-// of every recording, so tests can compare frames (docs/testing.md).
+// A test pattern on a screen of 60 Hz: a checkerboard with a box that moves a
+// step every 250 ms after start(). It gives a picture at each refresh for two
+// seconds, then for two seconds only when the box moves, as Windows does while
+// little changes. It exercises the whole encode, segment and journal pipeline
+// without touching the user's screen, so CI and automated tests never capture
+// real content, and shows the same picture at the same moment of every
+// recording, so tests can compare frames (docs/testing.md).
 class SyntheticSource final : public FrameSource {
  public:
   static constexpr unsigned kWidth = 1280;

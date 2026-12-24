@@ -8,6 +8,7 @@
 #include "audio/wasapi_capture.h"
 
 #include "capture/displays.h"
+#include "util/recording_thread.h"
 #include "util/utf.h"
 
 namespace usee::recorder_host {
@@ -168,8 +169,7 @@ void WasapiCapture::stop() noexcept {
 
 void WasapiCapture::run() {
   CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-  DWORD task_index = 0;
-  const HANDLE task = AvSetMmThreadCharacteristicsW(L"Audio", &task_index);
+  const RecordingThread before_others(L"Audio");
   std::vector<std::int16_t> silence;
 
   try {
@@ -208,9 +208,6 @@ void WasapiCapture::run() {
     }
   }
 
-  if (task != nullptr) {
-    AvRevertMmThreadCharacteristics(task);
-  }
   CoUninitialize();
 }
 

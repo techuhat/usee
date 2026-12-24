@@ -10,9 +10,22 @@ export function grabFrame(video: HTMLVideoElement): VideoFrame | undefined {
   }
 }
 
-/** Whether the frame at `frameUs`, which lasts `durationUs`, is the one shown at `positionUs`. */
-export function isFrameAt(frameUs: number, positionUs: number, durationUs: number): boolean {
-  return frameUs <= positionUs + 1_000 && frameUs > positionUs - durationUs;
+/**
+ * Until when `frame` is shown: a recording has a frame for each change of the
+ * screen, which stays until the next (ADR-017). `durationUs` is for a frame
+ * that does not say how long it lasts.
+ */
+export function frameEndUs(frame: VideoFrame, durationUs: number): number {
+  return frame.timestamp + (frame.duration ?? durationUs);
+}
+
+/**
+ * Whether `frame` is the one shown at `positionUs`. It looks half a
+ * millisecond on, as a time rounded to just before a frame stands for it.
+ */
+export function isFrameAt(frame: VideoFrame, positionUs: number, durationUs: number): boolean {
+  const atUs = positionUs + 500;
+  return frame.timestamp <= atUs && atUs < frameEndUs(frame, durationUs);
 }
 
 /** Lets other tasks run. A timer would take a second or more while the window is minimized. */
@@ -49,8 +62,7 @@ export async function soughtFrame(
     const waitedMs = performance.now() - start;
     if (
       frame !== undefined &&
-      (isFrameAt(frame.timestamp, video.currentTime * 1_000_000, durationUs) ||
-        waitedMs > SETTLE_MS)
+      (isFrameAt(frame, video.currentTime * 1_000_000, durationUs) || waitedMs > SETTLE_MS)
     ) {
       return frame;
     }

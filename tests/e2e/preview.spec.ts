@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { effectSchema, type DesktopBridge, type EditProjectRequest } from '@usee/contracts';
 
 import { hostExecutable, launchDesktopApp } from './launch-app';
+import { expectPreviewAt, previewMoment } from './preview-canvas';
 import { recordSynthetic } from './record';
 
 test.skip(!existsSync(hostExecutable), 'The native recorder host has not been built.');
@@ -74,12 +75,7 @@ async function stepTo(page: Page, fromFrame: number, toFrame: number): Promise<v
   for (let frame = fromFrame; frame !== toFrame; frame += Math.sign(toFrame - fromFrame)) {
     await page.keyboard.press(toFrame > fromFrame ? 'ArrowRight' : 'ArrowLeft');
   }
-  const expectedUs = Math.floor(toFrame * FRAME_US);
-  const canvas = page.getByTestId('preview-canvas');
-  await expect(canvas).toHaveAttribute('data-source-us', String(expectedUs));
-  await expect
-    .poll(async () => Math.abs(Number(await canvas.getAttribute('data-frame-us')) - expectedUs))
-    .toBeLessThanOrEqual(1_000);
+  await expectPreviewAt(page, Math.floor(toFrame * FRAME_US));
 }
 
 test('draws the cursor, clicks, zoom and blur into the preview, paused and playing', async () => {
@@ -163,12 +159,32 @@ test('draws the cursor, clicks, zoom and blur into the preview, paused and playi
     frame = 141;
     await expect(canvas).toHaveScreenshot('zoom-turned-in-3d.png', golden);
 
-    // Playing, the preview draws the frames as the video presents them.
+    // Playing, the cursor moves on at every refresh, over the picture of its
+    // own moment: the pattern stands still for a quarter of a second at a time.
+    const pausedAt = await previewMoment(page);
     await page.keyboard.press('Space');
-    const pausedAt = Number(await canvas.getAttribute('data-frame-us'));
-    await expect
-      .poll(async () => Number(await canvas.getAttribute('data-frame-us')))
-      .toBeGreaterThan(pausedAt + 200_000);
+    const played = await canvas.evaluate(async (element, afterUs) => {
+      const moments: { sourceUs: number; frameUs: number; frameEndUs: number }[] = [];
+      while (moments.length < 40) {
+        await new Promise(requestAnimationFrame);
+        const { sourceUs, frameUs, frameEndUs } = element.dataset;
+        if (Number(sourceUs) > afterUs + 100_000) {
+          moments.push({
+            sourceUs: Number(sourceUs),
+            frameUs: Number(frameUs),
+            frameEndUs: Number(frameEndUs),
+          });
+        }
+      }
+      return moments;
+    }, pausedAt.sourceUs);
+    for (const { sourceUs, frameUs, frameEndUs } of played) {
+      expect(sourceUs).toBeGreaterThanOrEqual(Math.floor(frameUs));
+      expect(sourceUs).toBeLessThanOrEqual(Math.ceil(frameEndUs));
+    }
+    const pictures = new Set(played.map((moment) => moment.frameUs));
+    const cursors = new Set(played.map((moment) => moment.sourceUs));
+    expect(cursors.size).toBeGreaterThan(3 * pictures.size);
   } finally {
     await launched.close();
   }

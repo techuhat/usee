@@ -32,6 +32,7 @@ import {
 import { PictureAspect } from './picture-aspect';
 import type { PlaybackStore } from './playback-store';
 import {
+  clamp,
   clipAt,
   clipEndUs,
   continuesMedia,
@@ -43,7 +44,7 @@ import {
   type SnapshotClip,
   type SnapshotTrack,
 } from './timeline-math';
-import { grabFrame, isFrameAt } from './video-frame';
+import { frameEndUs, grabFrame, isFrameAt } from './video-frame';
 
 type SnapshotAsset = ProjectSnapshot['assets'][number];
 
@@ -147,14 +148,15 @@ export function Player({
   const halfFrameUs = frameDurationUs(project.frameRate) / 2;
 
   /**
-   * Draws the video's current frame with its effects: at the frame's own
-   * media time while playing; paused, at the playhead, so a paused frame is
-   * exactly where the playhead is. The canvas's `data-frame-us` and
-   * `data-source-us` say which frame and which moment it shows. Returns
-   * whether the frame drawn is the one at the video's position, which a seek
-   * may not have reached yet.
+   * Draws the video's current frame with its effects: paused, at the playhead;
+   * playing, at the moment the video will have come to `aheadMs` from now, when
+   * the display shows the canvas. The canvas's `data-frame-us`,
+   * `data-frame-end-us` and `data-source-us` say which frame it shows, until
+   * when that one lasts, and which moment is drawn over it. Returns whether the
+   * frame drawn is the one at the video's position, which a seek may not have
+   * reached yet.
    */
-  const paint = useEffectEvent((): boolean => {
+  const paint = useEffectEvent((aheadMs = 0): boolean => {
     const canvas = canvasRef.current;
     const video = videoRef.current;
     const context = canvas?.getContext('2d');
@@ -173,6 +175,7 @@ export function Player({
       context.fillRect(0, 0, canvas.width, canvas.height);
       delete canvas.dataset['sourceUs'];
       delete canvas.dataset['frameUs'];
+      delete canvas.dataset['frameEndUs'];
       return true;
     }
     // One snapshot for every layer, so they all show the same frame.
@@ -181,10 +184,21 @@ export function Player({
       return false; // keeps the last frame until this one has loaded
     }
     try {
+      const { playing: isPlaying, playheadUs: timeUs } = playback.getState();
       const frameUs = source.timestamp;
-      const sourceUs = playback.getState().playing
-        ? frameUs
-        : sourceTimeUs(clip, playback.getState().playheadUs);
+      const endUs = frameEndUs(source, 2 * halfFrameUs);
+      const positionUs = video.currentTime * 1_000_000;
+      if (
+        isPlaying &&
+        (endUs <= clip.sourceStartUs || frameUs >= sourceTimeUs(clip, clipEndUs(clip)))
+      ) {
+        return true; // just after a cut, the video still holds a frame from before it
+      }
+      // While a frame stays, the cursor and the camera move on over it; they
+      // never run ahead of the picture or fall behind it.
+      const sourceUs = isPlaying
+        ? clamp(positionUs + aheadMs * 1_000 * clip.speed, frameUs, endUs)
+        : sourceTimeUs(clip, timeUs);
       const frameSize = { width: source.displayWidth, height: source.displayHeight };
       const path = asset.pointer === null ? undefined : cursorPaths.get(asset.pointer.streamId);
       const composed = composeFrame(
@@ -222,7 +236,8 @@ export function Player({
       }
       canvas.dataset['sourceUs'] = String(Math.round(sourceUs));
       canvas.dataset['frameUs'] = String(frameUs);
-      return isFrameAt(frameUs, video.currentTime * 1_000_000, 2 * halfFrameUs);
+      canvas.dataset['frameEndUs'] = String(endUs);
+      return isFrameAt(source, positionUs, 2 * halfFrameUs);
     } finally {
       source.close();
     }
@@ -294,22 +309,38 @@ export function Player({
     }
   }, [track]);
 
-  // While playing, the video is the clock: follow it, cross cuts, stop at the end.
+  // While playing, the video is the clock: follow it, cross cuts, stop at the
+  // end, and draw at every refresh of the display, as the cursor moves between
+  // the recording's pictures too.
   useEffect(() => {
     const video = videoRef.current;
     if (!playing || video === null) {
       return;
     }
     let frame = 0;
-    const tick = () => {
+    let lastMs = 0;
+    // From one refresh to the next: the shortest so far, as some come late.
+    let refreshMs = 1_000 / 60;
+    const tick = (nowMs: number) => {
+      refreshMs = Math.min(refreshMs, nowMs - lastMs);
+      lastMs = nowMs;
       if (follow()) {
+        paint(nowMs + refreshMs - performance.now());
         frame = requestAnimationFrame(tick);
       }
     };
+    // The video is hidden under the canvas, and Chromium keeps a hidden video's
+    // frames up with the display only while someone asks for them.
+    let nextFrame = 0;
+    const onFrame = () => {
+      nextFrame = video.requestVideoFrameCallback(onFrame);
+    };
+    onFrame();
     void video.play().catch(() => playback.getState().setPlaying(false));
     frame = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(frame);
+      video.cancelVideoFrameCallback(nextFrame);
       video.pause();
     };
   }, [playing, playback]);
@@ -349,21 +380,6 @@ export function Player({
       video.removeEventListener('seeked', onFrameReady);
     };
   }, [playback]);
-
-  // Playing, every frame the video presents is drawn at its own time.
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!playing || video === null) {
-      return;
-    }
-    let handle = 0;
-    const onFrame: VideoFrameRequestCallback = () => {
-      paint();
-      handle = video.requestVideoFrameCallback(onFrame);
-    };
-    handle = video.requestVideoFrameCallback(onFrame);
-    return () => video.cancelVideoFrameCallback(handle);
-  }, [playing]);
 
   // New effects, settings, a loaded pointer stream or image: draw the paused frame again.
   useEffect(() => {

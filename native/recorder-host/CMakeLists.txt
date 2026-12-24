@@ -37,12 +37,13 @@ add_library(recorder_host_core STATIC
   src/protocol/framing.cpp
   src/protocol/json.cpp
   src/protocol/messages.cpp
-  src/session/frame_store.cpp
   src/session/journal.cpp
   src/session/media_clock.cpp
   src/session/pause_clock.cpp
+  src/session/picture_schedule.cpp
   src/session/recording_session.cpp
   src/session/task_queue.cpp
+  src/session/video_recorder.cpp
   src/util/host_config.cpp
   src/util/host_error.cpp
   src/util/log.cpp
@@ -91,9 +92,10 @@ add_executable(recorder-host-tests
   tests/media_tests.cpp
   tests/picture_tests.cpp
   tests/protocol_tests.cpp
+  tests/recorder_tests.cpp
   tests/session_tests.cpp
 )
 target_include_directories(recorder-host-tests PRIVATE tests)
 target_precompile_headers(recorder-host-tests PRIVATE src/pch.h)
-target_link_libraries(recorder-host-tests PRIVATE recorder_host_core)
+target_link_libraries(recorder-host-tests PRIVATE recorder_host_core powrprof)
 add_test(NAME recorder-host-tests COMMAND recorder-host-tests)

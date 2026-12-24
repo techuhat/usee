@@ -42,9 +42,10 @@ class VideoSegmentWriter {
   VideoSegmentWriter& operator=(const VideoSegmentWriter&) = delete;
 
   // GPU mode: `sample` wraps `texture`, which is NV12. CPU mode: `texture` is
-  // read back and `sample` is ignored.
+  // read back and `sample` is ignored. The first picture is always a keyframe;
+  // others on demand, or when the format's `gop_frames` have passed without.
   void write(IMFSample* sample, ID3D11Texture2D* texture, std::int64_t time_hns,
-             std::int64_t duration_hns);
+             std::int64_t duration_hns, bool keyframe = false);
   void finalize();
 
   const EncoderInfo& encoder() const noexcept { return encoder_; }

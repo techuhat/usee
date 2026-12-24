@@ -6,11 +6,11 @@ The independently restartable C++20/WinRT process that owns capture, audio and l
 
 Implemented in Phase 1:
 
-- Windows Graphics Capture of one display through D3D11, at a constant 30 or 60 fps.
+- Windows Graphics Capture of one display through D3D11: each new picture at the time the screen showed it, at most 30 or 60 a second (ADR-017).
 - WASAPI microphone capture on the same QPC session clock.
 - Colour conversion and scaling with its own pixel shaders, H.264 at a constant quality (Media Foundation, hardware with a software fallback; ADR-016) and AAC in self-contained segments.
 - A journal flushed per record, and segments hashed with SHA-256, for crash recovery.
-- Bounded memory under load: one held picture and fixed GPU texture pools; late ticks are dropped and counted.
+- Bounded memory under load: one held picture and fixed GPU texture pools; pictures it is too late to take are left out and counted.
 - A synthetic test-pattern source, so automated tests never capture the real screen.
 
 Planned: window capture and GPU region crop, system-audio loopback, pointer and click tracking, synchronized pause.
@@ -34,7 +34,7 @@ src/protocol/                 framing, JSON helpers, message envelopes
 src/capture/                  D3D11 device, display enumeration, WGC capture, synthetic source
 src/audio/                    WASAPI microphone capture and endpoint enumeration
 src/encode/                   colour conversion and scaling, H.264 and AAC segment writers, GPU sample pool
-src/session/                  recording session, frame store, journal, media clock, worker queue
+src/session/                  recording session, video recorder and its schedule, journal, clocks, worker queue
 src/util/                     errors, launch configuration, logging, SHA-256, UTF-8
 tests/                        unit tests (no third-party framework)
 ```

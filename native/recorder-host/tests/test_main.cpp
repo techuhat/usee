@@ -1,10 +1,12 @@
 #include "pch.h"
 
 #include <cstdio>
+#include <string_view>
 
 #include "test_harness.h"
 
-int wmain() {
+// With an argument, only the tests whose name contains it.
+int main(int count, char** arguments) {
   // Unbuffered, so a test that ends the process still leaves its name in a piped log.
   std::setvbuf(stdout, nullptr, _IONBF, 0);
 
@@ -15,8 +17,14 @@ int wmain() {
     return 1;
   }
 
+  const std::string_view wanted = count > 1 ? arguments[1] : "";
+  int run = 0;
   int failures = 0;
   for (const auto& test_case : test::registry()) {
+    if (std::string_view(test_case.name).find(wanted) == std::string_view::npos) {
+      continue;
+    }
+    ++run;
     std::printf("  %s ... ", test_case.name);
     try {
       test_case.body();
@@ -31,6 +39,6 @@ int wmain() {
                   winrt::to_string(error.message()).c_str());
     }
   }
-  std::printf("%zu tests, %d failed\n", test::registry().size(), failures);
+  std::printf("%d tests, %d failed\n", run, failures);
   return failures == 0 ? 0 : 1;
 }

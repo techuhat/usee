@@ -51,14 +51,16 @@ export async function recordSynthetic(
     readonly source?: 'display' | 'window' | 'chosen';
   },
 ): Promise<string> {
+  // Windows scans a host that has just been built as it first starts.
+  const firstStart = { timeout: 20_000 };
   if (source === 'window') {
     await page.getByRole('radio', { name: 'Window', exact: true }).click();
     const picker = page.getByLabel('Window', { exact: true });
-    await expect(picker.locator('option[value="window-synthetic"]')).toHaveCount(1);
+    await expect(picker.locator('option[value="window-synthetic"]')).toHaveCount(1, firstStart);
     await picker.selectOption('window-synthetic');
   } else if (source === 'display') {
     const screen = page.getByLabel('Screen');
-    await expect(screen.locator('option[value="synthetic-0"]')).toHaveCount(1);
+    await expect(screen.locator('option[value="synthetic-0"]')).toHaveCount(1, firstStart);
     await screen.selectOption('synthetic-0');
   }
   if (withTone) {

@@ -431,9 +431,10 @@ export const journalRecordSchema = z.discriminatedUnion('record', [
     framesDropped: count,
     segments: count,
     /**
-     * Since 1.3: how much older than its frame time a picture is, the median
-     * over the session's new pictures, negative when they are shown after
-     * their frame time; absent when none was encoded or it was implausible.
+     * From hosts since 1.3 that stamped pictures with a grid of frame times:
+     * how much older than its frame time a picture is, the median over the
+     * session, negative when they are shown after it. Absent since pictures
+     * are at their own times (ADR-017).
      */
     captureLatencyUs: z.number().int().min(-250_000).max(250_000).optional(),
   }),

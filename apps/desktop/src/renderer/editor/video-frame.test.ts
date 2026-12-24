@@ -4,20 +4,29 @@ import { isFrameAt, soughtFrame } from './video-frame';
 
 const FRAME_US = 16_667;
 
+/** A frame at a time, and how long it says it lasts, which some do not. */
+interface Held {
+  readonly timestamp: number;
+  readonly duration: number | null;
+}
+const held = (timestamp: number, duration: number | null = null): Held => ({ timestamp, duration });
+
 /** How many of the frames taken from a video were freed. */
 let freed = 0;
 /** How much later each look at the clock finds it. */
 let tickMs = 0;
 
-class Frame {
+class Frame implements Held {
   readonly timestamp: number;
+  readonly duration: number | null;
 
-  constructor(video: { readonly held: number | undefined }) {
+  constructor(video: { readonly held: Held | undefined }) {
     const { held } = video;
     if (held === undefined) {
       throw new DOMException('The video has no picture yet.', 'InvalidStateError');
     }
-    this.timestamp = held;
+    this.timestamp = held.timestamp;
+    this.duration = held.duration;
   }
 
   close(): void {
@@ -26,7 +35,7 @@ class Frame {
 }
 
 /** A video sought to `positionUs`, which holds one of `frames` after another, then the last. */
-function sought(positionUs: number, frames: readonly (number | undefined)[]): HTMLVideoElement {
+function sought(positionUs: number, frames: readonly (Held | undefined)[]): HTMLVideoElement {
   let looks = 0;
   return {
     readyState: 4,
@@ -52,11 +61,26 @@ afterEach(() => {
 });
 
 describe('isFrameAt', () => {
+  const at = (frame: Held, positionUs: number) =>
+    isFrameAt(frame as VideoFrame, positionUs, FRAME_US);
+
   it('takes the frame shown at a position, not the one before or after it', () => {
-    expect(isFrameAt(300_000, 300_000, FRAME_US)).toBe(true);
-    expect(isFrameAt(300_000, 310_000, FRAME_US)).toBe(true);
-    expect(isFrameAt(300_000, 320_000, FRAME_US)).toBe(false);
-    expect(isFrameAt(300_000, 290_000, FRAME_US)).toBe(false);
+    expect(at(held(300_000), 300_000)).toBe(true);
+    expect(at(held(300_000), 310_000)).toBe(true);
+    expect(at(held(300_000), 320_000)).toBe(false);
+    expect(at(held(300_000), 290_000)).toBe(false);
+  });
+
+  it('knows how long a frame of a still screen stays', () => {
+    const still = held(300_000, 3_000_000);
+    expect(at(still, 1_700_000)).toBe(true);
+    expect(at(still, 3_299_000)).toBe(true);
+    expect(at(still, 3_300_000)).toBe(false);
+  });
+
+  it('takes a time rounded to just before a frame for that frame', () => {
+    expect(at(held(300_000, 100_000), 299_999.7)).toBe(true);
+    expect(at(held(200_000, 100_000), 299_999.7)).toBe(false);
   });
 });
 
@@ -64,15 +88,21 @@ describe('soughtFrame', () => {
   const running = new AbortController().signal;
 
   it('waits for the frame sought, past a video without one and the frame from before', async () => {
-    const video = sought(300_000, [undefined, undefined, 250_000, 250_000, 300_000]);
+    const before = held(250_000);
+    const video = sought(300_000, [undefined, undefined, before, before, held(300_000)]);
     const frame = await soughtFrame(video, FRAME_US, running);
     expect(frame.timestamp).toBe(300_000);
     expect(freed).toBe(2);
   });
 
+  it('takes a frame that stays past the position without waiting for another', async () => {
+    const video = sought(2_000_000, [held(300_000, 3_000_000), held(9_000_000)]);
+    expect((await soughtFrame(video, FRAME_US, running)).timestamp).toBe(300_000);
+  });
+
   it('takes the frame there when the recording has none nearer', async () => {
     tickMs = 100;
-    const frame = await soughtFrame(sought(300_000, [200_000]), FRAME_US, running);
+    const frame = await soughtFrame(sought(300_000, [held(200_000)]), FRAME_US, running);
     expect(frame.timestamp).toBe(200_000);
   });
 

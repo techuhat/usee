@@ -11,9 +11,24 @@ using winrt::Windows::Graphics::DirectX::DirectXPixelFormat;
 
 namespace {
 
-// Two for Windows to draw into, and one for the newest picture, which is kept
-// for as long as nothing on the screen changes.
-constexpr std::int32_t kPoolTextures = 3;
+// One is the newest picture, kept for as long as nothing on the screen changes.
+// Windows draws into the others and leaves a picture out when none is free; one
+// that is given back takes some refreshes to be used again. With three, one
+// picture in fifty was missing; with six, next to none (ADR-017).
+constexpr std::int32_t kPoolTextures = 6;
+
+// Windows since 11 24H2 leaves out a picture that comes less than 16 ms after
+// the one before, so a screen of 60 Hz lost one whenever a refresh was a hair
+// early. Which pictures a recording takes is for its schedule to say (ADR-017).
+constexpr std::int64_t kLeastIntervalHns = 40'000;  // 4 ms: each refresh, up to 240 Hz
+
+// IGraphicsCaptureSession5, which this SDK does not know yet. A TimeSpan is an
+// integer of 100 ns units.
+struct __declspec(uuid("67c0ea62-1f85-5061-925a-239be0ac09cb")) __declspec(novtable)
+    SessionWithInterval : ::IInspectable {
+  virtual HRESULT __stdcall get_MinUpdateInterval(std::int64_t* hns) noexcept = 0;
+  virtual HRESULT __stdcall put_MinUpdateInterval(std::int64_t hns) noexcept = 0;
+};
 
 // Gives the frame's texture back to the pool.
 struct HeldFrame {
@@ -77,6 +92,9 @@ void DisplayCapture::open(bool include_cursor) {
   if (winrt::Windows::Foundation::Metadata::ApiInformation::IsPropertyPresent(
           L"Windows.Graphics.Capture.GraphicsCaptureSession", L"IsCursorCaptureEnabled")) {
     session_.IsCursorCaptureEnabled(include_cursor);
+  }
+  if (const auto session = session_.try_as<SessionWithInterval>()) {
+    session->put_MinUpdateInterval(kLeastIntervalHns);
   }
 
   frame_arrived_ = pool_.FrameArrived(
