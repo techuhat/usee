@@ -4,6 +4,10 @@ Notable changes to usee are listed here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-24
+
+The second release in one day. The Delete button was listed as an evening's work, and for once an estimate was right.
+
 ### Added
 
 - A recording can be deleted where it is listed. The Delete button beside its date, on Home and under Recordings, asks once and moves the recording to the Recycle Bin, so take 14 can still come back when it turns out to have been the good one. A recording that is being exported stays until its export has ended. [@BrannonKing](https://github.com/BrannonKing) asked for this ([#10](https://github.com/techuhat/usee/issues/10)).
@@ -107,7 +111,8 @@ The first release: usee's first installer, built from the public source by GitHu
 - A welcome tour on the first start, a short intro as the window opens, and an icon drawn for every size Windows shows.
 - A per-user Windows installer, not signed yet.
 
-[Unreleased]: https://github.com/techuhat/usee/compare/v0.1.4...HEAD
+[Unreleased]: https://github.com/techuhat/usee/compare/v0.1.5...HEAD
+[0.1.5]: https://github.com/techuhat/usee/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/techuhat/usee/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/techuhat/usee/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/techuhat/usee/compare/v0.1.1...v0.1.2
