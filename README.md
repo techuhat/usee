@@ -8,7 +8,7 @@
 
 Record your screen and get a video that looks edited: usee zooms in where you click,<br>
 smooths the cursor, moves the camera in 3D and sets the picture on a background.<br>
-Built for developers who record demos, tutorials and bug reports.
+Built for developers who record demos, tutorials and the bug that stops happening once someone watches.
 
 [![CI](https://github.com/techuhat/usee/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/techuhat/usee/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/techuhat/usee?include_prereleases&label=release&color=ffb23e&labelColor=171717)](https://github.com/techuhat/usee/releases/latest)
@@ -18,18 +18,25 @@ Built for developers who record demos, tutorials and bug reports.
 
 </div>
 
-![The usee editor: a recording turned in 3D over a peach gradient, the 3D camera panel with its five moves, and the timeline below](docs/images/editor.png)
+![The usee editor: a recording of a deploy page, turned in 3D toward the button the cursor is on, over a coral background; the 3D camera panel with its five moves; and the timeline with its zooms, blur, text and arrow](docs/images/editor.png)
+
+<p align="center"><sub>A made-up deploy page. No production was harmed.</sub></p>
 
 ## ⬇️ Download
 
+**[Download the installer](https://github.com/techuhat/usee/releases/latest)** (`usee-<version>-setup.exe`, from the latest release), or get usee from the Microsoft Store. It is the same app, for Windows 10 (version 2004 or later) and Windows 11, x64. The website, [techuhat.github.io/usee](https://techuhat.github.io/usee/), shows it moving.
+
 <a href="https://apps.microsoft.com/detail/9n7gb8ld2g62?mode=direct"><img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200" alt="Get it from Microsoft"></a>
 
-usee is in the [Microsoft Store](https://apps.microsoft.com/detail/9n7gb8ld2g62), for Windows 10 (version 2004 or later) and Windows 11, x64. The Store signs it, so it installs without a SmartScreen warning and keeps itself up to date.
-
-You can also get the installer from the [latest release](https://github.com/techuhat/usee/releases/latest). It installs for your user alone, with no administrator rights. The website, [techuhat.github.io/usee](https://techuhat.github.io/usee/), shows what usee does.
+|              | Installer from GitHub                                    | Microsoft Store                                   |
+| ------------ | -------------------------------------------------------- | ------------------------------------------------- |
+| New versions | At once                                                  | A little later, once Microsoft has looked at them |
+| Updates      | You fetch them, like in the good old days                | By itself                                         |
+| SmartScreen  | Warns the first time: **More info**, then **Run anyway** | Says nothing, as the Store signs usee             |
+| Installs     | For your user alone, with no administrator rights        | The same                                          |
 
 > [!NOTE]
-> The installer on GitHub is not signed yet, so Windows SmartScreen may warn the first time you run it: choose **More info**, then **Run anyway**. The [code signing policy](#-code-signing-policy) says how signed releases will be made.
+> The installer on GitHub is not signed yet, which is what SmartScreen is asking about. The [code signing policy](#-code-signing-policy) says how signed releases will be made.
 
 ## 🎬 What it does
 
@@ -37,11 +44,11 @@ You can also get the installer from the [latest release](https://github.com/tech
   <tr>
     <td width="50%" valign="top">
       <b>🎥 Record</b><br>
-      A whole screen, one window or an area you draw, at 30 or 60 fps, with your microphone and the sound your computer plays. A three-second countdown starts it, and a small bar that stays out of the recording pauses it, takes screenshots and stops it (so do the tray and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F10</kbd>).
+      A whole screen, one window or an area you draw, at 30 or 60 fps, with your microphone and the sound your computer plays. As large as your screen, up to 4K, where your graphics card keeps up. A small bar that stays out of the recording pauses it, takes screenshots and stops it (so do the tray and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F10</kbd>).
     </td>
     <td width="50%" valign="top">
       <b>🔍 Auto zoom</b><br>
-      Zooms in on clicks and where the pointer rests, then follows the pointer while zoomed. Add your own zooms and set their depth, position and timing.
+      Zooms in on clicks and where the pointer rests, then follows the pointer while zoomed. Add your own zooms and set their depth, position and timing. Your viewers can finally read the 11-pixel text in your terminal.
     </td>
   </tr>
   <tr>
@@ -51,27 +58,27 @@ You can also get the installer from the [latest release](https://github.com/tech
     </td>
     <td valign="top">
       <b>🖱️ Smooth cursor</b><br>
-      Smooth movement that stays on the real pointer, in the size and colour you choose, with a click effect (ripple, pulse, ring or bounce) and a spotlight. A highlight shows viewers where it is: a circle, or a line to read along.
+      Smooth movement that stays on the real pointer, in the size and colour you choose, with a click effect (ripple, pulse, ring or bounce) and a spotlight. A highlight shows viewers where it is: a circle, or a line to read along, for explaining error messages to people who closed them.
     </td>
   </tr>
   <tr>
     <td valign="top">
       <b>🎨 Canvas</b><br>
-      A solid colour, a gradient, your own image or the recording itself, blurred, behind the picture. Padding, rounded corners, shadow, aspect ratios and motion blur.
+      Eleven plain backgrounds from chalk to black, any colour of your own, your own image, or the recording itself, blurred. Padding, rounded corners, shadow, aspect ratios and motion blur.
     </td>
     <td valign="top">
       <b>✏️ Annotations</b><br>
-      Words, arrows and boxes over the video, and blur for anything private, as a rectangle, an ellipse or a polygon.
+      Words, arrows and boxes over the video, and blur, as a rectangle, an ellipse or a polygon, for anything private and for the <code>.env</code> you never opened.
     </td>
   </tr>
   <tr>
     <td valign="top">
       <b>✂️ Timeline</b><br>
-      Split, trim, ripple-delete and change speed from 0.25× to 4×, with undo and redo. Each clip shows its frames and its waveform.
+      Split, trim, ripple-delete and change speed from 0.25× to 4×, with undo and redo. Each clip shows its frames and its waveform. <kbd>Ctrl</kbd>+<kbd>Z</kbd> works here, unlike in production.
     </td>
     <td valign="top">
       <b>📦 Export</b><br>
-      MP4 at 1080p30, 1080p60, 1440p30 or 4K30, encoded by Windows' own H.264 encoder, on the graphics card when it can.
+      MP4 at 1080p30, 1080p60, 1440p30 or 4K30, encoded by Windows' own H.264 encoder, on the graphics card when it can. It keeps its speed behind other windows, so you can go back to looking busy.
     </td>
   </tr>
 </table>
@@ -80,7 +87,7 @@ You can also get the installer from the [latest release](https://github.com/tech
 
 Screen recordings show a lot, so usee keeps them with you.
 
-- Recordings stay on your computer. There is no account, no cloud upload and no telemetry.
+- Recordings stay on your computer. There is no account, no cloud upload and no telemetry. usee could not sell your data if it wanted to: it does not have it.
 - The microphone is chosen for each recording and never remembered.
 - usee records where the pointer moves and clicks, to draw the cursor. It never reads keystrokes.
 - Window titles appear only in the window picker. Logs and project files name a window by an ID, and logs hide your user folder.
@@ -100,7 +107,7 @@ The [privacy policy](PRIVACY.md) has the details: what is kept, where, and how t
 git clone https://github.com/techuhat/usee.git
 cd usee
 npm install            # pinned dependencies and Electron
-npm run build:native   # the C++ recorder host, with its tests
+npm run build:native   # the C++ recorder host, with its tests: time for chai
 npm run dev            # starts usee in development mode
 ```
 
@@ -111,7 +118,7 @@ npm run dev            # starts usee in development mode
 
 ## 🗺️ Roadmap
 
-Coming next, in this order: more annotations (shapes, callouts, a magnifier, spotlights, motion), cursor styles and click sounds, per-clip volume and background music, GIF and more export sizes, and named presets.
+Coming next, in this order: more annotations (shapes, callouts, a magnifier, spotlights, motion), cursor styles and click sounds, per-clip volume and background music, GIF, however you pronounce it, and more export sizes, and named presets.
 
 Webcam, captions, noise reduction and anything that reads keystrokes each wait for a privacy and licence review first. [docs/roadmap.md](docs/roadmap.md) lists every feature and where it stands.
 
@@ -125,10 +132,10 @@ flowchart LR
   main <--> project
   main -->|frames| ffmpeg["🎞️ FFmpeg"] --> mp4["MP4"]
 
-  classDef app fill:#191e33,stroke:#5fd3e8,color:#eef1fb
-  classDef native fill:#191e33,stroke:#ffb23e,color:#eef1fb
-  classDef store fill:#191e33,stroke:#a6aecb,color:#eef1fb
-  classDef out fill:#dc3045,stroke:#dc3045,color:#ffffff
+  classDef app fill:#212121,stroke:#a9a9a9,color:#f3f3f3
+  classDef native fill:#212121,stroke:#ffb23e,color:#f3f3f3
+  classDef store fill:#ececea,stroke:#a9a9a9,color:#141414
+  classDef out fill:#d93223,stroke:#d93223,color:#ffffff
   class editor,main app
   class host,ffmpeg native
   class project store
@@ -139,7 +146,17 @@ The Electron app holds the interface, the editing and the export. Capture runs i
 
 ## 🤝 Contributing
 
-Bug reports, ideas and pull requests are all welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers the setup, the checks to run and how the docs work as the specification. Features marked **Next** in the [roadmap](docs/roadmap.md) are good places to start. Questions and ideas go to [Discussions](https://github.com/techuhat/usee/discussions), and [GitHub Sponsors](https://github.com/sponsors/techuhat) keeps usee free and moving. Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+> **If I can't get to it, git to it.**
+
+usee has one maintainer and a finite number of evenings. If an update runs late, or a bug you know by name is still open, don't wait for me: fix it and send the pull request. For once, `git blame` will say something nice about you.
+
+It has worked before. [#12](https://github.com/techuhat/usee/issues/12), every cut sending the sound back to the start of the video, came from [BrannonKing](https://github.com/BrannonKing) with its cause and its fix, and usee 0.1.4 has both.
+
+- **Good for an evening:** a way to [delete a recording](https://github.com/techuhat/usee/issues/10), or anything else [CONTRIBUTING.md](CONTRIBUTING.md#good-places-to-start) lists as small.
+- **Good for more than one:** [joining two recordings](https://github.com/techuhat/usee/issues/11), [all screens at once](https://github.com/techuhat/usee/issues/9), or what the [roadmap](docs/roadmap.md) marks **Next**.
+- **Good without any code:** usee was made and measured on one laptop, with AMD graphics and one screen. If yours is different, try usee on it and say what happened.
+
+[CONTRIBUTING.md](CONTRIBUTING.md) has the setup and the checks to run. Questions and ideas go to [Discussions](https://github.com/techuhat/usee/discussions), and [GitHub Sponsors](https://github.com/sponsors/techuhat) pays for the chai the C++ build needs. Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## 🔏 Code signing policy
 

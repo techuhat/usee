@@ -33,10 +33,10 @@ Upload `usee-<version>-store.appx` from the Release run for the version's tag: o
 ```text
 usee is a free, open-source screen recorder and editor for Windows. Record a screen, a window or an area, and usee turns it into a video that looks edited: the camera zooms in where you click, follows the pointer, and can turn in 3D toward each action.
 
-Everything stays on your computer. usee has no account and no telemetry, and it never uploads your recordings.
+Everything stays on your computer. usee has no account and no telemetry, and it never uploads your recordings. There is no watermark, no trial, and no email asking why you left.
 
 Record
-• A whole screen, one window or an area you draw, at 30 or 60 fps
+• A whole screen, one window or an area you draw, at 30 or 60 fps, as large as your screen, up to 4K, where your graphics card keeps up
 • Your microphone, when you pick one for that recording
 • The sound your computer plays, once you switch it on
 • A three-second countdown first, then a small bar, never in the recording, to pause, take screenshots and stop
@@ -45,24 +45,30 @@ Edit
 • Automatic zoom on clicks and where the pointer rests, and zooms of your own
 • 3D camera moves: presets, drag to turn, and a lens setting
 • A smooth cursor with its own size, colour, click effects and a spotlight
-• Backgrounds (solid, gradient, your own image or a blur of the recording), padding, rounded corners, shadow and aspect ratios
-• Words, arrows and boxes, and blur for anything private
+• A highlight at the cursor: a circle, or a line to read along, for lessons and long error messages
+• Backgrounds (plain colours, your own image or a blur of the recording), padding, rounded corners, shadow and aspect ratios
+• Words, arrows and boxes, and blur for anything private, such as the .env you never opened
 • A timeline with split, trim, speed changes, undo and redo
 
 Export
 • MP4 at 1080p30, 1080p60, 1440p30 or 4K30
 
-usee is free software under the MIT License. Its source code, issues and roadmap are at github.com/techuhat/usee.
+usee is free software under the MIT License. Its source code, issues and roadmap are at github.com/techuhat/usee. It has one maintainer and a finite number of evenings, so if I can't get to it, git to it.
 ```
 
 ### What's new in this version
 
-Blank on the first submission, as Partner Center asks. From the next one on, the changes in that version's CHANGELOG section, in plain words. For 0.1.3:
+Blank on the first submission, as Partner Center asks. From the next one on, the changes in that version's CHANGELOG section, in plain words. The Store went from 0.1.2 to 0.1.4, so this has the changes of 0.1.3 as well. For 0.1.4:
 
 ```text
-• Record the sound your computer plays, alone or with your microphone. The switch stays as you last set it.
-• A small bar to pause, take screenshots and stop. Neither the bar nor using it shows in the recording.
-• A recording's sound now ends where you press Stop.
+• A new look in plain greys, light or dark as your Windows is, with more room for your video.
+• Recordings like the real screen: up to 4K where your graphics card keeps up, every picture the screen showed, clean black text, and a cursor that is where it was.
+• A highlight at the cursor: a circle, or a line to read along.
+• Your own image behind the recording, sharp or blurred, and eleven plain backgrounds.
+• Exports stay sharp while the picture moves, keep their speed behind other windows, and play each clip's sound where the clip is.
+• The sound your computer plays, alone or with your microphone.
+• A small bar to pause, take screenshots and stop, which never shows in the recording.
+• All of that in a download 17 MB smaller.
 ```
 
 ### Short description
@@ -78,8 +84,8 @@ A free, open-source screen recorder for Windows. It zooms in where you click, fo
 1. Records a screen, a window or an area, at 30 or 60 fps, with your microphone and the sound your computer plays
 2. Zooms in where you click and follows the pointer
 3. 3D camera moves with presets, drag to turn and a lens setting
-4. A smooth cursor with click effects and a spotlight
-5. Backgrounds, padding, rounded corners and shadow
+4. A smooth cursor with click effects, a spotlight and a highlight to read along
+5. Plain backgrounds or your own image, padding, rounded corners and shadow
 6. Words, arrows and boxes, and blur for anything private
 7. A timeline with split, trim, speed, undo and redo
 8. MP4 export up to 4K
@@ -88,14 +94,15 @@ A free, open-source screen recorder for Windows. It zooms in where you click, fo
 
 ### Screenshots
 
-In this order, from `docs/store/screenshots/` (1440 × 900). They show usee's built-in test pattern, recorded through its synthetic source, not anyone's screen.
+In this order, from `docs/store/screenshots/` (1920 × 1200). They show the real app with made-up recordings, pages drawn for these pictures, not anyone's screen.
 
-| File              | Caption                                                    |
-| ----------------- | ---------------------------------------------------------- |
-| `1-3d-camera.png` | The camera turns in 3D toward each click                   |
-| `2-canvas.png`    | A gradient background, padding, rounded corners and shadow |
-| `3-export.png`    | Export an MP4 at up to 4K                                  |
-| `4-welcome.png`   | A short tour on the first start                            |
+| File              | Caption                                                            |
+| ----------------- | ------------------------------------------------------------------ |
+| `1-3d-camera.png` | The camera turns in 3D toward each click                           |
+| `2-highlight.png` | A line to read along, for lessons and long error messages          |
+| `3-canvas.png`    | Eleven plain backgrounds or your own image, with rounded corners   |
+| `4-export.png`    | Export an MP4 at up to 4K                                          |
+| `5-home.png`      | Pick a screen, a window or an area, and see how it will look first |
 
 ### Store logos
 
@@ -120,7 +127,7 @@ Under Trailers and additional assets. The trailer plays at the top of the listin
 | Thumbnail           | `trailer-thumbnail.png`, 1920 × 1080: the icon and the name beside the editor |
 | 16:9 Super hero art | `docs/store/super-hero-art-3840x2160.png`: the icon alone, with no words      |
 
-usee recorded the trailer itself: its own website, used on a real screen, then the editor's features one after another, each named by a caption. The captions sit centred and clear of the bottom edge, because some Store layouts crop the top and bottom. The trailer shows no age rating, which the Store does not allow in trailers. The video and its thumbnail are kept outside the repository.
+usee recorded the trailer itself: its own website, used on a real screen, then the editor's features one after another, each named by a caption. The captions sit centred and clear of the bottom edge, because some Store layouts crop the top and bottom. The trailer shows no age rating, which the Store does not allow in trailers. It was made before 0.1.4 and still shows the navy look; a new one is to be made. The video and its thumbnail are kept outside the repository.
 
 ### Keywords
 

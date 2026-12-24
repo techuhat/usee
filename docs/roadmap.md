@@ -20,8 +20,10 @@ Status: **Done**; **Partial**; **Next**, buildable without an open decision; **L
 | Three-second countdown                                          | Done           |                                                          |
 | The app hides while recording; stop from the tray or a shortcut | Done           |                                                          |
 | A recording bar out of the picture: pause, screenshot, stop     | Done           | ADR-014                                                  |
+| Delete a recording                                              | Next           | Asked for in #10; into the Recycle Bin                   |
 | Start a recording from the tray                                 | Later          |                                                          |
 | Teleprompter                                                    | Later          |                                                          |
+| All screens at once                                             | Decision first | Asked for in #9; one video for each, or one wide one     |
 | Webcam                                                          | Decision first | Camera access, layouts                                   |
 | A phone or tablet over USB                                      | Decision first |                                                          |
 
@@ -102,6 +104,7 @@ Status: **Done**; **Partial**; **Next**, buildable without an open decision; **L
 | Split, trim, ripple delete, speed, undo and redo | Done           |                  |
 | Pictures and the waveform along each clip        | Done           |                  |
 | Import an existing video                         | Next           |                  |
+| Join two recordings                              | Next           | Asked for in #11 |
 | Speed up typing                                  | Decision first | Reads keystrokes |
 
 ## Export
