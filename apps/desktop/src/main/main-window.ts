@@ -1,13 +1,14 @@
 import {
+  app,
   BrowserWindow,
   nativeTheme,
   type TitleBarOverlayOptions,
   type WebPreferences,
 } from 'electron';
 
-import { TITLE_BAR_HEIGHT, WINDOW_GROUND } from '@usee/contracts';
+import { LOCALE_ARGUMENT, TITLE_BAR_HEIGHT, WINDOW_GROUND } from '@usee/contracts';
 
-import type { DesktopEnvironment } from './desktop-environment';
+import { dateLocale, type DesktopEnvironment } from './desktop-environment';
 
 /** Every app window's renderer: sandboxed and isolated, with only the preload's bridge. */
 export function rendererWebPreferences(environment: DesktopEnvironment): WebPreferences {
@@ -20,6 +21,7 @@ export function rendererWebPreferences(environment: DesktopEnvironment): WebPref
     webSecurity: true,
     allowRunningInsecureContent: false,
     spellcheck: false,
+    additionalArguments: [`${LOCALE_ARGUMENT}${dateLocale(app.getSystemLocale())}`],
   };
 }
 

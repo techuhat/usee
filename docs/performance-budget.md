@@ -38,6 +38,8 @@ Since 2026-12-24 a recording is no longer held to 1080p: it is as large as its s
 
 Since the same day exports keep to a quality too (ADR-019). A minute of a made-up tutorial at 1080p and 60 fps takes 66 MB in place of 93 MB: about 1 Mbps while a page stands still, 50 Mbps while the camera zooms. Encoding takes no longer than before.
 
+At rest, measured the same day on this machine with a build that is not packaged, usee takes next to nothing: Home 0.7 % of one core and 270 MB over Electron's four processes, the recorder host 2 MB until the first recording and 48 MB after it. The editor is busy for some twenty seconds after a recording opens, while it reads the picture, and then takes 0.1 %. Opening and closing it six times left no more memory in use than the first time.
+
 Open: the 30-minute soak and A/V drift runs are still to do.
 
 ## Design choices that protect performance

@@ -178,6 +178,8 @@ await build({
     ...(forStore ? { toolsets: { winCodeSign: '1.1.0' } } : {}),
     files: ['dist/**/*', 'package.json'],
     asar: true,
+    // usee is in English; the rest of Chromium's languages are 50 MB nobody sees.
+    electronLanguages: ['en-US'],
     npmRebuild: false,
     nodeGypRebuild: false,
     extraFiles: [
@@ -211,6 +213,11 @@ await build({
       createStartMenuShortcut: true,
       shortcutName: desktopPackage.productName,
       artifactName: '${productName}-${version}-setup.${ext}',
+      // What only electron-updater needs, which usee does not have: an installer to fetch in
+      // parts, which packs a good deal worse, a helper that elevates, and a copy of itself.
+      differentialPackage: false,
+      packElevateHelper: false,
+      include: path.join(desktop, 'build-resources', 'installer.nsh'),
     },
     appx: {
       identityName: store.identityName,

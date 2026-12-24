@@ -8,6 +8,7 @@ import type {
 } from '@usee/contracts';
 
 import { messageFor } from '../messages';
+import { formatMoment } from '../recording/format';
 import type { SettingsStore } from '../settings/settings-store';
 import { EXPORT_QUALITIES, type ExportPresetId } from './export-qualities';
 import { Icon, Row, Select, type Option } from './ui';
@@ -27,8 +28,6 @@ const JOB_LABELS: Readonly<Record<ExportJobStatusDto['job']['state'], string>> =
   canceled: 'Canceled',
   failed: 'Failed',
 };
-
-const WHEN = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 function isActive({ job }: ExportJobStatusDto): boolean {
   return !['succeeded', 'canceled', 'failed'].includes(job.state);
@@ -186,7 +185,7 @@ export function ExportPanel({ settings }: { readonly settings: SettingsStore }) 
                     <span className="row-value">
                       {isActive(entry)
                         ? `${Math.round(entry.job.progress * 100)}%`
-                        : WHEN.format(new Date(entry.job.createdAtUs / 1_000))}
+                        : formatMoment(entry.job.createdAtUs / 1_000)}
                     </span>
                     {isActive(entry) && (
                       <button

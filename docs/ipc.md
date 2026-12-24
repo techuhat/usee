@@ -21,6 +21,7 @@ The renderer is not trusted with native authority, even though it ships with the
 - Channels are declared once in `packages/contracts/src/ipc.ts` (`desktopInvokeChannels`, `desktopEventChannels`) with zod request and response schemas. Names follow `desktop.<area>.<verb-phrase>`.
 - `apps/desktop/src/main/ipc/invoke-router.ts` registers handlers. Each call is checked in order: the sender frame's origin must be trusted, the request must match its schema, the handler runs, and its response must match its schema. Anything a handler throws becomes `ipc.handler-failed`; the cause is logged locally, never sent.
 - `apps/desktop/src/preload/desktop-bridge.ts` builds the frozen `window.desktop` object. It validates every reply before the page sees it and resolves, never rejects, with a `Result`.
+- `window.desktop.locale` is the one value on it, Windows' regional format as a language tag, so that the page writes dates as the user does. Main hands it to the preload as a launch argument (`LOCALE_ARGUMENT`), as the page itself knows only Chromium's own language, which is English in every copy of usee ([release.md](release.md), "Packaging").
 
 ## Area picker (Phase 8)
 

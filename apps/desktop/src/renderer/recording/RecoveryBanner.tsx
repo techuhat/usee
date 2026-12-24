@@ -3,14 +3,12 @@ import { useStore } from 'zustand';
 
 import type { InterruptedRecording } from '@usee/contracts';
 
-import { formatDuration } from './format';
+import { formatDuration, formatMoment } from './format';
 import type { RecordingStore } from './recording-store';
-
-const STARTED = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 /** When it started, and how much of it there is to recover. */
 function describe({ startedAt, durationUs, segmentCount }: InterruptedRecording): string {
-  const when = startedAt === null ? 'Unknown time' : STARTED.format(new Date(startedAt));
+  const when = startedAt === null ? 'Unknown time' : formatMoment(startedAt);
   return segmentCount === 0
     ? `${when}, nothing was saved`
     : `${when}, ${formatDuration(durationUs)} of video`;

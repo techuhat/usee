@@ -65,6 +65,7 @@ test('exposes only the typed desktop bridge to the page', async () => {
       'listInterruptedRecordings',
       'listProjects',
       'listRecordingSources',
+      'locale',
       'onExportFrameRequested',
       'onExportQueueChanged',
       'onProjectChanged',
@@ -93,6 +94,10 @@ test('exposes only the typed desktop bridge to the page', async () => {
 
   const reply = await page.evaluate(() => window.desktop.getRuntimeInfo());
   expect(reply).toMatchObject({ ok: true, value: { applicationName: 'usee' } });
+
+  // Dates are written as Windows is set to, whatever language Chromium has.
+  const locale = await app.evaluate(({ app: electronApp }) => electronApp.getSystemLocale());
+  expect(await page.evaluate(() => window.desktop.locale)).toBe(locale);
 });
 
 test('enforces the content security policy', async () => {

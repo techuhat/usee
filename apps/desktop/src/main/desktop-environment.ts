@@ -50,6 +50,18 @@ export function parseDevServerOrigin(value: string | undefined): string | undefi
   return isBareOrigin && url.password === '' ? url.origin : undefined;
 }
 
+/**
+ * The language tag dates are written by: Windows' regional format, which
+ * Chromium may name in a way of its own, or else English.
+ */
+export function dateLocale(regionalFormat: string): string {
+  try {
+    return new Intl.Locale(regionalFormat).toString();
+  } catch {
+    return 'en-US';
+  }
+}
+
 export function resolveDesktopEnvironment(input: DesktopEnvironmentInput): DesktopEnvironment {
   const rendererRoot = path.join(input.appPath, 'dist', 'renderer');
   const preloadPath = path.join(input.appPath, 'dist', 'preload', 'preload.cjs');

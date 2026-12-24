@@ -39,6 +39,9 @@ import type { PictureAnalysisDto, SavePictureChangesRequest } from './picture-ch
 /** The global name preload exposes the bridge under: `window.desktop`. */
 export const DESKTOP_BRIDGE_KEY = 'desktop';
 
+/** The launch argument that hands a window's preload the bridge's `locale`. */
+export const LOCALE_ARGUMENT = '--usee-locale=';
+
 /**
  * The renderer's entire authority over the desktop. Each method maps to one
  * allow-listed channel in `desktopInvokeChannels` or `desktopEventChannels`;
@@ -46,6 +49,9 @@ export const DESKTOP_BRIDGE_KEY = 'desktop';
  * `runCommand` (docs/ipc.md).
  */
 export interface DesktopBridge {
+  /** How this user's Windows writes dates, as a language tag; the page itself knows only Chromium's language. */
+  readonly locale: string;
+
   getRuntimeInfo(): Promise<Result<RuntimeInfo>>;
 
   listRecordingSources(): Promise<Result<RecordingSources>>;

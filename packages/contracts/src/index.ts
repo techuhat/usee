@@ -10,7 +10,7 @@ export const CONTRACTS_API_VERSION = 1 as const;
 export type { Brand } from './brand';
 export type { CancellationToken } from './cancellation';
 export type { DesktopBridge } from './desktop-bridge';
-export { DESKTOP_BRIDGE_KEY } from './desktop-bridge';
+export { DESKTOP_BRIDGE_KEY, LOCALE_ARGUMENT } from './desktop-bridge';
 export type {
   AnnotationShapeDto,
   CursorHighlightDto,

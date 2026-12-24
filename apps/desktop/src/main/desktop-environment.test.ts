@@ -2,7 +2,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { parseDevServerOrigin, resolveDesktopEnvironment } from './desktop-environment';
+import { dateLocale, parseDevServerOrigin, resolveDesktopEnvironment } from './desktop-environment';
 
 const appPath = path.join('C:', 'apps', 'desktop');
 
@@ -28,6 +28,18 @@ describe('parseDevServerOrigin', () => {
     'file:///C:/Windows/System32',
   ])('ignores %j', (value) => {
     expect(parseDevServerOrigin(value)).toBeUndefined();
+  });
+});
+
+describe('dateLocale', () => {
+  it.each([
+    ['en-IN', 'en-IN'],
+    ['zh-Hans-CN', 'zh-Hans-CN'],
+    // No language tag, which would stop the page: dates are English then.
+    ['ca-ES@valencia', 'en-US'],
+    ['', 'en-US'],
+  ])('writes dates for %j as %s', (regionalFormat, expected) => {
+    expect(dateLocale(regionalFormat)).toBe(expected);
   });
 });
 

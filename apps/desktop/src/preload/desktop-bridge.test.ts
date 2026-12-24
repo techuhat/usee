@@ -37,6 +37,7 @@ function bridgeReplying(reply: () => Promise<unknown>) {
       },
     },
     () => 'local-1',
+    'en-IN',
   );
   const emit = (channel: string, payload: unknown) =>
     handlers.get(channel)?.({} as IpcRendererEvent, payload);
@@ -44,9 +45,10 @@ function bridgeReplying(reply: () => Promise<unknown>) {
 }
 
 describe('createDesktopBridge', () => {
-  it('exposes a frozen object with exactly the documented methods', () => {
+  it('exposes a frozen object with exactly the documented members', () => {
     const { bridge } = bridgeReplying(() => Promise.resolve(ok(runtimeInfo)));
     expect(Object.isFrozen(bridge)).toBe(true);
+    expect(bridge.locale).toBe('en-IN');
     expect(Object.keys(bridge).sort()).toEqual(
       [
         'chooseBackgroundImage',
@@ -68,6 +70,7 @@ describe('createDesktopBridge', () => {
         'listInterruptedRecordings',
         'listProjects',
         'listRecordingSources',
+        'locale',
         'onProjectChanged',
         'onExportFrameRequested',
         'onExportQueueChanged',

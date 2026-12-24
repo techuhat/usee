@@ -75,6 +75,20 @@ jobs:
       - name: The runtime exports
         run: npx vitest run tests/integration/ffmpeg-export.test.ts 2>&1 | tee -a release.log
 
+      # Installed on the runner without a window: usee is there afterwards, and no copy of the
+      # installer (docs/release.md, "Packaging").
+      - name: The installer installs, and leaves nothing behind
+        shell: pwsh
+        run: |
+          $version = node -p "require('./apps/desktop/package.json').version"
+          $setup = Start-Process "$PWD/build/release/usee-$version-setup.exe" '/S /currentuser' -Wait -PassThru
+          $installed = Test-Path "$env:LOCALAPPDATA/Programs/usee/usee.exe"
+          $copy = Test-Path "$env:LOCALAPPDATA/usee-updater"
+          if ($setup.ExitCode -ne 0 -or -not $installed -or $copy) {
+            echo "::error title=Installer::It ended with $($setup.ExitCode). usee is installed: $installed. A copy of the installer stayed: $copy."
+            exit 1
+          }
+
       # The same build as a Microsoft Store package, kept with the run for the owner to upload
       # in Partner Center; the Store signs what it accepts (docs/release.md, "Microsoft Store").
       - name: Microsoft Store package

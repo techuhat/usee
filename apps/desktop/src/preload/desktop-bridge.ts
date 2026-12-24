@@ -29,6 +29,7 @@ type LocalFailureCode = 'ipc.unavailable' | 'ipc.invalid-response';
 export function createDesktopBridge(
   ipc: Pick<IpcRenderer, 'invoke' | 'on' | 'removeListener'>,
   createCorrelationId: () => string,
+  locale: string,
 ): DesktopBridge {
   const localFailure = (code: LocalFailureCode): Err<AppError> =>
     err(
@@ -74,6 +75,7 @@ export function createDesktopBridge(
 
   const channels = desktopInvokeChannels;
   return Object.freeze({
+    locale,
     getRuntimeInfo: () => invoke(channels.getRuntimeInfo, undefined),
     listRecordingSources: () => invoke(channels.listRecordingSources, undefined),
     getRecordingState: () => invoke(channels.getRecordingState, undefined),

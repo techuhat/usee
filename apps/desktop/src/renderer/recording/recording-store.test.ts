@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   asCorrelationId,
@@ -9,7 +9,7 @@ import {
   type RecordingState,
 } from '@usee/contracts';
 
-import { formatDuration } from './format';
+import { formatDuration, formatMoment } from './format';
 import { captureSourceOf, createRecordingStore, type RecordingBridge } from './recording-store';
 
 const display = (id: string, isPrimary: boolean) => ({
@@ -192,5 +192,14 @@ describe('formatDuration', () => {
     [3_723_000_000, '1:02:03'],
   ])('formats %d µs as %s', (input, expected) => {
     expect(formatDuration(input)).toBe(expected);
+  });
+});
+
+describe('formatMoment', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('writes a date and time as Windows does for the user, not as the page would', () => {
+    vi.stubGlobal('window', { desktop: { locale: 'de-DE' } });
+    expect(formatMoment('2026-12-24T12:30:00')).toBe('24.12.2026, 12:30');
   });
 });

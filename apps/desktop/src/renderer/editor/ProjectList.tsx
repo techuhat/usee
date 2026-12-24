@@ -2,10 +2,9 @@ import { useStore } from 'zustand';
 
 import type { ProjectSummary } from '@usee/contracts';
 
+import { formatMoment } from '../recording/format';
 import type { ProjectStore } from './project-store';
 import { Icon } from './ui';
-
-const DATE_FORMAT = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 /** Projects in the recordings folder, newest first: each is a picture that opens it. */
 export function ProjectList({
@@ -43,7 +42,7 @@ export function ProjectList({
               <img className="tile-picture project-thumbnail" src={project.thumbnail} alt="" />
             )}
             <span className="tile-title">{project.title}</span>
-            <span className="note">{DATE_FORMAT.format(new Date(project.modifiedAt))}</span>
+            <span className="note">{formatMoment(project.modifiedAt)}</span>
           </button>
         </li>
       ))}
