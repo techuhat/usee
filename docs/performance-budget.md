@@ -40,6 +40,8 @@ Since the same day exports keep to a quality too (ADR-019). A minute of a made-u
 
 At rest, measured the same day on this machine with a build that is not packaged, usee takes next to nothing: Home 0.7 % of one core and 270 MB over Electron's four processes, the recorder host 2 MB until the first recording and 48 MB after it. The editor is busy for some twenty seconds after a recording opens, while it reads the picture, and then takes 0.1 %. Opening and closing it six times left no more memory in use than the first time.
 
+A start takes 1.7 s to the first picture and 2.7 s to a record button that can be pressed, once the recorder host has started and listed the screens and windows (the median of 14 starts, not packaged; a cold one took 8 s). An Electron app with an empty page takes 1.3 s here. Starting the host with the window, before the page asks for it, brought the button forward by 0.4 s and held the window back by as much, so the host still starts when it is asked. usee closes in 0.8 s.
+
 Open: the 30-minute soak and A/V drift runs are still to do.
 
 ## Design choices that protect performance

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 import { pointSchema } from './geometry';
 import { opaqueIdSchema, recordingSessionIdSchema } from './ids';

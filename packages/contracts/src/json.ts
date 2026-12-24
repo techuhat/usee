@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 export type JsonPrimitive = boolean | null | number | string;
 export type JsonValue =

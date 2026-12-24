@@ -33,6 +33,16 @@ export default defineConfig([
         'error',
         { prefer: 'type-imports', fixStyle: 'inline-type-imports' },
       ],
+      // With `import { z }` esbuild keeps all of zod, its messages in some sixty languages
+      // included, in the main and preload bundles; of a namespace it keeps what is used.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "ImportDeclaration[source.value='zod'] > :not(ImportNamespaceSpecifier, Literal)",
+          message: "Write `import * as z from 'zod'`: it bundles only what is used.",
+        },
+      ],
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-floating-promises': 'error',
       // A promise returned unawaited from try/finally lets the finally run first.

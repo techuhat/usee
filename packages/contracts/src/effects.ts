@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 import { pointSchema, rectangleSchema } from './geometry';
 import { effectIdSchema } from './ids';

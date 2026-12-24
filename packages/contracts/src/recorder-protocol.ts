@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 import { createAppError, type AppError } from './errors';
 import type { CorrelationId } from './ids';

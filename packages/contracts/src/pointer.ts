@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 export const POINTER_BUTTONS = ['left', 'right', 'middle', 'x1', 'x2'] as const;
 export type PointerButton = (typeof POINTER_BUTTONS)[number];

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 import { autoZoomSettingsSchema, generatedZoomSchema } from './analysis';
 import { canvasStyleSchema } from './canvas';

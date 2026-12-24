@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 import { canvasStyleSchema } from './canvas';
 import { exportPresetIdSchema } from './desktop-export';
