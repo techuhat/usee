@@ -1,15 +1,37 @@
 # Contributing to usee
 
-Thanks for helping. usee is a free screen recorder and editor for Windows, and every bug report, idea and pull request makes it better for the people who use it.
+> **If I can't get to it, git to it.**
+
+usee is a free screen recorder and editor for Windows, with one maintainer and a finite number of evenings. So if an update runs late, or a bug you know by name is still open, you do not have to wait for me. The code is here, the docs say why it is the way it is, and the tests will tell you, at length, when something breaks. You need nobody's permission to fix it. Every bug report, idea and pull request makes usee better for the people who use it: thank you.
 
 ## Ways to help
 
-- **Report a bug.** Use the bug report form under [Issues](https://github.com/techuhat/usee/issues/new/choose). Steps to reproduce, your Windows version and your graphics card make a bug much quicker to fix.
+- **Fix the bug that annoys you.** Say "I'll take this" in its issue, so that nobody fixes it twice, and go. No issue yet? A pull request that explains itself is fine.
+- **Report a bug.** Use the bug report form under [Issues](https://github.com/techuhat/usee/issues/new/choose). Steps to reproduce, your Windows version and your graphics card make a bug much quicker to fix. Record it with usee; we appreciate the irony.
 - **Ask a question or share an idea.** Use [Discussions](https://github.com/techuhat/usee/discussions), where answers stay findable for the next person.
 - **Suggest a feature.** Read [docs/roadmap.md](docs/roadmap.md) first: it lists what is planned, in what order, and what waits for a decision.
 - **Send a pull request.** Small fixes can go straight to a pull request. For anything bigger, open an issue first, so we agree on the approach before you spend time on it. Features marked **Decision first** in the roadmap need an architecture decision record (ADR) in [docs/decisions/](docs/decisions) before any code.
-- **Improve the docs.** If something here or in `docs/` was unclear to you, it will be unclear to the next person too.
+- **Improve the docs.** If something here or in `docs/` was unclear to you, it will be unclear to the next person too. Typo fixes count, and are read with gratitude and some shame.
 - **Sponsor the work.** [GitHub Sponsors](https://github.com/sponsors/techuhat) keeps usee free and moving.
+
+## Good places to start
+
+An evening's work:
+
+- **Delete a recording** ([#10](https://github.com/techuhat/usee/issues/10)). A button in `apps/desktop/src/renderer/editor/ProjectList.tsx`, and a message to the main process that moves the recording's folder to the Recycle Bin, not into the void.
+- **Show an exported video in its folder.** A button in `apps/desktop/src/renderer/editor/ExportPanel.tsx`, once the export is done.
+- **Edit a polygon blur after drawing it.** `EffectInspector.tsx` and `PreviewOverlays.tsx`, beside that panel, already move and size the other shapes.
+
+More than an evening, so talk it over in the issue first:
+
+- **Join two recordings** ([#11](https://github.com/techuhat/usee/issues/11)), which would also bring the import of any other video closer.
+- **Record all screens at once** ([#9](https://github.com/techuhat/usee/issues/9)), in the C++ recorder host.
+- **Faster exports.** A minute of 1080p at 60 fps takes five or six to export on the laptop usee is made on. If you own a profiler and a grudge, this one is for you.
+- Anything marked **Next** in [docs/roadmap.md](docs/roadmap.md).
+
+No code at all:
+
+- **Run usee on a computer unlike mine.** It was made and measured on one laptop, with AMD graphics and one screen. NVIDIA, Intel, two screens, a 144 Hz one: tell [Discussions](https://github.com/techuhat/usee/discussions) what happened, also when nothing did. "Works on my machine" is a contribution here.
 
 ## Set up
 
@@ -55,6 +77,8 @@ The host integration tests and the end-to-end tests skip when the recorder host 
 - Commit subjects follow [Conventional Commits](https://www.conventionalcommits.org): `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `ci:`, `chore:`.
 - Keep a pull request to one topic, and say what changed and how you checked it. The pull request template lists the checks.
 - For a change you can see, add a screenshot or a short recording. A recording made with usee is ideal.
+- CI then runs the same checks on GitHub, and a review follows. If a week goes by without a word, ping the pull request: it is my calendar, not your code.
+- And if I ever go quiet for good: the licence is MIT, so fork usee and carry on. The docs are written so that someone else can.
 
 ## Scripts
 

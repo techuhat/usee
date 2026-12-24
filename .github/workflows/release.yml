@@ -119,6 +119,10 @@ jobs:
           - \`usee-$version-setup.exe\` installs usee for one user on Windows 10 (version 2004 or later) or 11, x64. It is not signed yet, so Windows SmartScreen may warn the first time: choose **More info**, then **Run anyway**.
           - \`ffmpeg-9.0.2.tar.xz\` and \`build.json\` are the source of the FFmpeg usee exports with and how it was built, under the LGPL 2.1 or later ([ADR-012](https://github.com/techuhat/usee/blob/main/docs/decisions/ADR-012-ffmpeg-release.md)).
           - [Code signing policy](https://github.com/techuhat/usee#-code-signing-policy) and [privacy policy](https://github.com/techuhat/usee/blob/main/PRIVACY.md)
+
+          ### Something still broken?
+
+          If I can't get to it, git to it. usee has one maintainer and a finite number of evenings, so look through the [open issues](https://github.com/techuhat/usee/issues), pick the one that annoys you most, and [send the fix](https://github.com/techuhat/usee/blob/main/CONTRIBUTING.md). For once, \`git blame\` will say something nice about you.
           EOF
           gh release create "$GITHUB_REF_NAME" --title "usee $version" \
             --notes-file notes.md \
