@@ -36,6 +36,8 @@ Since the same day the host records each picture once, at its own time, in place
 
 Since 2026-12-24 a recording is no longer held to 1080p: it is as large as its source, up to 4K, if the graphics card's encoder says it processes twice what that takes, and otherwise 1440p or 1080p (ADR-018, which has the measurements). On this machine that is 1080p at 60 fps and 1440p at 30 fps.
 
+Since the same day exports keep to a quality too (ADR-019). A minute of a made-up tutorial at 1080p and 60 fps takes 66 MB in place of 93 MB: about 1 Mbps while a page stands still, 50 Mbps while the camera zooms. Encoding takes no longer than before.
+
 Open: the 30-minute soak and A/V drift runs are still to do.
 
 ## Design choices that protect performance

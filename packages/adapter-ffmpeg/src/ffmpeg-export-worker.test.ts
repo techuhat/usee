@@ -355,7 +355,7 @@ describe('FFmpeg export worker', () => {
     expect(context.published).toHaveLength(0);
   });
 
-  it('encodes on the GPU first at the preset bitrate, High profile, and validates strictly', async () => {
+  it('encodes on the GPU first at a constant quality, High profile, and validates strictly', async () => {
     const context = createWorker({ plan: planWithAudio() });
 
     await context.worker.run(context.job, context.plan, 'a'.repeat(64), cancellation(), () => {});
@@ -364,7 +364,11 @@ describe('FFmpeg export worker', () => {
     const after = (flag: string) => encode[encode.indexOf(flag) + 1];
     const afterLast = (flag: string) => encode[encode.lastIndexOf(flag) + 1];
     expect(after('-hw_encoding')).toBe('1');
-    expect(after('-rate_control')).toBe('cbr');
+    expect(after('-rate_control')).toBe('quality');
+    // The same quality twice: every encoder takes the one it knows (ADR-019).
+    expect([after('-global_quality'), after('-quality')]).toEqual(['20', '80']);
+    // Two seconds between key frames, at 30 frames a second.
+    expect(after('-g')).toBe('60');
     expect(after('-b:v')).toBe(`${preset.videoBitrateKbps}k`);
     expect(after('-profile:v')).toBe('100');
     // Raw RGBA in, at the output's size; NV12 out to the encoder.

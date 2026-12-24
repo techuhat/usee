@@ -36,6 +36,7 @@ export interface ExportPreset {
   readonly codec: 'h264' | 'h265' | 'vp9';
   readonly dimensions: PixelSize;
   readonly frameRate: FrameRate;
+  /** What an encoder that cannot keep a quality aims for instead (ADR-019). */
   readonly videoBitrateKbps: number;
   readonly audioCodec: 'aac' | 'opus';
   readonly audioBitrateKbps: number;

@@ -31,6 +31,17 @@ const MAX_STDERR_BYTES = 4 * 1024 * 1024;
 const SAFE_ENVIRONMENT_VARIABLES = ['SystemRoot', 'SystemDrive', 'windir', 'TEMP', 'TMP'] as const;
 
 /**
+ * Every picture of an export is this good, whatever moves in it (ADR-019). Said
+ * twice, as not every encoder knows the same scale: the lower the quantization,
+ * and the higher the percentage, the better.
+ */
+const QUANTIZATION = 20;
+const QUALITY_PERCENT = 80;
+
+/** A player that jumps starts from the last key frame; each takes as much as a new page. */
+const KEY_FRAME_SECONDS = 2;
+
+/**
  * Where the H.264 encoder runs: the GPU's Media Foundation encoder, or
  * Windows' own software one when the GPU has none or it fails.
  */
@@ -216,12 +227,21 @@ function encoderArguments(
     'h264_mf',
     '-hw_encoding',
     encoding === 'hardware' ? '1' : '0',
-    // The preset's bitrate is the target: Media Foundation's default rate
-    // control may ignore it (a GPU encoder gave 16-24 Mb/s for 8 Mb/s).
+    // FFmpeg hands an encoder all of these and skips what it refuses: GPU
+    // encoders go by the quantization, Windows' software one by the percentage,
+    // and one that knows no quality at all by the bitrate.
     '-rate_control',
-    'cbr',
+    'quality',
+    '-quality',
+    String(QUALITY_PERCENT),
+    '-global_quality',
+    String(QUANTIZATION),
     '-b:v',
     `${preset.videoBitrateKbps}k`,
+    '-g',
+    String(
+      Math.round((KEY_FRAME_SECONDS * preset.frameRate.numerator) / preset.frameRate.denominator),
+    ),
     // High profile, by FFmpeg's number for it: h264_mf takes no profile names.
     '-profile:v',
     '100',

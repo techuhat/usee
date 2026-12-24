@@ -58,6 +58,39 @@ function frame(width: number, height: number, index: number, count: number): Uin
   return pixels;
 }
 
+/** A page of small print: made-up letters, dark on white, no two pages alike. */
+function printedPage(width: number, height: number, seed: number): Uint8Array {
+  const pixels = new Uint8Array(width * height * 4).fill(255);
+  let state = seed;
+  const upTo = (count: number) => {
+    state = (state * 48_271) % 2_147_483_647;
+    return state % count;
+  };
+  const stroke = (left: number, top: number, w: number, h: number) => {
+    for (let y = top; y < top + h; y += 1) {
+      for (let x = left; x < left + w; x += 1) {
+        pixels.fill(32, (y * width + x) * 4, (y * width + x) * 4 + 3);
+      }
+    }
+  };
+  for (let top = 40; top < height - 40; top += 20) {
+    for (let left = 60; left < width - 60; left += 9) {
+      stroke(left + upTo(6), top, 1, 11);
+      stroke(left, top + upTo(11), 7, 1);
+      stroke(left + upTo(4), top + upTo(6), 2, 5);
+    }
+  }
+  return pixels;
+}
+
+/** What each picture of an MP4 takes, in bytes: its `stsz` box. */
+function pictureSizes(mp4: Buffer): number[] {
+  const box = mp4.indexOf('stsz');
+  return Array.from({ length: mp4.readUInt32BE(box + 12) }, (_, index) =>
+    mp4.readUInt32BE(box + 16 + index * 4),
+  );
+}
+
 function runtimeAt(executablePath: string): VerifiedFfmpegRuntime {
   return {
     executablePath,
@@ -155,7 +188,8 @@ describe.skipIf(ffmpegPath === undefined || !existsSync(ffmpegPath))(
       );
     });
 
-    it('exports raw frames to an MP4 that decodes cleanly, and publishes its hash', async () => {
+    /** Exports a second of frames as the app does, and gives what it would publish. */
+    async function exportSecond(frameAt: (index: number) => Uint8Array) {
       const runtime = runtimeAt(executablePath);
       const probed = await probeFfmpegCapabilities(runtime, correlationId);
       if (!probed.ok) {
@@ -176,9 +210,8 @@ describe.skipIf(ffmpegPath === undefined || !existsSync(ffmpegPath))(
         capabilities: probed.value,
         frameSource: {
           async stream(_job, _plan, _cancellation, writeFrame) {
-            const count = 30;
-            for (let index = 0; index < count; index += 1) {
-              await writeFrame(frame(1920, 1080, index, count), (index + 1) / count);
+            for (let index = 0; index < 30; index += 1) {
+              await writeFrame(frameAt(index), (index + 1) / 30);
             }
             return ok(undefined);
           },
@@ -194,60 +227,34 @@ describe.skipIf(ffmpegPath === undefined || !existsSync(ffmpegPath))(
         workRoot: path.join(root, 'work'),
         createCorrelationId: () => correlationId,
       });
-
       const result = await worker.run(job, exportPlan, 'a'.repeat(64), cancellation, () => {});
-
       expect(result).toEqual(ok(undefined));
       const [output] = published;
-      expect(output).toBeDefined();
-      if (output === undefined) return;
-      expect(output.artifact.sizeBytes).toBe(output.bytes.length);
-      expect(output.artifact.sha256).toBe(createHash('sha256').update(output.bytes).digest('hex'));
+      if (output === undefined) throw new Error('Nothing was published.');
+      return output;
+    }
+
+    it('exports raw frames to an MP4 that decodes cleanly, and publishes its hash', async () => {
+      const { artifact, bytes } = await exportSecond((index) => frame(1920, 1080, index, 30));
+      expect(artifact.sizeBytes).toBe(bytes.length);
+      expect(artifact.sha256).toBe(createHash('sha256').update(bytes).digest('hex'));
       // An MP4, not QuickTime: the brand FFmpeg's mp4 muxer writes.
-      expect(output.bytes.subarray(4, 12).toString('latin1')).toBe('ftypisom');
+      expect(bytes.subarray(4, 12).toString('latin1')).toBe('ftypisom');
+    }, 120_000);
+
+    it('gives a new page all the room it needs, and one that stands still next to none', async () => {
+      const pages = [printedPage(1920, 1080, 1), printedPage(1920, 1080, 2)] as const;
+      const { bytes } = await exportSecond((index) => pages[index < 15 ? 0 : 1]);
+      const sizes = pictureSizes(bytes);
+      expect(sizes).toHaveLength(30);
+      // Kept to its bitrate, no picture got more than 270 KB, and every still one 33 KB of padding.
+      expect(sizes[15]).toBeGreaterThan(400_000);
+      expect(Math.max(...sizes.slice(10, 15), ...sizes.slice(25))).toBeLessThan(2_000);
     }, 120_000);
 
     it('fails validation on a damaged MP4 instead of printing errors and passing', async () => {
-      const runtime = runtimeAt(executablePath);
-      const probed = await probeFfmpegCapabilities(runtime, correlationId);
-      if (!probed.ok) {
-        throw new Error(`The build is incomplete: ${probed.error.code}`);
-      }
       // A short, valid MP4 from the worker, then its first 40 KB alone.
-      const exportPlan = plan();
-      let bytes = Buffer.alloc(0);
-      const worker = createFfmpegExportWorker({
-        runtime,
-        capabilities: probed.value,
-        frameSource: {
-          async stream(_job, _plan, _cancellation, writeFrame) {
-            for (let index = 0; index < 30; index += 1) {
-              await writeFrame(frame(1920, 1080, index, 30), (index + 1) / 30);
-            }
-            return ok(undefined);
-          },
-        },
-        mediaPaths: { resolve: () => Promise.resolve(ok({})) },
-        publisher: {
-          async publish() {
-            bytes = await readFile(path.join(root, 'work', 'export-2', 'output.partial.mp4'));
-            return ok(undefined);
-          },
-        },
-        workRoot: path.join(root, 'work'),
-        createCorrelationId: () => correlationId,
-      });
-      const job: ExportJob = {
-        id: asJobId('export-2'),
-        projectId: exportPlan.projectId,
-        state: 'queued',
-        preset,
-        destinationPath: path.join(root, 'export.mp4'),
-        createdAtUs: asTimestampUs(1),
-      };
-      expect((await worker.run(job, exportPlan, 'a'.repeat(64), cancellation, () => {})).ok).toBe(
-        true,
-      );
+      const { bytes } = await exportSecond((index) => frame(1920, 1080, index, 30));
       const damaged = path.join(root, 'damaged.mp4');
       await writeFile(damaged, bytes.subarray(0, Math.min(40_000, bytes.length - 1)));
       // The worker's validation command, as it sends it.
