@@ -3,17 +3,14 @@
  * access are supplied by adapters; this package fixes the durable contract.
  */
 
-export type { ProjectBundleDirectory } from './bundle-layout';
 export {
   imagePath,
   MANIFEST_FILE_NAME,
-  PROJECT_BUNDLE_DIRECTORIES,
   MANIFEST_CHECKPOINT_PATH,
   PROJECT_BUNDLE_EXTENSION,
-  RECOVERY_JOURNAL_PATH,
 } from './bundle-layout';
 export { PROJECT_FORMAT_VERSION } from './format-version';
-export type { ProjectDocument, ProjectManifest } from './manifest';
+export type { ProjectManifest } from './manifest';
 export type { ManifestReadFailure, ReadManifestResult } from './manifest-schema';
 export {
   decodeManifest,
@@ -28,7 +25,6 @@ export type {
   ProjectMigration,
 } from './migrations';
 export { migrateManifest, PROJECT_MIGRATIONS } from './migrations';
-export type { ProjectFormatCodec, ProjectFormatRepositoryPort } from './ports';
 export type { DecodedPointerStream } from './pointer-stream';
 export { decodePointerStream, pointerStreamPath } from './pointer-stream';
 export type {

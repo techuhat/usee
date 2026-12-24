@@ -38,9 +38,6 @@ import {
   submitExportFrameRequestSchema,
 } from './desktop-export';
 
-/** Bumped on any incompatible change to a channel's name or schemas. */
-export const IPC_PROTOCOL_VERSION = 1 as const;
-
 /** `desktop.<area>.<verb-phrase>`, for example `desktop.app.get-runtime-info`. */
 const CHANNEL_PATTERN = /^desktop(?:\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*){2,}$/;
 

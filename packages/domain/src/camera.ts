@@ -29,8 +29,6 @@ export interface CameraPose {
   readonly rotation?: CameraRotation;
 }
 
-export type CameraKeyframe = Keyframe<CameraPose>;
-
 export type ZoomPose = CameraPose;
 
 /**

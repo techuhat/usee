@@ -8,21 +8,19 @@ The portable project unit is a `.screenproj` directory (archiving/export packagi
 example.screenproj/
 ├─ manifest.json                 # canonical, versioned semantic project document
 ├─ media/
-│  ├─ originals/                 # managed source media; immutable after import
-│  └─ proxies/                   # reproducible preview media
+│  └─ originals/                 # managed source media; immutable after import
 ├─ metadata/
-│  ├─ sessions/                  # recording-session metadata
-│  └─ interactions/              # compressed immutable pointer/click streams
-├─ derived/
-│  ├─ analysis/                  # focus/scene results with provenance
+│  ├─ sessions/                  # each recording session's journal
+│  └─ interactions/              # immutable pointer/click streams
+├─ derived/                      # rebuildable, may be left out of a portable copy
 │  ├─ waveforms/
-│  └─ thumbnails/
-├─ cache/                        # disposable, excluded from portable copy
-├─ renders/                      # user-retained output only when opted in
+│  ├─ picture-changes/           # where a recording's picture changed
+│  └─ thumbnail.jpg
 └─ recovery/
-   ├─ journal.ndjson
-   └─ checkpoints/
+   └─ checkpoints/               # the manifest as it stood before the latest save
 ```
+
+A folder is made by the first file that goes into it. Bundles made before 2026-12-24 also hold `cache/`, `renders/`, `media/proxies/`, `derived/analysis/` and `derived/thumbnails/`, empty: nothing ever wrote to them.
 
 All manifest references are relative, normalized, and confined to the project root. External linked media, if introduced later, records an explicit portable/non-portable status and a content fingerprint.
 
@@ -86,6 +84,6 @@ A recording made with pointer tracking keeps its raw pointer stream as the sessi
 
 ## Recovery and portability
 
-Recording begins in a staging location with a journal, then imports verified segments into the project. Recovery scans only validated session journals and asks before importing partial work. A portable copy includes `manifest.json`, managed media, metadata, and any non-rebuildable required assets; it can omit `cache` and reproducible proxies/derived files.
+Recording begins in a staging location with a journal, then imports verified segments into the project. Recovery scans only validated session journals and asks before importing partial work. A portable copy includes `manifest.json`, managed media, metadata, and any non-rebuildable required assets; it can omit `derived/`.
 
 User settings are separate from project files. A new recording's project copies the user's new-recording looks (auto zoom, the generated camera's 3D turn, the canvas, the cursor's highlight) into its own `settings` when it is created; later changes to the user settings never change it. Machine-specific paths, recent-project lists, updater information, API credentials, and feature-rollout state never belong in `manifest.json`.

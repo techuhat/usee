@@ -121,7 +121,6 @@ export {
   defineInvokeChannel,
   desktopEventChannels,
   desktopInvokeChannels,
-  IPC_PROTOCOL_VERSION,
   parseEventPayload,
   parseInvokeRequest,
   parseInvokeResponse,

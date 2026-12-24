@@ -13,8 +13,6 @@ export type RecordingLifecycle =
   | { readonly phase: 'completed'; readonly sessionId: RecordingSessionId }
   | { readonly phase: 'failed'; readonly sessionId: RecordingSessionId };
 
-export type RecordingPhase = RecordingLifecycle['phase'];
-
 export type RecordingLifecycleEvent =
   | { readonly type: 'prepare'; readonly sessionId: RecordingSessionId }
   | { readonly type: 'started' }

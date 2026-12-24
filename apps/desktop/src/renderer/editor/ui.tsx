@@ -314,7 +314,6 @@ export type IconName =
   | 'edit'
   | 'canvas'
   | 'cursor'
-  | 'camera'
   | 'cube'
   | 'library'
   | 'folder'
@@ -366,12 +365,6 @@ const ICONS: Readonly<Record<IconName, ReactNode>> = {
     </>
   ),
   cursor: <path d="M5.5 3.5v12l3.4-3.3 2.3 5 2-.9-2.3-4.9h4.6z" />,
-  camera: (
-    <>
-      <rect x="2.5" y="6" width="11" height="9" rx="1.8" />
-      <path d="m13.5 9.5 4-2.3v6.6l-4-2.3" />
-    </>
-  ),
   cube: (
     <>
       <path d="M10 2.8 16.4 6.4v7.2L10 17.2l-6.4-3.6V6.4z" />

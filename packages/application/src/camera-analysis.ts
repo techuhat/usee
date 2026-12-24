@@ -40,16 +40,9 @@ export interface FocusStrategy {
   analyze(context: FocusContext): readonly FocusCandidate[];
 }
 
-/** Focus on every click: cheap enough to run in the main process as a project opens. */
-export const clickFocusStrategy: FocusStrategy = {
-  id: 'click-focus',
-  version: 2,
-  analyze: ({ pointer }) => clickFocusCandidates(pointer),
-};
-
 /**
- * Focus on every click and on where the pointer rests (Phase 6), the
- * default: as cheap as clicks alone.
+ * Focus on every click and on where the pointer rests (Phase 6), the default:
+ * cheap enough to run in the main process as a project opens.
  */
 export const pointerFocusStrategy: FocusStrategy = {
   id: 'pointer-focus',

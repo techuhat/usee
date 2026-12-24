@@ -29,7 +29,7 @@ export type {
   PictureLayout,
 } from './canvas';
 export { canvasStyleProblem, DEFAULT_CANVAS_STYLE, outputAspect, pictureLayout } from './canvas';
-export type { CameraKeyframe, CameraPose, CameraRotation, ZoomKeyframe, ZoomPose } from './camera';
+export type { CameraPose, CameraRotation, ZoomKeyframe, ZoomPose } from './camera';
 export type {
   AnnotationEffect,
   AnnotationShape,
@@ -65,11 +65,7 @@ export type {
   WebcamRecordingSource,
   WindowRecordingSource,
 } from './recording';
-export type {
-  RecordingLifecycle,
-  RecordingLifecycleEvent,
-  RecordingPhase,
-} from './recording-lifecycle';
+export type { RecordingLifecycle, RecordingLifecycleEvent } from './recording-lifecycle';
 export { IDLE_RECORDING, nextRecordingState } from './recording-lifecycle';
 export type { ActiveAnnotation } from './annotations';
 export { activeAnnotationsAt, ANNOTATION_FADE_US } from './annotations';

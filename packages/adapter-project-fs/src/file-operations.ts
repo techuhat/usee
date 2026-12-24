@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { constants, copyFile, open, rename, stat, unlink } from 'node:fs/promises';
+import { constants, copyFile, mkdir, open, rename, stat, unlink } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
 /** Writes beside the target, flushes, then renames over it: readers see old or new, never half. */
@@ -20,8 +21,12 @@ export async function writeFileAtomic(
   await rename(temporary, target);
 }
 
-/** Renames within a volume; across volumes copies, checks the size, then deletes the source. */
+/**
+ * Moves a file, making the folder it goes to. Renames within a volume; across
+ * volumes copies, checks the size, then deletes the source.
+ */
 export async function moveFile(source: string, target: string): Promise<void> {
+  await mkdir(dirname(target), { recursive: true });
   try {
     await rename(source, target);
   } catch (error) {

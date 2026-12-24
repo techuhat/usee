@@ -36,7 +36,6 @@ import {
   createRecordingProject,
   encodeManifest,
   MANIFEST_FILE_NAME,
-  PROJECT_BUNDLE_DIRECTORIES,
   pointerStreamPath,
   PROJECT_BUNDLE_EXTENSION,
   recordingAssetId,
@@ -197,12 +196,6 @@ export function createRecordingStore(options: RecordingStoreOptions): RecordingS
     }
   }
 
-  async function createBundleDirectories(directory: string): Promise<void> {
-    for (const child of PROJECT_BUNDLE_DIRECTORIES) {
-      await mkdir(path.join(directory, ...child.split('/')), { recursive: true });
-    }
-  }
-
   function isProjectBundleInRoot(candidate: string): boolean {
     const relative = path.relative(path.resolve(options.projectsRoot), path.resolve(candidate));
     return (
@@ -228,7 +221,6 @@ export function createRecordingStore(options: RecordingStoreOptions): RecordingS
         }
         throw error;
       }
-      await createBundleDirectories(directory);
       return directory;
     }
     throw new StoreError('storage.project-name-unavailable');
@@ -249,7 +241,6 @@ export function createRecordingStore(options: RecordingStoreOptions): RecordingS
       typeof marker.projectDirectory === 'string' &&
       isProjectBundleInRoot(marker.projectDirectory)
     ) {
-      await createBundleDirectories(marker.projectDirectory);
       return marker.projectDirectory;
     }
     const projectDirectory = await createUniqueBundle();
@@ -279,7 +270,7 @@ export function createRecordingStore(options: RecordingStoreOptions): RecordingS
     }
   }
 
-  /** The staged session's journal, bundle and media directory, ready for files to move in. */
+  /** The staged session's journal, bundle and media directory. A bundle's folders come with their files. */
   async function beginImport(sessionId: string): Promise<ImportTarget> {
     const staging = stagingDirectory(sessionId);
     const journal = await readSessionJournal(staging);
@@ -289,18 +280,13 @@ export function createRecordingStore(options: RecordingStoreOptions): RecordingS
     }
     const source = recordedSourceOf(started);
     const projectDirectory = await resolveImportTarget(staging);
-    const mediaDirectory = path.join(
-      projectDirectory,
-      ...sessionMediaDirectory(sessionId).split('/'),
-    );
-    await mkdir(mediaDirectory, { recursive: true });
     return {
       staging,
       started,
       source,
       captureLatencyUs: journal.captureLatencyUs,
       projectDirectory,
-      mediaDirectory,
+      mediaDirectory: path.join(projectDirectory, ...sessionMediaDirectory(sessionId).split('/')),
     };
   }
 
@@ -327,9 +313,11 @@ export function createRecordingStore(options: RecordingStoreOptions): RecordingS
     const { staging, started, source, captureLatencyUs, projectDirectory } = target;
     const hasPointer = await importPointerStream(sessionId, target);
     const looks = options.projectLooks?.();
+    const sessions = path.join(projectDirectory, 'metadata', 'sessions');
+    await mkdir(sessions, { recursive: true });
     await copyFile(
       path.join(staging, JOURNAL_FILE_NAME),
-      path.join(projectDirectory, 'metadata', 'sessions', `${sessionId}.journal.ndjson`),
+      path.join(sessions, `${sessionId}.journal.ndjson`),
     );
     const manifest = createRecordingProject({
       projectId: options.createProjectId(),

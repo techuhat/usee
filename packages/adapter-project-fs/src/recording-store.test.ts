@@ -175,6 +175,23 @@ describe('recording store', () => {
       'session-1-pointer',
     );
     await expect(readdir(stagingRoot)).resolves.toEqual([]);
+    // Everything there is, and no folder that nothing is in.
+    const entries = await readdir(bundle, { recursive: true });
+    expect(entries.map((entry) => entry.replaceAll('\\', '/')).sort()).toEqual([
+      'derived',
+      'derived/waveforms',
+      'derived/waveforms/session-1-recording.json',
+      'manifest.json',
+      'media',
+      'media/originals',
+      'media/originals/session-1',
+      'media/originals/session-1/recording.mp4',
+      'metadata',
+      'metadata/interactions',
+      'metadata/interactions/session-1.pointer.ndjson',
+      'metadata/sessions',
+      'metadata/sessions/session-1.journal.ndjson',
+    ]);
 
     const again = await stageSession('session-2');
     await expect(

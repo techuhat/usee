@@ -5,7 +5,6 @@
 
 export const APPLICATION_API_VERSION = 1 as const;
 
-export type { ApplicationEvent } from './events';
 export { ExportCoordinator } from './export-coordinator';
 export type { ExportCoordinatorDependencies } from './export-coordinator';
 export { prepareExportJob } from './export-preparation';
@@ -42,7 +41,6 @@ export type { RecorderHostEvent, RecorderHostPort } from './recorder-host-port';
 export type { RecordingServiceDependencies } from './recording-service';
 export { RecordingService } from './recording-service';
 export type { ImportedRecording, RecordingStorePort } from './recording-store-port';
-export type { UseCase } from './use-case';
 export type {
   AnalysisInputPort,
   CameraAnalysisOptions,
@@ -52,7 +50,6 @@ export type {
   PointerStreamInput,
 } from './camera-analysis';
 export {
-  clickFocusStrategy,
   pointerFocusStrategy,
   pointerPictureFocusStrategy,
   staleCameraRuns,

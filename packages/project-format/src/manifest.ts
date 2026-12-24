@@ -12,8 +12,3 @@ export interface ProjectManifest {
   readonly managedAssetPaths: Readonly<Record<string, string>>;
   readonly metadata: Readonly<Record<string, JsonValue>>;
 }
-
-export interface ProjectDocument {
-  readonly manifest: ProjectManifest;
-  readonly rootDirectory: string;
-}
