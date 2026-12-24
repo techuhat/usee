@@ -62,6 +62,8 @@ export interface ProjectRepositoryOptions {
   /** The folder recordings are saved to; `list` reads only this one. */
   readonly projectsRoot: string;
   readonly createCorrelationId: () => CorrelationId;
+  /** Moves a folder to the system's Recycle Bin whole, or rejects and leaves it where it is. */
+  readonly moveToRecycleBin: (folder: string) => Promise<void>;
 }
 
 class RepositoryError extends Error {
@@ -154,7 +156,7 @@ export function createProjectRepository(options: ProjectRepositoryOptions): Proj
     return createAppError({
       category,
       code,
-      retryable: code === 'storage.disk-full',
+      retryable: code === 'storage.disk-full' || code === 'storage.recycle-failed',
       userMessageKey: `errors.${code}`,
       correlationId: options.createCorrelationId(),
       ...(errno === undefined ? {} : { diagnosticContext: { errno } }),
@@ -513,6 +515,22 @@ export function createProjectRepository(options: ProjectRepositoryOptions): Proj
         await mkdir(path.dirname(checkpoint), { recursive: true });
         await writeFileAtomic(checkpoint, text);
         await writeFileAtomic(path.join(projectPath, MANIFEST_FILE_NAME), encoded.value);
+      });
+    },
+
+    recycle(requestedPath, inUse) {
+      return guard(async () => {
+        const projectPath = await resolveBundle(requestedPath);
+        // Its manifest is what makes the folder a recording, as it is for the list.
+        const read = readManifest(await readManifestText(projectPath));
+        if (read.ok && inUse(read.value.manifest.project.id)) {
+          throw new RepositoryError('project', 'project.in-use');
+        }
+        try {
+          await options.moveToRecycleBin(projectPath);
+        } catch {
+          throw new RepositoryError('storage', 'storage.recycle-failed');
+        }
       });
     },
 

@@ -76,6 +76,8 @@ export interface DesktopBridge {
 
   listProjects(): Promise<Result<readonly ProjectSummary[]>>;
   openProject(request: ProjectReference): Promise<Result<ProjectSnapshot>>;
+  /** Moves a recording to the Recycle Bin, where the user can still get it back. */
+  recycleProject(request: ProjectReference): Promise<Result<null>>;
   getProject(): Promise<Result<ProjectSnapshot | null>>;
   closeProject(): Promise<Result<null>>;
   editProject(request: EditProjectRequest): Promise<Result<ProjectSnapshot>>;

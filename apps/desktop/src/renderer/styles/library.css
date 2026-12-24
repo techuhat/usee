@@ -68,6 +68,56 @@
   scale: 0.99;
 }
 
+.tile-frame {
+  position: relative;
+}
+
+.tile-frame + .alert {
+  margin-top: 0.625rem;
+  padding: 0.625rem 0.75rem;
+  font: var(--type-note);
+}
+
+/* At the end of the date's line, which leaves the name the whole width. */
+.tile-delete {
+  position: absolute;
+  right: 0;
+  bottom: -0.25rem;
+  width: 1.75rem;
+  min-height: 1.75rem;
+}
+
+.tile-delete:where(:not(:hover, :focus-visible)) {
+  color: var(--ink-2);
+}
+
+.tile-delete:focus-visible {
+  outline-offset: 0;
+}
+
+/* The question before a recording goes, over its picture: which one is plain to see. */
+.tile-cover {
+  position: absolute;
+  inset: 1px 1px auto;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.625rem;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--round-tile);
+  background: rgb(14 14 14 / 90%);
+  color: var(--ink);
+  color-scheme: dark;
+  font: var(--type-label);
+  text-align: center;
+  corner-shape: squircle;
+}
+
+.tile-answers {
+  display: flex;
+  gap: 0.5rem;
+}
+
 /* The recording's own picture, or the sign of a video until it has one. */
 .tile-picture {
   display: grid;
@@ -99,5 +149,5 @@
 }
 
 .tile .note {
-  padding: 0 0.25rem;
+  padding: 0 2rem 0 0.25rem;
 }

@@ -6,6 +6,7 @@ import {
   type CancellationToken,
   type CorrelationId,
   type JobId,
+  type ProjectId,
   type Result,
 } from '@usee/contracts';
 import {
@@ -235,6 +236,13 @@ export class ExportCoordinator implements ExportCoordinatorPort {
     return [...this.#jobs.values()]
       .map(({ update }) => update)
       .sort((first, second) => second.job.createdAtUs - first.job.createdAtUs);
+  }
+
+  isExporting(projectId: ProjectId): boolean {
+    return [...this.#jobs.values()].some(
+      ({ prepared, update }) =>
+        prepared.job.projectId === projectId && !isTerminal(update.job.state),
+    );
   }
 
   subscribe(listener: (update: ExportCoordinatorUpdate) => void): () => void {

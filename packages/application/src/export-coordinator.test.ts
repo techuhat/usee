@@ -32,10 +32,10 @@ import type {
 
 const PLAN_HASH = 'a'.repeat(64);
 
-function exportJob(id: string): ExportJob {
+function exportJob(id: string, projectId: string): ExportJob {
   return {
     id: asJobId(id),
-    projectId: asProjectId('project-1'),
+    projectId: asProjectId(projectId),
     state: 'queued',
     preset: {
       ...EXPORT_PRESETS['mp4-h264-1080p30'],
@@ -47,8 +47,8 @@ function exportJob(id: string): ExportJob {
   };
 }
 
-function preparedExportJob(id: string): PreparedExportJob {
-  const job = exportJob(id);
+function preparedExportJob(id: string, projectId = 'project-1'): PreparedExportJob {
+  const job = exportJob(id, projectId);
   const assetId = asAssetId(`${id}-asset`);
   const plan: RenderPlan = {
     planVersion: 1,
@@ -189,6 +189,42 @@ describe('ExportCoordinator', () => {
     releaseFirst?.();
     await vi.waitFor(() => expect(first.ok && stateOf(service, first.value.id)).toBe('succeeded'));
     expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('knows which projects have an export still to end, waiting or under way', async () => {
+    const canceled = createAppError({
+      category: 'export',
+      code: 'export.canceled',
+      retryable: false,
+      userMessageKey: 'errors.export.canceled',
+      correlationId: asCorrelationId('export-test'),
+    });
+    let letGo: (() => void) | undefined;
+    const service = coordinator({
+      run: (_job, _plan, _planHash, _cancellation, update) => {
+        update('rendering', 0.2);
+        return new Promise((resolve) => {
+          letGo = () => resolve(err(canceled));
+        });
+      },
+    });
+    const exporting = () =>
+      ['running', 'waiting', 'other'].filter((id) => service.isExporting(asProjectId(id)));
+    const running = await service.enqueue(preparedExportJob('export-1', 'running'));
+    const waiting = await service.enqueue(preparedExportJob('export-2', 'waiting'));
+    if (!running.ok || !waiting.ok) {
+      throw new Error('Expected two jobs.');
+    }
+    expect(exporting()).toEqual(['running', 'waiting']);
+
+    await service.cancel(waiting.value.id);
+    expect(exporting()).toEqual(['running']);
+
+    // The worker holds the project's files until it returns, cancelled or not.
+    await service.cancel(running.value.id);
+    expect(exporting()).toEqual(['running']);
+    letGo?.();
+    await vi.waitFor(() => expect(exporting()).toEqual([]));
   });
 
   it('persists the queued request before allowing its worker to start', async () => {

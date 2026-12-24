@@ -30,6 +30,7 @@ import {
   type ExportRuntimeStatusDto,
   type CorrelationId,
   type JobId,
+  type ProjectId,
   type QueueExportRequestDto,
   type Result,
 } from '@usee/contracts';
@@ -59,6 +60,8 @@ export interface Exports {
   getQueue(): ExportQueueViewDto;
   queue(request: QueueExportRequestDto): Promise<Result<ExportJobStatusDto | null>>;
   cancel(renderJobId: JobId): Promise<Result<null>>;
+  /** Whether an export of the project is still to end, so that its files are needed. */
+  isExporting(projectId: ProjectId): boolean;
   frameContext(exportJobId: JobId): Promise<Result<ExportFrameContextDto>>;
   submitFrame(exportJobId: JobId, requestId: string, frame: Uint8Array | null): Result<null>;
   shutdown(): Promise<void>;
@@ -355,6 +358,7 @@ export async function composeExports(options: ExportCompositionOptions): Promise
       const canceled = await coordinator.cancel(renderJobId);
       return canceled.ok ? ok(null) : canceled;
     },
+    isExporting: (projectId) => coordinator.isExporting(projectId),
     async frameContext(exportJobId) {
       const initialized = await initialize();
       if (!initialized.ok) {

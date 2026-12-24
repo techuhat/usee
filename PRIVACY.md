@@ -31,7 +31,7 @@ If you installed usee from the Microsoft Store, Windows may keep its temporary f
 
 ## Removing your data
 
-Delete the folders in the table above. Uninstalling usee (Windows Settings, Apps, Installed apps) removes the app but keeps your recordings, settings and logs until you delete them yourself. Uninstalling the Microsoft Store version also removes its folder of its own; your recordings stay.
+Delete the folders in the table above. A single recording can also go from within usee: the Delete button beside it moves its folder to the Recycle Bin, where it stays until the bin is emptied. Uninstalling usee (Windows Settings, Apps, Installed apps) removes the app but keeps your recordings, settings and logs until you delete them yourself. Uninstalling the Microsoft Store version also removes its folder of its own; your recordings stay.
 
 ## Downloads and the website
 

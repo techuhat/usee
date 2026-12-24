@@ -20,7 +20,7 @@ Status: **Done**; **Partial**; **Next**, buildable without an open decision; **L
 | Three-second countdown                                          | Done           |                                                          |
 | The app hides while recording; stop from the tray or a shortcut | Done           |                                                          |
 | A recording bar out of the picture: pause, screenshot, stop     | Done           | ADR-014                                                  |
-| Delete a recording                                              | Next           | Asked for in #10; into the Recycle Bin                   |
+| Delete a recording                                              | Done           | Into the Recycle Bin; asked for in #10                   |
 | Start a recording from the tray                                 | Later          |                                                          |
 | Teleprompter                                                    | Later          |                                                          |
 | All screens at once                                             | Decision first | Asked for in #9; one video for each, or one wide one     |

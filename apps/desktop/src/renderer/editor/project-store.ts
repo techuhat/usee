@@ -19,6 +19,7 @@ export type ProjectBridge = Pick<
   | 'openProject'
   | 'getProject'
   | 'closeProject'
+  | 'recycleProject'
   | 'editProject'
   | 'undoProjectEdit'
   | 'redoProjectEdit'
@@ -55,6 +56,8 @@ export interface ProjectActions {
   readonly refreshRecent: () => Promise<void>;
   readonly open: (projectPath: string) => Promise<void>;
   readonly close: () => Promise<void>;
+  /** Moves a recording to the Recycle Bin. What went wrong is the caller's to show, beside it. */
+  readonly recycle: (projectPath: string) => Promise<Result<null>>;
   readonly edit: (command: ProjectCommandRequest) => Promise<void>;
   readonly undo: () => Promise<void>;
   readonly redo: () => Promise<void>;
@@ -182,6 +185,13 @@ export function createProjectStore(bridge: ProjectBridge): ProjectStore {
         } else {
           set({ error: result.error });
         }
+      },
+
+      recycle: async (projectPath) => {
+        const result = await bridge.recycleProject({ projectPath });
+        // Even when it failed: the recording may have been gone already.
+        await get().refreshRecent();
+        return result;
       },
 
       edit: (command) => run(() => bridge.editProject({ command })),

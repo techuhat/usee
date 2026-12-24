@@ -59,7 +59,7 @@ export function HomePage({
         <ProjectList
           store={projectStore}
           projects={recent.slice(0, RECENT)}
-          empty="Recordings you make appear here."
+          empty={<p className="note">Recordings you make appear here.</p>}
         />
       </section>
     </div>

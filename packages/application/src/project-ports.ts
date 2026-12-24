@@ -41,6 +41,12 @@ export interface ProjectRepositoryPort extends AnalysisInputPort {
   open(projectPath: string): Promise<Result<OpenedProject>>;
   /** Replaces the project atomically, keeping the previous manifest as the checkpoint. */
   save(projectPath: string, project: Project): Promise<Result<void>>;
+  /**
+   * Moves a recording, its whole folder, to the system's Recycle Bin, or leaves
+   * it where it is when `inUse` says so of its project. One that cannot be
+   * opened is never in use, and goes as any other.
+   */
+  recycle(projectPath: string, inUse: (projectId: ProjectId) => boolean): Promise<Result<void>>;
   /** Resolves listed managed media IDs inside their project bundle, for main-process workers only. */
   resolveMediaAssets(
     projectId: ProjectId,

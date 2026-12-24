@@ -79,6 +79,7 @@ describe('createDesktopBridge', () => {
         'pauseRecording',
         'queueExport',
         'recoverRecording',
+        'recycleProject',
         'redoProjectEdit',
         'resumeRecording',
         'savePictureChanges',

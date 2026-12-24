@@ -208,6 +208,12 @@ export const desktopInvokeChannels = Object.freeze({
     request: projectReferenceSchema,
     response: projectSnapshotSchema,
   }),
+  /** Moves a recording to the Recycle Bin, unless it is open or being exported. */
+  recycleProject: defineInvokeChannel({
+    channel: 'desktop.project.recycle',
+    request: projectReferenceSchema,
+    response: z.null(),
+  }),
   getProject: defineInvokeChannel({
     channel: 'desktop.project.get',
     request: z.undefined(),

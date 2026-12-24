@@ -74,6 +74,7 @@ test('exposes only the typed desktop bridge to the page', async () => {
       'pauseRecording',
       'queueExport',
       'recoverRecording',
+      'recycleProject',
       'redoProjectEdit',
       'resumeRecording',
       'savePictureChanges',

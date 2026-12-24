@@ -5,14 +5,16 @@ import {
   readdir,
   readFile,
   realpath,
+  rename,
   rm,
+  symlink,
   utimes,
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   asCorrelationId,
@@ -81,8 +83,16 @@ function pngBytes(width: number, height: number): Buffer {
   return header;
 }
 
-const repository = () =>
-  createProjectRepository({ projectsRoot, createCorrelationId: () => asCorrelationId('corr') });
+/** Nothing here reaches Windows' own Recycle Bin: a test that recycles brings one of its own. */
+const repository = (
+  moveToRecycleBin: (folder: string) => Promise<void> = () =>
+    Promise.reject(new Error('This test recycles nothing.')),
+) =>
+  createProjectRepository({
+    projectsRoot,
+    createCorrelationId: () => asCorrelationId('corr'),
+    moveToRecycleBin,
+  });
 
 /** The project with its only clip cut to its first two seconds. */
 function trimmed(project: Project): Project {
@@ -504,7 +514,126 @@ describe('project repository', () => {
     const empty = createProjectRepository({
       projectsRoot: path.join(projectsRoot, 'never-created'),
       createCorrelationId: () => asCorrelationId('corr'),
+      moveToRecycleBin: () => Promise.resolve(),
     });
     await expect(empty.list()).resolves.toEqual({ ok: true, value: [] });
+  });
+
+  /** A Recycle Bin that is a folder of the test's own. */
+  async function recycleBin() {
+    const bin = path.join(projectsRoot, 'bin');
+    await mkdir(bin);
+    return {
+      bin,
+      move: vi.fn((folder: string) => rename(folder, path.join(bin, path.basename(folder)))),
+    };
+  }
+
+  it('moves a recording to the Recycle Bin whole, and leaves the others', async () => {
+    const take = await writeBundle('Take 1', manifestFor('Take 1'));
+    await mkdir(path.join(take, 'media'));
+    await writeFile(path.join(take, 'media', 'recording.mp4'), 'synthetic video bytes');
+    const kept = await writeBundle('Take 2', manifestFor('Take 2'));
+    const { bin, move } = await recycleBin();
+
+    await expect(
+      repository(move).recycle(`${take.toUpperCase()}${path.sep}`, () => false),
+    ).resolves.toEqual({ ok: true, value: undefined });
+
+    // By the folder's own path, however it was asked for.
+    expect(move.mock.calls).toEqual([[take]]);
+    await expect(repository().list()).resolves.toMatchObject({
+      ok: true,
+      value: [{ projectPath: kept }],
+    });
+    const recycled = path.join(bin, 'Take 1.screenproj', 'media', 'recording.mp4');
+    await expect(readFile(recycled, 'utf8')).resolves.toBe('synthetic video bytes');
+  });
+
+  it('recycles a recording it cannot open, as the list shows that one too', async () => {
+    const damaged = await writeBundle('Damaged', '{"manifestVersion": 1, "proj');
+    const newer = await writeBundle(
+      'Newer',
+      JSON.stringify({ ...manifestFor('New'), manifestVersion: 13 }),
+    );
+    const { move } = await recycleBin();
+    for (const projectPath of [damaged, newer]) {
+      await expect(repository(move).recycle(projectPath, () => true)).resolves.toMatchObject({
+        ok: true,
+      });
+    }
+    await expect(repository().list()).resolves.toEqual({ ok: true, value: [] });
+  });
+
+  it('recycles nothing but a recording directly inside the projects folder', async () => {
+    const text = await readFile(
+      path.join(await writeBundle('Recording', manifestFor('Recording')), 'manifest.json'),
+    );
+    const nested = path.join(projectsRoot, 'folder', 'Nested.screenproj');
+    const plain = path.join(projectsRoot, 'Plain');
+    const elsewhere = await realpath(await mkdtemp(path.join(tmpdir(), 'project-elsewhere-')));
+    const outside = path.join(elsewhere, 'Outside.screenproj');
+    for (const folder of [nested, plain, outside]) {
+      await mkdir(folder, { recursive: true });
+      await writeFile(path.join(folder, 'manifest.json'), text);
+    }
+    // Named like a recording, but only a way to a folder somewhere else.
+    const link = path.join(projectsRoot, 'Link.screenproj');
+    await symlink(outside, link, 'junction');
+    const unfinished = path.join(projectsRoot, 'Unfinished.screenproj');
+    await mkdir(unfinished);
+    const { move } = await recycleBin();
+
+    try {
+      for (const candidate of [
+        nested,
+        plain,
+        outside,
+        link,
+        projectsRoot,
+        `${projectsRoot}${path.sep}`,
+        path.join(projectsRoot, 'Recording.screenproj', '..'),
+        path.join(projectsRoot, 'Recording.screenproj', 'media'),
+        'Recording.screenproj',
+        '',
+      ]) {
+        await expect(repository(move).recycle(candidate, () => false)).resolves.toMatchObject({
+          ok: false,
+          error: { category: 'project' },
+        });
+      }
+      // Without a manifest it is not a recording, or not one yet.
+      for (const candidate of [unfinished, path.join(projectsRoot, 'Missing.screenproj')]) {
+        await expect(repository(move).recycle(candidate, () => false)).resolves.toMatchObject({
+          ok: false,
+          error: { code: 'project.not-found' },
+        });
+      }
+      expect(move).not.toHaveBeenCalled();
+    } finally {
+      await rm(elsewhere, { recursive: true, force: true });
+    }
+  });
+
+  it('leaves a recording that is in use where it is', async () => {
+    const projectPath = await writeBundle('Recording', manifestFor('Recording'));
+    const { move } = await recycleBin();
+    const inUse = vi.fn(() => true);
+    await expect(repository(move).recycle(projectPath, inUse)).resolves.toMatchObject({
+      ok: false,
+      error: { category: 'project', code: 'project.in-use', retryable: false },
+    });
+    expect(inUse.mock.calls).toEqual([['project-1']]);
+    expect(move).not.toHaveBeenCalled();
+  });
+
+  it('says so when Windows does not take a recording, which stays as it was', async () => {
+    const projectPath = await writeBundle('Recording', manifestFor('Recording'));
+    const refused = repository(() => Promise.reject(new Error('Operation was aborted')));
+    await expect(refused.recycle(projectPath, () => false)).resolves.toMatchObject({
+      ok: false,
+      error: { category: 'storage', code: 'storage.recycle-failed', retryable: true },
+    });
+    await expect(repository().open(projectPath)).resolves.toMatchObject({ ok: true });
   });
 });

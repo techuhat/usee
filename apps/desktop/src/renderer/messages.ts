@@ -37,6 +37,8 @@ const MESSAGES: Readonly<Record<string, string>> = {
   'errors.storage.settings-invalid': 'That setting is not one usee can use.',
   'errors.storage.settings-write-failed': 'usee could not save your settings. Try again.',
   'errors.storage.folder-open-failed': 'usee could not open the recordings folder.',
+  'errors.storage.recycle-failed':
+    'Windows could not move this to the Recycle Bin. Close any app that has it open and try again, or delete it in its folder.',
   'errors.storage.screenshot-failed': 'usee could not save the screenshot.',
   'errors.storage.invalid-screenshot': 'usee could not save the screenshot.',
   'errors.storage.screenshot-name-unavailable':
@@ -48,6 +50,8 @@ const MESSAGES: Readonly<Record<string, string>> = {
 
   'errors.project.not-open': 'No project is open.',
   'errors.project.not-found': 'That project no longer exists.',
+  'errors.project.in-use':
+    'usee is still using this recording. Let its export finish, or cancel it, then try again.',
   'errors.project.outside-projects-folder': 'usee opens projects from its recordings folder only.',
   'errors.project.manifest-invalid': 'This project file is damaged and cannot be opened.',
   'errors.project.version-newer':

@@ -4,6 +4,10 @@ Notable changes to usee are listed here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+
+- A recording can be deleted where it is listed. The Delete button beside its date, on Home and under Recordings, asks once and moves the recording to the Recycle Bin, so take 14 can still come back when it turns out to have been the good one. A recording that is being exported stays until its export has ended. [@BrannonKing](https://github.com/BrannonKing) asked for this ([#10](https://github.com/techuhat/usee/issues/10)).
+
 ## [0.1.4] - 2026-12-24
 
 The largest release so far, in a download 18 MB smaller than the last one. That is not how software usually works, so enjoy it while it lasts.

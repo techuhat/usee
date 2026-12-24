@@ -122,6 +122,7 @@ async function start(): Promise<void> {
     recordingEnvironment.projectsRoot,
     logger,
     `usee ${app.getVersion()}`,
+    (folder) => shell.trashItem(folder),
     () =>
       settings.current().analysis?.pictureFocus === true
         ? pointerPictureFocusStrategy

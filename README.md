@@ -152,7 +152,7 @@ usee has one maintainer and a finite number of evenings. If an update runs late,
 
 It has worked before. [#12](https://github.com/techuhat/usee/issues/12), every cut sending the sound back to the start of the video, came from [BrannonKing](https://github.com/BrannonKing) with its cause and its fix, and usee 0.1.4 has both.
 
-- **Good for an evening:** a way to [delete a recording](https://github.com/techuhat/usee/issues/10), or anything else [CONTRIBUTING.md](CONTRIBUTING.md#good-places-to-start) lists as small.
+- **Good for an evening:** a button that shows an exported video in its folder, or anything else [CONTRIBUTING.md](CONTRIBUTING.md#good-places-to-start) lists as small.
 - **Good for more than one:** [joining two recordings](https://github.com/techuhat/usee/issues/11), [all screens at once](https://github.com/techuhat/usee/issues/9), or what the [roadmap](docs/roadmap.md) marks **Next**.
 - **Good without any code:** usee was made and measured on one laptop, with AMD graphics and one screen. If yours is different, try usee on it and say what happened.
 

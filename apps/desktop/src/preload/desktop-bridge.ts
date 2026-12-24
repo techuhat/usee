@@ -93,6 +93,7 @@ export function createDesktopBridge(
     discardRecording: (request) => invoke(channels.discardRecording, request),
     listProjects: () => invoke(channels.listProjects, undefined),
     openProject: (request) => invoke(channels.openProject, request),
+    recycleProject: (request) => invoke(channels.recycleProject, request),
     getProject: () => invoke(channels.getProject, undefined),
     closeProject: () => invoke(channels.closeProject, undefined),
     editProject: (request) => invoke(channels.editProject, request),

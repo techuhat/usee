@@ -81,5 +81,7 @@ export interface ExportCoordinatorPort {
   get(renderJobId: JobId): Result<ExportCoordinatorUpdate>;
   /** Newest first; terminal history is bounded by the coordinator's retention limit. */
   list(): readonly ExportCoordinatorUpdate[];
+  /** Whether an export of the project is still to end, so that its files are needed. */
+  isExporting(projectId: ProjectId): boolean;
   subscribe(listener: (update: ExportCoordinatorUpdate) => void): () => void;
 }

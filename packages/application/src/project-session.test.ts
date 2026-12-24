@@ -113,6 +113,7 @@ function setup(historyLimit?: number) {
     save: vi.fn<ProjectRepositoryPort['save']>(
       () => new Promise((resolve) => pending.push(resolve)),
     ),
+    recycle: vi.fn<ProjectRepositoryPort['recycle']>(() => Promise.resolve(ok(undefined))),
     readWaveform: vi.fn<ProjectRepositoryPort['readWaveform']>(() => Promise.resolve(ok(null))),
     readPointerTrack: vi.fn<ProjectRepositoryPort['readPointerTrack']>(() =>
       Promise.resolve(ok(null)),

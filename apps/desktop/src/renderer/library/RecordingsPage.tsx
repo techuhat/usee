@@ -58,18 +58,24 @@ export function RecordingsPage({
           {folderError}
         </p>
       )}
-      {recent.length === 0 ? (
-        <div className="empty">
-          <Icon name="library" />
-          <h3>Nothing recorded yet</h3>
-          <p className="note">Recordings you make appear here, newest first.</p>
-          <button type="button" className="primary" onClick={onRecord}>
-            Set one up
-          </button>
-        </div>
-      ) : (
-        <ProjectList store={store} projects={shown} empty="No recording has that in its name." />
-      )}
+      <ProjectList
+        store={store}
+        projects={shown}
+        empty={
+          recent.length === 0 ? (
+            <div className="empty">
+              <Icon name="library" />
+              <h3>Nothing recorded yet</h3>
+              <p className="note">Recordings you make appear here, newest first.</p>
+              <button type="button" className="primary" onClick={onRecord}>
+                Set one up
+              </button>
+            </div>
+          ) : (
+            <p className="note">No recording has that in its name.</p>
+          )
+        }
+      />
     </div>
   );
 }

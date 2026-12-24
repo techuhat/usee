@@ -62,6 +62,7 @@ function fakeBridge() {
     openProject: vi.fn<ProjectBridge['openProject']>(() => Promise.resolve(ok(snapshot('p', 0)))),
     getProject: vi.fn<ProjectBridge['getProject']>(() => Promise.resolve(ok(null))),
     closeProject: vi.fn<ProjectBridge['closeProject']>(() => Promise.resolve(ok(null))),
+    recycleProject: vi.fn<ProjectBridge['recycleProject']>(() => Promise.resolve(ok(null))),
     editProject: vi.fn<ProjectBridge['editProject']>(() => Promise.resolve(ok(snapshot('p', 1)))),
     undoProjectEdit: vi.fn<ProjectBridge['undoProjectEdit']>(),
     redoProjectEdit: vi.fn<ProjectBridge['redoProjectEdit']>(),
@@ -163,6 +164,29 @@ describe('project store', () => {
     // Choosing again starts over: what was wrong with the last file no longer matters.
     await store.getState().chooseBackgroundImage();
     expect(store.getState().error).toBeUndefined();
+  });
+
+  it('deletes a recording and lists what is left, or gives back why it could not', async () => {
+    const { bridge } = fakeBridge();
+    const store = createProjectStore(bridge);
+    await store.getState().refreshRecent();
+    const failure = createAppError({
+      category: 'storage',
+      code: 'storage.recycle-failed',
+      retryable: true,
+      userMessageKey: 'errors.storage.recycle-failed',
+      correlationId: asCorrelationId('corr'),
+    });
+    bridge.recycleProject.mockResolvedValueOnce(err(failure));
+    await expect(store.getState().recycle('C:/p.screenproj')).resolves.toEqual(err(failure));
+    // For the list to show beside that recording, not for the top of the page.
+    expect(store.getState().error).toBeUndefined();
+    expect(store.getState().recent).toHaveLength(1);
+
+    bridge.listProjects.mockResolvedValueOnce(ok([]));
+    await expect(store.getState().recycle('C:/p.screenproj')).resolves.toEqual(ok(null));
+    expect(bridge.recycleProject).toHaveBeenLastCalledWith({ projectPath: 'C:/p.screenproj' });
+    expect(store.getState().recent).toEqual([]);
   });
 
   it('decodes each waveform once', async () => {

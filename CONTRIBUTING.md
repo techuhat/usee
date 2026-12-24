@@ -18,7 +18,6 @@ usee is a free screen recorder and editor for Windows, with one maintainer and a
 
 An evening's work:
 
-- **Delete a recording** ([#10](https://github.com/techuhat/usee/issues/10)). A button in `apps/desktop/src/renderer/editor/ProjectList.tsx`, and a message to the main process that moves the recording's folder to the Recycle Bin, not into the void.
 - **Show an exported video in its folder.** A button in `apps/desktop/src/renderer/editor/ExportPanel.tsx`, once the export is done.
 - **Edit a polygon blur after drawing it.** `EffectInspector.tsx` and `PreviewOverlays.tsx`, beside that panel, already move and size the other shapes.
 

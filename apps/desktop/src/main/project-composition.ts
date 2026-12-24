@@ -37,6 +37,11 @@ export interface Projects {
   current(): ProjectSnapshot | null;
   currentProject(): Project | null;
   close(): Promise<Result<null>>;
+  /** Moves a recording to the Recycle Bin, unless it is open or `isExporting` says it is needed. */
+  recycle(
+    projectPath: string,
+    isExporting: (projectId: ProjectId) => boolean,
+  ): Promise<Result<null>>;
   edit(command: ProjectCommandRequest): Result<ProjectSnapshot>;
   undo(): Result<ProjectSnapshot>;
   redo(): Result<ProjectSnapshot>;
@@ -93,11 +98,17 @@ export function composeProjects(
   projectsRoot: string,
   logger: Logger,
   producer: string,
+  /** Moves a folder to the system's Recycle Bin whole, or rejects and leaves it where it is. */
+  moveToRecycleBin: (folder: string) => Promise<void>,
   /** How the automatic camera finds where to look, as the settings say now. */
   focusStrategy: () => FocusStrategy = () => pointerFocusStrategy,
 ): Projects {
   const createCorrelationId = () => asCorrelationId(randomUUID());
-  const repository = createProjectRepository({ projectsRoot, createCorrelationId });
+  const repository = createProjectRepository({
+    projectsRoot,
+    createCorrelationId,
+    moveToRecycleBin,
+  });
   const session = new ProjectSession({
     repository,
     createClipId: () => asClipId(randomUUID()),
@@ -295,6 +306,20 @@ export function composeProjects(
     },
     async close() {
       await session.close();
+      return ok(null);
+    },
+    async recycle(projectPath, isExporting) {
+      const recycled = await repository.recycle(
+        projectPath,
+        (projectId) => projectId === session.state?.project.id || isExporting(projectId),
+      );
+      if (!recycled.ok) {
+        logger.log('WARN', 'project.recycle.failed', 'desktop.project', {
+          code: recycled.error.code,
+        });
+        return recycled;
+      }
+      logger.log('INFO', 'project.recycled', 'desktop.project', {});
       return ok(null);
     },
     edit: (command) => toResult(session.edit(command)),

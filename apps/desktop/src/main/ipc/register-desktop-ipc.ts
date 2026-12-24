@@ -34,6 +34,7 @@ export interface DesktopIpcDependencies {
     | 'open'
     | 'current'
     | 'close'
+    | 'recycle'
     | 'edit'
     | 'undo'
     | 'redo'
@@ -47,7 +48,7 @@ export interface DesktopIpcDependencies {
   >;
   readonly exports: Pick<
     Exports,
-    'initialize' | 'getQueue' | 'queue' | 'cancel' | 'frameContext' | 'submitFrame'
+    'initialize' | 'getQueue' | 'queue' | 'cancel' | 'isExporting' | 'frameContext' | 'submitFrame'
   >;
   readonly settings: Settings;
   readonly regionPicker: RegionPicker;
@@ -92,6 +93,9 @@ export function registerDesktopIpc(
   // The explicit result type keeps TypeScript from expanding the snapshot schema too deeply.
   router.handle(channels.getProject, (): Result<ProjectSnapshot | null> => ok(projects.current()));
   router.handle(channels.closeProject, () => projects.close());
+  router.handle(channels.recycleProject, ({ projectPath }) =>
+    projects.recycle(projectPath, (projectId) => exportService.isExporting(projectId)),
+  );
   router.handle(channels.editProject, ({ command }) => projects.edit(command));
   router.handle(channels.undoProjectEdit, () => projects.undo());
   router.handle(channels.redoProjectEdit, () => projects.redo());
