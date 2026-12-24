@@ -5,16 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; img-src 'self'; font-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
     />
     <title>Privacy policy: usee</title>
     <meta
       name="description"
       content="usee's privacy policy: what the screen recorder keeps on your computer, when it records, and that it sends nothing anywhere."
     />
-    <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#0d1020" />
+    <link rel="canonical" href="https://techuhat.github.io/usee/privacy.html" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f5f5f5" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#171717" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="assets/usee-mark.svg" type="image/svg+xml" />
+    <link rel="preload" href="assets/onest-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
@@ -22,28 +25,22 @@
 
     <header class="nav">
       <a class="wordmark" href="./" aria-label="usee, home">
-        <svg class="mark" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
-          <rect class="mark-plate" x="1" y="1" width="26" height="26" rx="8" />
-          <circle class="mark-glass" cx="14" cy="14" r="5.4" />
-          <circle class="mark-ring" cx="14" cy="14" r="6.4" />
-          <circle class="mark-light" cx="14" cy="14" r="2.6" />
-        </svg>
+        <img src="assets/usee-mark.svg" width="40" height="40" alt="" />
         <span>usee</span>
       </a>
       <nav aria-label="Main">
         <a href="./#features">Features</a>
-        <a href="./#privacy">Privacy</a>
-        <a href="updates.html">Devlog</a>
         <a href="./#roadmap">Roadmap</a>
-        <a href="./#developers">Open source</a>
-        <a class="button button-small" href="./#download">Download</a>
+        <a href="./#contribute">Contribute</a>
+        <a href="updates.html">Devlog</a>
+        <a href="https://github.com/techuhat/usee">GitHub</a>
       </nav>
     </header>
 
     <main id="main" class="doc">
       <h1>Privacy policy</h1>
       <p class="doc-lead">
-        Effective 22 December 2026. This policy covers the usee app, its installer and its Microsoft
+        Effective 24 December 2026. This policy covers the usee app, its installer and its Microsoft
         Store package. It is short because usee collects nothing about you.
       </p>
       <p>
@@ -86,7 +83,7 @@
               <td>Screenshots</td>
               <td>Pictures\usee</td>
               <td>
-                The pictures you take with the recording bar's Screenshot button while recording
+                The pictures you take with the recording bar’s Screenshot button while recording
               </td>
             </tr>
             <tr>
@@ -115,46 +112,35 @@
       </div>
       <p>
         If you installed usee from the Microsoft Store, Windows may keep its temporary files,
-        settings and logs in a folder of usee's own instead,
+        settings and logs in a folder of usee’s own instead,
         %LOCALAPPDATA%\Packages\techuhat.Usee3DMotion-ScreenRecoder_4d2wyw171xb1c\LocalCache; when
-        the folders above already exist, for example from usee's installer, it uses them. Recordings
+        the folders above already exist, for example from usee’s installer, it uses them. Recordings
         are always in Videos\usee, and screenshots in Pictures\usee.
       </p>
 
       <h2>What usee records, and when</h2>
-      <ul class="links">
+      <ul>
         <li>
-          <span
-            ><strong>Your screen</strong> only after you start a recording and its countdown ends,
-            and only the screen, window or area you chose. It stops when you stop it.</span
-          >
+          <strong>Your screen</strong> only after you start a recording and its countdown ends, and
+          only the screen, window or area you chose. It stops when you stop it.
         </li>
         <li>
-          <span
-            ><strong>Your microphone</strong> only when you pick one for a recording. The choice is
-            never saved, so usee always opens without one.</span
-          >
+          <strong>Your microphone</strong> only when you pick one for a recording. The choice is
+          never saved, so usee always opens without one.
         </li>
         <li>
-          <span
-            ><strong>What your computer plays</strong> (system audio) only while you have it
-            switched on: everything your speakers or headphones play, such as an app, a video or a
-            call. It is off until you switch it on. usee remembers the switch, so it stays on for
-            your next recordings until you switch it off, on the record card or in Settings.</span
-          >
+          <strong>What your computer plays</strong> (system audio) only while you have it switched
+          on: everything your speakers or headphones play, such as an app, a video or a call. It is
+          off until you switch it on. usee remembers the switch, so it stays on for your next
+          recordings until you switch it off, on the record card or in Settings.
         </li>
         <li>
-          <span
-            ><strong>The pointer</strong> (where it moves, its clicks and its shape) only while
-            "Record it for cursor effects" is on, to draw the cursor in the editor. usee never reads
-            what you type.</span
-          >
+          <strong>The pointer</strong> (where it moves, its clicks and its shape) only while Pointer
+          is set to "Smooth, with effects", to draw the cursor in the editor. usee never reads what
+          you type.
         </li>
         <li>
-          <span
-            ><strong>Window titles</strong> appear in the window picker alone; they are never
-            saved.</span
-          >
+          <strong>Window titles</strong> appear in the window picker alone; they are never saved.
         </li>
       </ul>
 
@@ -172,10 +158,10 @@
         either is covered by
         <a
           href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement"
-          >GitHub's privacy statement</a
+          >GitHub’s privacy statement</a
         >. This website loads nothing from other sites and sets no cookies. Getting usee from the
         Microsoft Store is covered by
-        <a href="https://privacy.microsoft.com/privacystatement">Microsoft's privacy statement</a>.
+        <a href="https://privacy.microsoft.com/privacystatement">Microsoft’s privacy statement</a>.
       </p>
 
       <h2>Code signing</h2>
@@ -194,10 +180,13 @@
       </p>
     </main>
 
-    <footer class="foot foot-small">
-      <div class="foot-last">
-        <p>© 2026 Mohammad Umar Wajid Khan. usee is free software under the MIT License.</p>
-        <a class="button button-small" href="./">Back to usee</a>
+    <footer class="foot foot-short">
+      <div class="wrap">
+        <p class="small">
+          © 2026 Mohammad Umar Wajid Khan. usee is free software under the MIT License.
+          <a href="./">Home</a>, <a href="./#download">download</a>,
+          <a href="updates.html">devlog</a>, <a href="https://github.com/techuhat/usee">source</a>.
+        </p>
       </div>
     </footer>
   </body>

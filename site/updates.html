@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; img-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'"
     />
     <title>Devlog: usee</title>
     <meta
@@ -25,9 +25,11 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#0d1020" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f5f5f5" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#171717" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="assets/usee-mark.svg" type="image/svg+xml" />
+    <link rel="preload" href="assets/onest-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="styles.css" />
     <script src="site.js" defer></script>
   </head>
@@ -36,25 +38,20 @@
 
     <header class="nav">
       <a class="wordmark" href="./" aria-label="usee, home">
-        <svg class="mark" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
-          <rect class="mark-plate" x="1" y="1" width="26" height="26" rx="8" />
-          <circle class="mark-glass" cx="14" cy="14" r="5.4" />
-          <circle class="mark-ring" cx="14" cy="14" r="6.4" />
-          <circle class="mark-light" cx="14" cy="14" r="2.6" />
-        </svg>
+        <img src="assets/usee-mark.svg" width="40" height="40" alt="" />
         <span>usee</span>
       </a>
       <nav aria-label="Main">
         <a href="./#features">Features</a>
         <a href="./#privacy">Privacy</a>
-        <a href="updates.html" aria-current="page">Devlog</a>
         <a href="./#roadmap">Roadmap</a>
-        <a href="./#developers">Open source</a>
-        <a class="button button-small" href="./#download">Download</a>
+        <a href="./#contribute">Contribute</a>
+        <a href="updates.html" aria-current="page">Devlog</a>
+        <a href="https://github.com/techuhat/usee">GitHub</a>
       </nav>
     </header>
 
-    <main id="main" class="doc doc-wide">
+    <main id="main" class="doc">
       <h1>Devlog</h1>
       <p class="doc-lead">
         What changed in usee, newest first, in words people use. The version for machines is the
@@ -63,143 +60,276 @@
         <a href="https://github.com/techuhat/usee/blob/main/docs/roadmap.md">roadmap</a>.
       </p>
 
-      <!-- Newest first. The home page shows the four newest product entries; keep it in step. -->
-      <div class="log log-pictures">
+      <!-- Newest first. The home page shows four of the newest, in the same words. -->
+      <div class="log">
         <article class="entry rise">
-          <time datetime="2026-12-11">11 Dec 2026</time>
-          <div>
-            <h2>usee 0.1.3</h2>
-            <p>
-              System audio, a recording bar, and an installer that no longer describes usee as
-              “Electron shell and React renderer”, which was accurate and helped nobody.
-            </p>
-          </div>
+          <h2>usee 0.1.4</h2>
+          <time datetime="2026-12-24">24 Dec 2026</time>
+          <p>
+            A new look, a highlighter, pictures behind the recording, and recordings that look like
+            the screen they came from. The largest release so far, in a download 18 MB smaller than
+            the last. That is not how software usually works, so we checked twice.
+          </p>
         </article>
         <article class="entry rise">
-          <time datetime="2026-12-10">10 Dec 2026</time>
-          <div>
-            <h2>System audio</h2>
-            <p>
-              usee records what your computer plays, alone or with your microphone, in one track.
-              The first real test recording came out silent: the switch was off. usee now remembers
-              the switch.
-            </p>
-          </div>
+          <h2>This website, on paper</h2>
+          <time datetime="2026-12-24">24 Dec 2026</time>
+          <p>
+            <a href="./">The home page</a> now stands where the recordings do: on a sheet of usee’s
+            own background paper. Pick another of the eleven, and the recording in the picture
+            stands on it too. The whole site is four HTML files, one style sheet and one short
+            script. Somewhere, a node_modules folder feels very large.
+          </p>
         </article>
         <article class="entry rise">
-          <time datetime="2026-12-10">10 Dec 2026</time>
-          <div>
-            <h2>A recording bar</h2>
-            <p>
-              Pause, take a screenshot or stop from a small bar that never appears in the recording.
-              Neither does the pointer while it is on the bar, so nobody watching sees you reach for
-              Stop.
-            </p>
-          </div>
+          <h2>Every cut moved the sound</h2>
+          <time datetime="2026-12-24">24 Dec 2026</time>
+          <p>
+            Cut a recording, export it, and the sound of each later clip played at the start of the
+            video, all of them at once.
+            <a href="https://github.com/techuhat/usee/issues/12">BrannonKing reported it</a>, with
+            the cause and the fix in the same message. All that was left for us was a test, and some
+            blushing.
+          </p>
         </article>
         <article class="entry rise">
-          <time datetime="2026-11-25">25 Nov 2026</time>
-          <div>
-            <h2>This website, redesigned</h2>
-            <p>
-              Real footage from usee instead of test patterns, a roadmap, this devlog, and a pricing
-              table that took longer to write than the prices did.
-            </p>
-          </div>
-          <figure class="entry-pic">
+          <h2>A highlighter, for whoever is teaching</h2>
+          <time datetime="2026-12-24">24 Dec 2026</time>
+          <p>
+            A circle that shows where the cursor is, or a line across the picture to read along, in
+            the five colours every pencil case has. The words under it stay dark, unlike in every
+            textbook we ever borrowed.
+          </p>
+          <figure>
             <img
-              src="assets/og-image.jpg"
+              src="assets/tile-line.webp"
+              width="1400"
+              height="788"
+              loading="lazy"
+              alt="A slide called “How to read an error message”, with a yellow line across the row the cursor is on"
+            />
+          </figure>
+        </article>
+        <article class="entry rise">
+          <h2>Half the pictures were missing</h2>
+          <time datetime="2026-12-24">24 Dec 2026</time>
+          <p>
+            Of a screen that shows sixty pictures a second, a 60 fps recording had about thirty,
+            each of them twice. usee now takes every picture at the moment the screen shows it: a 4K
+            window that never stops moving went from 25 pictures a second to 58, for less than half
+            the processor time. Nobody had complained, which we no longer take as a compliment.
+          </p>
+        </article>
+        <article class="entry rise">
+          <h2>Exports no longer need an audience</h2>
+          <time datetime="2026-12-24">24 Dec 2026</time>
+          <p>
+            Put another window over usee, and an export could take five times as long: Chromium
+            gives a page nobody sees the lowest priority, which is fair for a cat video and less so
+            for a video editor. The same 120 pictures went from 64 seconds to 12. Go and make tea;
+            it will keep going.
+          </p>
+        </article>
+        <article class="entry rise">
+          <h2>A line around every blur</h2>
+          <time datetime="2026-12-24">24 Dec 2026</time>
+          <p>
+            We noticed it while taking the pictures for this website: a thin dark line around the
+            blurred area, on every light page. The blur had a black backing that showed at its
+            edges. The backing is gone, and so is our habit of testing on dark pictures alone.
+          </p>
+        </article>
+        <article class="entry rise">
+          <h2>The installer kept a souvenir</h2>
+          <time datetime="2026-12-24">24 Dec 2026</time>
+          <p>
+            Every installation left a copy of the installer on your computer, more than 100 MB of
+            it, for an automatic updater usee does not have. The new one leaves nothing, and takes
+            the old copy with it. The app is 50 MB smaller, too: it had been carrying 54 languages
+            it does not speak.
+          </p>
+        </article>
+        <article class="entry rise">
+          <h2>The text was blue</h2>
+          <time datetime="2026-12-23">23 Dec 2026</time>
+          <p>
+            Windows draws a black letter with one reddish and one bluish edge, and your eye adds
+            them up to black. Our recorder read the colour of every second column, so it kept one
+            edge and lost the other. It now reads all of them, and black is black.
+          </p>
+          <figure class="letters">
+            <div>
+              <p>Before</p>
+              <picture>
+                <source
+                  media="(prefers-color-scheme: dark)"
+                  srcset="assets/letters-before-dark.png"
+                />
+                <img
+                  src="assets/letters-before.png"
+                  width="1100"
+                  height="180"
+                  loading="lazy"
+                  alt="“The quick brown” enlarged: its strokes have blue, yellow and purple edges"
+                />
+              </picture>
+            </div>
+            <div>
+              <p>Now</p>
+              <picture>
+                <source media="(prefers-color-scheme: dark)" srcset="assets/letters-now-dark.png" />
+                <img
+                  src="assets/letters-now.png"
+                  width="1100"
+                  height="180"
+                  loading="lazy"
+                  alt="The same words in clean greys"
+                />
+              </picture>
+            </div>
+          </figure>
+        </article>
+        <article class="entry rise">
+          <h2>A new look</h2>
+          <time datetime="2026-12-23">23 Dec 2026</time>
+          <p>
+            usee used to be navy, with gradients: the uniform of software that wants to look like
+            software. It is now a photo studio. The walls are grey, so that nothing beside your
+            recording tints it, and the only colour in the room is yours. There is a light theme
+            too, for people who work near a window.
+          </p>
+          <figure>
+            <img
+              src="assets/devlog/new-look.webp"
+              width="1600"
+              height="1000"
+              loading="lazy"
+              alt="usee’s Home, light: how the next recording will look, its options beside it, and recent recordings below"
+            />
+          </figure>
+        </article>
+        <article class="entry rise">
+          <h2>A picture behind the recording</h2>
+          <time datetime="2026-12-22">22 Dec 2026</time>
+          <p>
+            Put a photo behind your recording, sharp or blurred. usee keeps its own copy in the
+            project, so you can delete the original from your Downloads folder. We both know you
+            will not.
+          </p>
+        </article>
+        <article class="entry rise">
+          <h2>usee 0.1.3</h2>
+          <time datetime="2026-12-11">11 Dec 2026</time>
+          <p>
+            System audio, a recording bar, and an installer that no longer describes usee as
+            “Electron shell and React renderer”, which was accurate and helped nobody.
+          </p>
+        </article>
+        <article class="entry rise">
+          <h2>System audio</h2>
+          <time datetime="2026-12-10">10 Dec 2026</time>
+          <p>
+            usee records what your computer plays, alone or with your microphone, in one track. The
+            first real test recording came out silent: the switch was off. usee now remembers the
+            switch.
+          </p>
+        </article>
+        <article class="entry rise">
+          <h2>A recording bar</h2>
+          <time datetime="2026-12-10">10 Dec 2026</time>
+          <p>
+            Pause, take a screenshot or stop from a small bar that never appears in the recording.
+            Neither does the pointer while it is on the bar, so nobody watching sees you reach for
+            Stop.
+          </p>
+        </article>
+        <article class="entry rise">
+          <h2>This website, redesigned</h2>
+          <time datetime="2026-11-25">25 Nov 2026</time>
+          <p>
+            Real footage from usee instead of test patterns, a roadmap, this devlog, and a pricing
+            table that took longer to write than the prices did.
+          </p>
+          <figure>
+            <img
+              src="assets/devlog/website-november.jpg"
               width="1200"
               height="630"
               loading="lazy"
-              alt="The redesigned website's look: the headline beside the usee editor, turned in 3D on an amber disc"
+              alt="The website’s look in November: the headline beside the usee editor, turned in 3D on an amber disc"
             />
           </figure>
         </article>
         <article class="entry rise">
+          <h2>A trailer, made with usee</h2>
           <time datetime="2026-11-25">25 Nov 2026</time>
-          <div>
-            <h2>A trailer, made with usee</h2>
-            <p>
-              The Microsoft Store asked for a trailer, so we made one with usee: the screen
-              recordings and clips in it are all usee's own. No other screen recorder was harmed.
-            </p>
-          </div>
-          <figure class="entry-pic">
+          <p>
+            The Microsoft Store asked for a trailer, so we made one with usee: the screen recordings
+            and clips in it are all usee’s own. No other screen recorder was harmed.
+          </p>
+          <figure>
             <img
-              src="assets/trailer-thumbnail.jpg"
+              src="assets/devlog/trailer.jpg"
               width="960"
               height="540"
               loading="lazy"
-              alt="The trailer's thumbnail: the usee mark and name beside the editor"
+              alt="The trailer’s thumbnail: the usee mark and name beside the editor"
             />
           </figure>
         </article>
         <article class="entry rise">
+          <h2>usee is in the Microsoft Store</h2>
           <time datetime="2026-11-23">23 Nov 2026</time>
-          <div>
-            <h2>usee is in the Microsoft Store</h2>
-            <p>
-              It installs without a SmartScreen warning and keeps itself up to date. Certification
-              took about a day; we refreshed Partner Center roughly four hundred times.
-            </p>
-          </div>
+          <p>
+            It installs without a SmartScreen warning and keeps itself up to date. Certification
+            took about a day; we refreshed Partner Center roughly four hundred times.
+          </p>
         </article>
         <article class="entry rise">
+          <h2>usee 0.1.2</h2>
           <time datetime="2026-11-22">22 Nov 2026</time>
-          <div>
-            <h2>usee 0.1.2</h2>
-            <p>
-              Electron 45, a Microsoft Store package, and a privacy policy that covers it. Releases
-              also stopped calling themselves pre-releases. They grow up so fast.
-            </p>
-          </div>
+          <p>
+            Electron 45, a Microsoft Store package, and a privacy policy that covers it. Releases
+            also stopped calling themselves pre-releases. They grow up so fast.
+          </p>
         </article>
         <article class="entry rise">
+          <h2>The website goes live</h2>
           <time datetime="2026-11-21">21 Nov 2026</time>
-          <div>
-            <h2>The website goes live</h2>
-            <p>
-              Static HTML and CSS on GitHub Pages, with no cookies and nothing loaded from other
-              sites. A lot of words for “it is just a page”.
-            </p>
-          </div>
+          <p>
+            Static HTML and CSS on GitHub Pages, with no cookies and nothing loaded from other
+            sites. A lot of words for “it is just a page”.
+          </p>
         </article>
         <article class="entry rise">
+          <h2>usee 0.1.1</h2>
           <time datetime="2026-11-20">20 Nov 2026</time>
-          <div>
-            <h2>usee 0.1.1</h2>
-            <p>
-              A privacy policy, and a fix for a welcome tour that could close the next welcome tour.
-              A race condition, naturally.
-            </p>
-          </div>
+          <p>
+            A privacy policy, and a fix for a welcome tour that could close the next welcome tour. A
+            race condition, naturally.
+          </p>
         </article>
         <article class="entry rise">
+          <h2>usee 0.1.0, and the code goes public</h2>
           <time datetime="2026-11-18">18 Nov 2026</time>
-          <div>
-            <h2>usee 0.1.0, and the code goes public</h2>
-            <p>
-              The first release, built by GitHub Actions from the public source under the MIT
-              License. It came with an icon drawn for every size Windows shows and a welcome tour,
-              because first impressions matter.
-            </p>
-          </div>
+          <p>
+            The first release, built by GitHub Actions from the public source under the MIT License.
+            It came with an icon drawn for every size Windows shows and a welcome tour, because
+            first impressions matter.
+          </p>
         </article>
         <article class="entry rise">
+          <h2>The cursor, measured</h2>
           <time datetime="2026-11-17">17 Nov 2026</time>
-          <div>
-            <h2>The cursor, measured</h2>
-            <p>
-              Was the drawn cursor late? We measured it on a real screen instead of arguing about
-              it: the picture runs 3.5 to 7.5 ms behind the pointer on a display, and 6.5 to 9.5 ms
-              ahead of it in a window, steady within a recording. usee now reads the pointer at the
-              picture's moment, and the smoothed cursor stays within a few pixels of the real one.
-            </p>
-          </div>
-          <figure class="entry-pic">
+          <p>
+            Was the drawn cursor late? We measured it on a real screen instead of arguing about it:
+            the picture runs 3.5 to 7.5 ms behind the pointer on a display, and 6.5 to 9.5 ms ahead
+            of it in a window, steady within a recording. usee now reads the pointer at the
+            picture’s moment, and the smoothed cursor stays within a few pixels of the real one.
+          </p>
+          <figure>
             <img
-              src="assets/cursor.jpg"
+              src="assets/devlog/cursor.jpg"
               width="640"
               height="400"
               loading="lazy"
@@ -208,103 +338,87 @@
           </figure>
         </article>
         <article class="entry rise">
+          <h2>Annotations</h2>
           <time datetime="2026-11-17">17 Nov 2026</time>
-          <div>
-            <h2>Annotations</h2>
-            <p>
-              Words, arrows and boxes over the picture, drawn by the same code in the preview and in
-              the export, so what you see is what you ship.
-            </p>
-          </div>
+          <p>
+            Words, arrows and boxes over the picture, drawn by the same code in the preview and in
+            the export, so what you see is what you ship.
+          </p>
         </article>
         <article class="entry rise">
+          <h2>One window, or an area</h2>
           <time datetime="2026-11-16">16 Nov 2026</time>
-          <div>
-            <h2>One window, or an area</h2>
-            <p>
-              Record a single window, or drag out an area of the screen. The project names a window
-              by its ID, never its title: window titles are nobody's business. Also new: a
-              three-second countdown, and pictures along each clip on the timeline.
-            </p>
-          </div>
+          <p>
+            Record a single window, or drag out an area of the screen. The project names a window by
+            its ID, never its title: window titles are nobody’s business. Also new: a three-second
+            countdown, and pictures along each clip on the timeline.
+          </p>
         </article>
         <article class="entry rise">
+          <h2>The yellow was the wrong yellow</h2>
           <time datetime="2026-11-09">9 Nov 2026</time>
-          <div>
-            <h2>The yellow was the wrong yellow</h2>
-            <p>
-              A yellow recorded as 242, 191, 51 played back from an export as 247, 187, 44. FFmpeg
-              had converted the colours with BT.601, while players show HD video with BT.709. The
-              export now uses BT.709 and says so, and a test keeps the yellow yellow.
-            </p>
-          </div>
-          <figure class="entry-pic swatches">
-            <div class="swatch swatch-recorded">
-              <strong>242, 191, 51</strong><span>Recorded</span>
-            </div>
-            <div class="swatch swatch-exported">
+          <p>
+            A yellow recorded as 242, 191, 51 played back from an export as 247, 187, 44. FFmpeg had
+            converted the colours with BT.601, while players show HD video with BT.709. The export
+            now uses BT.709 and says so, and a test keeps the yellow yellow.
+          </p>
+          <figure class="yellows">
+            <div class="yellow-recorded"><strong>242, 191, 51</strong><span>Recorded</span></div>
+            <div class="yellow-exported">
               <strong>247, 187, 44</strong><span>Exported, before the fix</span>
             </div>
             <figcaption>Spot the difference. The test can.</figcaption>
           </figure>
         </article>
         <article class="entry rise">
+          <h2>Killed mid-export, on purpose</h2>
           <time datetime="2026-11-09">9 Nov 2026</time>
-          <div>
-            <h2>Killed mid-export, on purpose</h2>
-            <p>
-              A test kills usee in the middle of an export and starts it again: the export is
-              reported as failed, nothing half-written is left behind, and no process survives it.
-              Also new: usee steps aside while it records, with a red dot in the tray and
-              Ctrl+Shift+F10 to stop.
-            </p>
-          </div>
+          <p>
+            A test kills usee in the middle of an export and starts it again: the export is reported
+            as failed, nothing half-written is left behind, and no process survives it. Also new:
+            usee steps aside while it records, with a red dot in the tray and Ctrl+Shift+F10 to
+            stop.
+          </p>
         </article>
         <article class="entry rise">
+          <h2>Export, then export twice as fast</h2>
           <time datetime="2026-11-08">8 Nov 2026</time>
-          <div>
-            <h2>Export, then export twice as fast</h2>
-            <p>
-              MP4 export works end to end, on the graphics card's encoder with Windows' own as the
-              fallback. Then it stopped seeking the video for every frame: usee now reads each
-              recording in order with WebCodecs and a small MP4 reader of its own, and a 3.5-second
-              export went from 14.4 to about 7.5 seconds.
-            </p>
-          </div>
+          <p>
+            MP4 export works end to end, on the graphics card’s encoder with Windows’ own as the
+            fallback. Then it stopped seeking the video for every frame: usee now reads each
+            recording in order with WebCodecs and a small MP4 reader of its own, and a 3.5-second
+            export went from 14.4 to about 7.5 seconds.
+          </p>
         </article>
         <article class="entry rise">
+          <h2>A 3D camera you can find</h2>
           <time datetime="2026-11-08">8 Nov 2026</time>
-          <div>
-            <h2>A 3D camera you can find</h2>
-            <p>
-              The 3D camera had been there all along, hidden behind a selection. It now has its own
-              tab, five drawn moves and an Add 3D zoom button, next to a new Home, Recordings and
-              Settings.
-            </p>
-          </div>
-          <figure class="entry-pic">
+          <p>
+            The 3D camera had been there all along, hidden behind a selection. It now has its own
+            tab, five drawn moves and an Add 3D zoom button, next to a new Home, Recordings and
+            Settings.
+          </p>
+          <figure>
             <img
-              src="assets/panel-3d.png"
+              src="assets/devlog/camera-panel.png"
               width="303"
               height="230"
               loading="lazy"
-              alt="The 3D panel in the usee editor: tilt, turn and rotate sliders, and the Gentle, Normal and Strong lens"
+              alt="The 3D panel in the usee editor of November: tilt, turn and rotate sliders, and the Gentle, Normal and Strong lens"
             />
           </figure>
         </article>
         <article class="entry rise">
+          <h2>3D motion</h2>
           <time datetime="2026-10-22">22 Oct 2026</time>
-          <div>
-            <h2>3D motion</h2>
-            <p>
-              One switch gives the automatic camera depth: it pushes in toward each action with a
-              gentle turn. For the rest, five presets, a lens for each zoom and dragging to turn the
-              picture.
-            </p>
-          </div>
-          <figure class="entry-pic">
+          <p>
+            One switch gives the automatic camera depth: it pushes in toward each action with a
+            gentle turn. For the rest, five presets, a lens for each zoom and dragging to turn the
+            picture.
+          </p>
+          <figure>
             <img
-              src="assets/camera-turn.jpg"
+              src="assets/devlog/camera-turn.jpg"
               width="1280"
               height="720"
               loading="lazy"
@@ -313,28 +427,24 @@
           </figure>
         </article>
         <article class="entry rise">
+          <h2>Canvas and speed</h2>
           <time datetime="2026-10-20">20 Oct 2026</time>
-          <div>
-            <h2>Canvas and speed</h2>
-            <p>
-              Backgrounds, padding, rounded corners, a shadow, and shapes from 16:9 to 9:16. Clips
-              play from a quarter speed to four times, and the sound keeps its pitch.
-            </p>
-          </div>
+          <p>
+            Backgrounds, padding, rounded corners, a shadow, and shapes from 16:9 to 9:16. Clips
+            play from a quarter speed to four times, and the sound keeps its pitch.
+          </p>
         </article>
         <article class="entry rise">
+          <h2>A camera, and a name</h2>
           <time datetime="2026-10-19">19 Oct 2026</time>
-          <div>
-            <h2>A camera, and a name</h2>
-            <p>
-              Clicks became camera moves: usee closes in just before each click and holds there.
-              Zooms learned to tilt, turn and rotate in 3D, the cursor stopped trailing the pointer,
-              and the project got its name.
-            </p>
-          </div>
-          <figure class="entry-pic">
+          <p>
+            Clicks became camera moves: usee closes in just before each click and holds there. Zooms
+            learned to tilt, turn and rotate in 3D, the cursor stopped trailing the pointer, and the
+            project got its name.
+          </p>
+          <figure>
             <img
-              src="assets/camera-zoom.jpg"
+              src="assets/devlog/camera-zoom.jpg"
               width="1280"
               height="720"
               loading="lazy"
@@ -343,36 +453,54 @@
           </figure>
         </article>
         <article class="entry rise">
+          <h2>Cursor and effects</h2>
           <time datetime="2026-10-18">18 Oct 2026</time>
-          <div>
-            <h2>Cursor and effects</h2>
-            <p>
-              The pointer is recorded (where it moves, its buttons and its shape, never your keys),
-              then smoothed and drawn with a ripple on each click. Zooms and blur arrived, with
-              keyframes.
-            </p>
-          </div>
+          <p>
+            The pointer is recorded (where it moves, its buttons and its shape, never your keys),
+            then smoothed and drawn with a ripple on each click. Zooms and blur arrived, with
+            keyframes.
+          </p>
         </article>
         <article class="entry rise">
+          <h2>Day one</h2>
           <time datetime="2026-10-17">17 Oct 2026</time>
-          <div>
-            <h2>Day one</h2>
-            <p>
-              A blank Electron window that did nothing, securely. By the evening it recorded a
-              screen at 1080p and 60 fps with the microphone, and the timeline could split, trim,
-              delete and undo.
-            </p>
-          </div>
+          <p>
+            A blank Electron window that did nothing, securely. By the evening it recorded a screen
+            at 1080p and 60 fps with the microphone, and the timeline could split, trim, delete and
+            undo.
+          </p>
         </article>
       </div>
-
-      <a class="button" href="./">Back to usee</a>
     </main>
 
-    <footer class="foot foot-small">
-      <div class="foot-last">
-        <p>© 2026 Mohammad Umar Wajid Khan. usee is free software under the MIT License.</p>
-        <a class="button button-small" href="https://github.com/techuhat/usee">View on GitHub</a>
+    <section class="git-to-it paper" aria-labelledby="git-title">
+      <div class="wrap">
+        <h2 id="git-title" class="rise">If I can’t get to it,<br />git to it.</h2>
+        <div class="git-words">
+          <p class="rise">
+            usee has one maintainer and a finite number of evenings, so the next entry could be
+            yours: pick something, fix it, and this page will say who did.
+          </p>
+          <div class="buttons rise">
+            <a class="button" href="https://github.com/techuhat/usee/issues">Pick an issue</a>
+            <a
+              class="button button-quiet"
+              href="https://github.com/techuhat/usee/blob/main/CONTRIBUTING.md"
+              >How to send a fix</a
+            >
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="foot foot-short">
+      <div class="wrap">
+        <p class="small">
+          © 2026 Mohammad Umar Wajid Khan. usee is free software under the MIT License.
+          <a href="./">Home</a>, <a href="./#download">download</a>,
+          <a href="privacy.html">privacy policy</a>,
+          <a href="https://github.com/techuhat/usee">source</a>.
+        </p>
       </div>
     </footer>
   </body>

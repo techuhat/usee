@@ -54,6 +54,12 @@ The app draws its own title bar, 48 px high, and Windows draws its caption butto
 
 `scripts/build-icon.mjs` draws the icon in code for every size Windows asks for: the light theme's mark, an ink plate with a white lens ring and the tally light, in flat colours. A thin grey edge keeps the plate visible on a dark taskbar. The Store's key art is the icon on Coral paper.
 
+## The website
+
+`site/` is plain HTML, one style sheet and one script, made of the app's own parts: the greys, the eleven papers, Onest and the mark. Where the app lays one sheet of paper behind the recording, the home page stands on it. Its first screen and "git to it" take the paper the visitor picks, Pine at first, and the canvas in the editor's picture is see-through, so the paper shows there too. The site shares no code with the app, so `styles.css` writes the papers out: a paper that changes in the app changes there as well.
+
+Every page works without the script, holds still for whoever asks Windows for less motion, and loads nothing from another server, which its Content-Security-Policy enforces.
+
 ## What the tests keep
 
 - `tests/integration/design-tokens.test.ts` reads `tokens.css` and checks the contrast of every pair of words and surface in both themes, that greys have no hue, and that the ground and the title bar's height match what main uses.
