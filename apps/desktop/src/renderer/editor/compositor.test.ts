@@ -594,6 +594,31 @@ describe('cursor colour, spotlight and motion blur', () => {
       expect(modes.at(-1)).toBe('source-over');
     });
 
+    it('leaves the words of a light page dark enough to read along, and still lights a dark one', () => {
+      const calls = drawn({ highlight: circle });
+      const ink = [0xff, 0xe1, 0x4d].map((value) => value / 255);
+      /** How bright what was `grey` comes out, for the eye: each fill as the canvas blends it. */
+      const under = (grey: number) => {
+        let color = [grey, grey, grey];
+        let mode: unknown = 'source-over';
+        let alpha = 1;
+        for (const [name, value] of calls) {
+          if (name === 'globalCompositeOperation=') mode = value;
+          if (name === 'globalAlpha=') alpha = Number(value);
+          if (name !== 'fill' || (mode !== 'multiply' && mode !== 'screen')) continue;
+          color = color.map((c, i) => {
+            const blended = mode === 'multiply' ? c * ink[i]! : 1 - (1 - c) * (1 - ink[i]!);
+            return c + alpha * (blended - c);
+          });
+        }
+        const [r, g, b] = color.map((c) => ((c + 0.055) / 1.055) ** 2.4);
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! + 0.05;
+      };
+      const [dark, white] = [30 / 255, 1];
+      expect(under(white) / under(dark)).toBeGreaterThan(10);
+      expect(under(dark) / (((dark + 0.055) / 1.055) ** 2.4 + 0.05)).toBeGreaterThan(1.2);
+    });
+
     it('lies on the picture, under annotations, clicks and the cursor', () => {
       const calls = drawn({
         highlight: line,

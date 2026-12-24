@@ -118,8 +118,8 @@ function drawSpotlight(
 
 /**
  * Marks the cursor at (`x`, `y`) as a highlighter pen would. The ink darkens a
- * light page around its words, which stay as black as they were, and lights up
- * a dark one; its edge shows on both.
+ * light page around its words. It lights up a dark one, only a little, as that
+ * makes words on a light page paler too; its edge shows on both.
  */
 function drawHighlight(
   context: RenderCanvasContext,
@@ -141,7 +141,7 @@ function drawHighlight(
   context.globalAlpha = 0.65;
   context.fill();
   context.globalCompositeOperation = 'screen';
-  context.globalAlpha = 0.2;
+  context.globalAlpha = 0.1;
   context.fill();
   context.globalCompositeOperation = 'source-over';
   context.globalAlpha = 0.85;
