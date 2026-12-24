@@ -27,6 +27,7 @@ Notable changes to usee are listed here. The format follows [Keep a Changelog](h
 ### Fixed
 
 - The cursor is where it was. It used to be up to a tenth of a second off the picture, most of all while other programs kept the computer busy, and to move in uneven steps while the preview played.
+- A cursor at rest stays at rest. It used to drift slowly toward the place it went next, and a smoothed one could set off up to a tenth of a second before the real one did.
 - Text in recordings is black, white or grey again where it is so on the screen. Its edges used to turn blue or yellow, and thin strokes of a screen larger than 1080p broke when it was recorded at 1080p.
 - A new page is sharp in its first picture. It used to start blurred and sharpen over the next ones.
 - A recording of a small window keeps its colours: the file now says which it holds, where players had to guess.

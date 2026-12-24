@@ -7,6 +7,7 @@
 #include "session/media_clock.h"
 #include "util/host_error.h"
 #include "util/log.h"
+#include "util/recording_thread.h"
 
 #ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
 #define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
@@ -228,6 +229,7 @@ void DisplayPointerTracker::emit_buttons(USHORT flags, std::int64_t now_hns) {
 }
 
 void DisplayPointerTracker::run() {
+  const RecordingThread before_others(L"Capture");
   const HINSTANCE instance = GetModuleHandleW(nullptr);
   WNDCLASSEXW window_class{};
   window_class.cbSize = sizeof(window_class);

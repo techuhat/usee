@@ -51,6 +51,12 @@ export function pointerTrackFromStream(stream: PointerStream): PointerTrack {
 export const CURSOR_PATH_RATE_HZ = 120;
 const SAMPLE_US = 1_000_000 / CURSOR_PATH_RATE_HZ;
 /**
+ * The recorder looks at the pointer 120 times a second and notes a position
+ * when it is a new one. Between two noted further apart than this the pointer
+ * rested, until a look before the second; between closer ones it moved.
+ */
+const REST_US = 50_000;
+/**
  * How widely full smoothing averages the path: the standard deviation of its
  * Gaussian weights. The average reaches as far ahead in time as behind, so
  * the cursor never trails the real one.
@@ -63,13 +69,16 @@ const SMOOTHEST_SIGMA_US = 100_000;
  */
 const CLICK_PULL_US = 150_000;
 /**
- * The furthest the drawn cursor strays from where the pointer really was, in
- * logical pixels: this plus `CURSOR_STRAY_PER_SMOOTHING_PX` times the
- * smoothing (10 at the default 0.5). Smoothing takes out a hand's tremor,
- * which is smaller, but never lets the cursor trail a move or arrive late.
+ * The furthest a fully smoothed cursor strays from where the pointer really
+ * was, in logical pixels: `CURSOR_STRAY_PX` and as far as the pointer travels
+ * in `CURSOR_STRAY_US`, a frame, but no more than `CURSOR_MOST_STRAY_PX`. The
+ * default smoothing allows half of that. It takes out a hand's tremor, but
+ * never lets the cursor be seen to trail a move, to set off before it or to
+ * arrive late.
  */
-const CURSOR_STRAY_BASE_PX = 4;
-const CURSOR_STRAY_PER_SMOOTHING_PX = 12;
+const CURSOR_STRAY_PX = 4;
+const CURSOR_STRAY_US = 1_000_000 / 60;
+const CURSOR_MOST_STRAY_PX = 16;
 
 /**
  * The cursor as the editor draws it: the raw path averaged over the moments
@@ -88,7 +97,7 @@ export interface CursorPath {
   readonly visibility: PointerTrack['visibility'];
 }
 
-/** The raw position at `timeUs`, interpolated between moves; `cursor` speeds up ascending lookups. */
+/** The raw position at `timeUs`, between moves as REST_US says; `cursor` speeds up ascending lookups. */
 function rawAt(track: PointerTrack, timeUs: number, cursor: { index: number }): [number, number] {
   const times = track.moveTimes;
   const count = times.length;
@@ -106,7 +115,8 @@ function rawAt(track: PointerTrack, timeUs: number, cursor: { index: number }): 
     return [x0, y0];
   }
   const t1 = times[at + 1] ?? t0;
-  const share = t1 > t0 ? (timeUs - t0) / (t1 - t0) : 0;
+  const leavesUs = t1 - t0 > REST_US ? t1 - SAMPLE_US : t0;
+  const share = Math.max(0, (timeUs - leavesUs) / (t1 - leavesUs));
   return [lerp(x0, track.moveXs[at + 1] ?? x0, share), lerp(y0, track.moveYs[at + 1] ?? y0, share)];
 }
 
@@ -167,16 +177,29 @@ export function deriveCursorPath(track: PointerTrack, smoothing: number): Cursor
   const ys = sigma > 0 ? gaussianAverage(rawYs, sigma) : Float32Array.from(rawYs);
 
   // Never far from the real pointer: the smoothed point is pulled back to
-  // within the stray of the raw one, so a fast move is followed as it was.
+  // within the stray of the raw one, so every move is followed as it was.
   if (sigma > 0) {
     const { width, height, dpiScale } = track.display;
-    const strayPx = (CURSOR_STRAY_BASE_PX + CURSOR_STRAY_PER_SMOOTHING_PX * share) * dpiScale;
+    /** How far the pointer goes from one sample to the next, in pixels. */
+    const travelPx = (sample: number) => {
+      const from = Math.max(0, sample);
+      const to = Math.min(count - 1, sample + 1);
+      return Math.hypot(
+        ((rawXs[to] ?? 0) - (rawXs[from] ?? 0)) * width,
+        ((rawYs[to] ?? 0) - (rawYs[from] ?? 0)) * height,
+      );
+    };
     for (let sample = 0; sample < count; sample += 1) {
       const rawX = rawXs[sample] ?? 0;
       const rawY = rawYs[sample] ?? 0;
       const dx = ((xs[sample] ?? 0) - rawX) * width;
       const dy = ((ys[sample] ?? 0) - rawY) * height;
       const distance = Math.hypot(dx, dy);
+      const frameTravelPx =
+        (Math.max(travelPx(sample - 1), travelPx(sample)) * CURSOR_STRAY_US) / SAMPLE_US;
+      const strayPx =
+        share *
+        Math.min(CURSOR_STRAY_PX * dpiScale + frameTravelPx, CURSOR_MOST_STRAY_PX * dpiScale);
       if (distance > strayPx) {
         const keep = strayPx / distance;
         xs[sample] = rawX + (dx * keep) / width;

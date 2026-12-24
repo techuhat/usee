@@ -10,14 +10,24 @@ import type { PointerEvent } from './interaction';
 
 const SECOND = 1_000_000;
 
-/** A pointer that moves in straight lines between the given points, in session seconds. */
+/**
+ * A pointer that moves in straight lines between the given points, in session
+ * seconds, noted 120 times a second as the recorder does.
+ */
 function pathThrough(points: readonly (readonly [number, number, number])[]): CursorPath {
-  const events: PointerEvent[] = points.map(([seconds, x, y]) => ({
-    type: 'move',
-    timeUs: asTimestampUs(Math.round(seconds * SECOND)),
-    x,
-    y,
-  }));
+  const events = points.flatMap(([seconds, x, y], index) => {
+    const [from, fromX, fromY] = points[index - 1] ?? [seconds, x, y];
+    const steps = Math.max(1, Math.round((seconds - from) * 120));
+    return Array.from({ length: steps }, (_, step): PointerEvent => {
+      const share = (step + 1) / steps;
+      return {
+        type: 'move',
+        timeUs: asTimestampUs(Math.round((from + (seconds - from) * share) * SECOND)),
+        x: fromX + (x - fromX) * share,
+        y: fromY + (y - fromY) * share,
+      };
+    });
+  });
   return deriveCursorPath(
     pointerTrackFromStream({
       coordinateSpace: 'capture',

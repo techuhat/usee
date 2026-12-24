@@ -300,11 +300,29 @@ describe('cursor path', () => {
   });
 
   it('follows the raw path exactly without smoothing', () => {
-    const track = pointerTrackFromStream(stream([move(0, 0.1, 0.1), move(1, 0.9, 0.5)]));
-    const raw = deriveCursorPath(track, 0);
+    const steps = Array.from({ length: 121 }, (_, step) =>
+      move(step / 120, 0.1 + (0.8 * step) / 120, 0.1 + (0.4 * step) / 120),
+    );
+    const raw = deriveCursorPath(pointerTrackFromStream(stream(steps)), 0);
     expect(cursorAt(raw, 0.5 * SECOND)?.x).toBeCloseTo(0.5, 5);
     expect(cursorAt(raw, 0.5 * SECOND)?.y).toBeCloseTo(0.3, 5);
     expect(cursorAt(raw, 5 * SECOND)?.x).toBeCloseTo(0.9, 5); // holds after the last move
+  });
+
+  it('keeps a resting pointer still until it moves again', () => {
+    // At rest for two seconds, then a quick move: the recorder notes a position only when it changes.
+    const events = [move(0, 0.2, 0.4), move(2, 0.21, 0.4), move(2.008, 0.23, 0.4)];
+    const path = deriveCursorPath(pointerTrackFromStream(stream(events)), 0);
+    for (const seconds of [0.5, 1, 1.9, 1.99]) {
+      expect(cursorAt(path, seconds * SECOND)?.x).toBeCloseTo(0.2, 6);
+    }
+    expect(cursorAt(path, 2 * SECOND)?.x).toBeCloseTo(0.21, 6);
+  });
+
+  it('moves evenly through the steps of a slow pointer, a pixel at a time', () => {
+    const slow = Array.from({ length: 50 }, (_, step) => move(step * 0.04, 0.2 + step / 1920, 0.5));
+    const path = deriveCursorPath(pointerTrackFromStream(stream(slow)), 0);
+    expect(cursorAt(path, 1.02 * SECOND)?.x).toBeCloseTo(0.2 + 25.5 / 1920, 6);
   });
 
   it('smooths a jump without overshooting, and lands on every click', () => {
@@ -404,7 +422,7 @@ describe('cursor path', () => {
     expect(cursorAt(path, 2.5 * SECOND)).toMatchObject({ shape: 'text', visible: false });
   });
 
-  it('never strays more than a few pixels from the real pointer, however fast it moves', () => {
+  it('stays within a few pixels of the real pointer, the fewer the slower it moves', () => {
     const random = randomFrom(23);
     for (const [smoothing, dpiScale] of [
       [0.5, 1],
@@ -422,11 +440,19 @@ describe('cursor path', () => {
       const track = pointerTrackFromStream({ coordinateSpace: 'capture', display, events });
       const raw = deriveCursorPath(track, 0);
       const path = deriveCursorPath(track, smoothing);
-      const strayPx = (4 + 12 * smoothing) * dpiScale;
+      // From one sample of the raw path to the next, a 120th of a second.
+      const travelPx = (from: number, to: number) =>
+        Math.hypot(
+          ((raw.xs[to] ?? raw.xs[from] ?? 0) - (raw.xs[from] ?? 0)) * display.width,
+          ((raw.ys[to] ?? raw.ys[from] ?? 0) - (raw.ys[from] ?? 0)) * display.height,
+        );
       for (let index = 0; index < path.xs.length; index += 1) {
         const dx = ((path.xs[index] ?? 0) - (raw.xs[index] ?? 0)) * display.width;
         const dy = ((path.ys[index] ?? 0) - (raw.ys[index] ?? 0)) * display.height;
-        expect(Math.hypot(dx, dy)).toBeLessThanOrEqual(strayPx + 1e-3);
+        const frameTravelPx = 2 * Math.max(travelPx(index, index - 1), travelPx(index, index + 1));
+        expect(Math.hypot(dx, dy)).toBeLessThanOrEqual(
+          smoothing * Math.min(4 * dpiScale + frameTravelPx, 16 * dpiScale) + 1e-3,
+        );
       }
     }
   });

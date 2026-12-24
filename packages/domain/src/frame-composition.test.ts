@@ -49,12 +49,14 @@ const effects: readonly Effect[] = [
   },
 ];
 
-// The pointer crosses the frame over four seconds of its session and clicks at 2 s;
-// the clip's media starts one second into the session.
+// The pointer crosses the frame over four seconds of its session, noted 120 times
+// a second, and clicks at 2 s; the clip's media starts one second into the session.
 const events: PointerEvent[] = [
-  { type: 'move', timeUs: at(0), x: 0.2, y: 0.2 },
+  ...Array.from({ length: 481 }, (_, step): PointerEvent => {
+    const across = 0.2 + (0.6 * step) / 480;
+    return { type: 'move', timeUs: at(step / 120), x: across, y: across };
+  }),
   { type: 'down', timeUs: at(2), x: 0.5, y: 0.5, button: 'left' },
-  { type: 'move', timeUs: at(4), x: 0.8, y: 0.8 },
 ];
 const path = deriveCursorPath(
   pointerTrackFromStream({
