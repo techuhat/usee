@@ -6,6 +6,7 @@ import {
   ExportCoordinator,
   compileRenderPlan,
   prepareExportJob,
+  type ExportWorkerPort,
   type PreparedExportJob,
 } from '@usee/application';
 import { createExportArtifactPublisher, createExportJobStore } from '@usee/adapter-project-fs';
@@ -49,6 +50,8 @@ export interface ExportCompositionOptions {
   readonly reportDestinationExists: () => Promise<void>;
   readonly sendFrameRequest: (request: ExportFrameRequestDto) => boolean | void;
   readonly publishStatus: (status: ExportJobStatusDto) => void;
+  /** Called as an export starts to be worked on, and as it ends in whatever way. */
+  readonly onWorking: (working: boolean) => void;
 }
 
 export interface Exports {
@@ -163,7 +166,7 @@ export async function composeExports(options: ExportCompositionOptions): Promise
       : runtime.error.code,
   };
 
-  const worker =
+  const worker: ExportWorkerPort =
     runtime.ok && capabilities !== undefined && runtimeStatus.available
       ? createFfmpegExportWorker({
           runtime: runtime.value,
@@ -191,7 +194,16 @@ export async function composeExports(options: ExportCompositionOptions): Promise
         };
 
   const coordinator = new ExportCoordinator({
-    worker,
+    worker: {
+      async run(...job) {
+        options.onWorking(true);
+        try {
+          return await worker.run(...job);
+        } finally {
+          options.onWorking(false);
+        }
+      },
+    },
     hashPlan: hashRenderPlan,
     createRenderJobId: () => asJobId(randomUUID()),
     createCorrelationId,

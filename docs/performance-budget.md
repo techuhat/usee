@@ -42,6 +42,8 @@ At rest, measured the same day on this machine with a build that is not packaged
 
 A start takes 1.7 s to the first picture and 2.7 s to a record button that can be pressed, once the recorder host has started and listed the screens and windows (the median of 14 starts, not packaged; a cold one took 8 s). An Electron app with an empty page takes 1.3 s here. Starting the host with the window, before the page asks for it, brought the button forward by 0.4 s and held the window back by as much, so the host still starts when it is asked. usee closes in 0.8 s.
 
+An export no longer slows down behind another window (2026-12-24). 120 pictures at 1080p took 20 to 64 s in a minimized window while two busy programs ran in front, and take 12 s now; with nothing else running 13 s became 11. The page that draws them had been on Windows' lowest priority (docs/rendering-pipeline.md).
+
 Open: the 30-minute soak and A/V drift runs are still to do.
 
 ## Design choices that protect performance

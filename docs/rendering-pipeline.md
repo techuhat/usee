@@ -64,6 +64,8 @@ An export keeps one quality throughout, whatever its preset, so that it looks li
 
 GPU acceleration is opportunistic and observable. A driver/encoder fault falls back to a safe supported path and records why. Export is background work with limited concurrency; it never blocks Electron's main or renderer thread.
 
+An export goes on at its speed while the user does something else (`apps/desktop/src/main/export-pace.ts`, 2026-12-24). The window's page draws its pictures, and Chromium gives a page nobody sees, in a minimized window or behind another one, Windows' lowest priority; main keeps it from doing so for as long as an export runs. A recording comes first: while one runs, the page is slowed down again and the export gives way. The computer also stays awake until the export is done, though its display may turn off.
+
 ## FFmpeg policy
 
 FFmpeg is used for probing, proxies, decode/transcode, muxing, and eligible composition/export work. It is packaged with a pinned build manifest, SHA-256, source provenance, enabled codec list, notices, and license decision. The default distribution target is LGPL-only unless legal review explicitly approves a different build; enabling GPL components changes the distribution obligations. Review [FFmpeg's legal guidance](https://ffmpeg.org/legal.html) before altering the build.

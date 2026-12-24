@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 
-import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, powerSaveBlocker, session, shell } from 'electron';
 
 import { pointerFocusStrategy, pointerPictureFocusStrategy } from '@usee/application';
 import { asCorrelationId, createAppError, desktopEventChannels, err, ok } from '@usee/contracts';
@@ -15,6 +15,7 @@ import { sendEvent } from './ipc/send-event';
 import { createFileLogger } from './logging/logger';
 import { createMainWindow } from './main-window';
 import { composeExports, type Exports } from './export-composition';
+import { createExportPace } from './export-pace';
 import { resolveExportRuntimeSource } from './export-runtime-source';
 import type { ExportFrameRequestDto } from '@usee/contracts';
 import { composeProjects, type Projects } from './project-composition';
@@ -148,7 +149,20 @@ async function start(): Promise<void> {
       !(app.isPackaged === false && process.env['USEE_KEEP_WINDOW_WHILE_RECORDING'] === '1'),
     openBar: () => openRecordingBar(environment),
   });
+  const exportPace = createExportPace({
+    throttlePage(allowed) {
+      if (mainWindow !== undefined && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.setBackgroundThrottling(allowed);
+      }
+    },
+    stayAwake() {
+      const id = powerSaveBlocker.start('prevent-app-suspension');
+      return () => powerSaveBlocker.stop(id);
+    },
+  });
   recording.service.subscribe((state) => {
+    // Before the window minimizes: only a page that is then hidden slows down.
+    exportPace.recording(['preparing', 'recording', 'finalizing'].includes(state.phase));
     recordingControls?.update(state.phase);
     // The main window and the recording bar both follow the recording.
     for (const window of BrowserWindow.getAllWindows()) {
@@ -219,6 +233,7 @@ async function start(): Promise<void> {
         );
       }
     },
+    onWorking: (working) => exportPace.exporting(working),
   });
 
   registerDesktopIpc(router, {

@@ -35,6 +35,27 @@ async function answerSaveDialog(app: ElectronApplication, filePath: string): Pro
   }, filePath);
 }
 
+/** Remembers the last request to keep the computer awake, for `pace` to ask after. */
+async function watchAwake(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ powerSaveBlocker }) => {
+    const start = powerSaveBlocker.start.bind(powerSaveBlocker);
+    powerSaveBlocker.start = (type) => ((globalThis as { awakeId?: number }).awakeId = start(type));
+  });
+}
+
+/** Whether Chromium may slow down the page that draws an export, and whether the computer may sleep. */
+async function pace(
+  app: ElectronApplication,
+): Promise<{ throttled: boolean | undefined; awake: boolean }> {
+  return app.evaluate(({ BrowserWindow, powerSaveBlocker }) => {
+    const { awakeId } = globalThis as { awakeId?: number };
+    return {
+      throttled: BrowserWindow.getAllWindows()[0]?.webContents.getBackgroundThrottling(),
+      awake: awakeId !== undefined && powerSaveBlocker.isStarted(awakeId),
+    };
+  });
+}
+
 async function projectDurationUs(page: Page): Promise<number> {
   return page.evaluate(() =>
     (window as unknown as { desktop: DesktopBridge }).desktop
@@ -59,10 +80,14 @@ test('exports a recording to an MP4 that decodes cleanly, and cancels an export'
 
     const target = path.join(launched.dataDirectory, 'exported.mp4');
     await answerSaveDialog(launched.app, target);
+    await watchAwake(launched.app);
     const started = Date.now();
     await panel.getByTestId('export-start').click();
+    // For as long as it runs, whether or not anybody sees the window (export-pace.ts).
+    await expect.poll(() => pace(launched.app)).toEqual({ throttled: false, awake: true });
     await expect(panel.getByText('Done')).toBeVisible({ timeout: 180_000 });
     const seconds = (Date.now() - started) / 1_000;
+    expect(await pace(launched.app)).toEqual({ throttled: true, awake: false });
     test
       .info()
       .annotations.push({ type: 'export seconds (3 s at 1080p30)', description: `${seconds}` });
@@ -93,6 +118,7 @@ test('exports a recording to an MP4 that decodes cleanly, and cancels an export'
     await panel.getByRole('button', { name: 'Cancel' }).first().click();
     await expect(panel.getByText('Canceled')).toBeVisible({ timeout: 60_000 });
     expect(existsSync(canceled)).toBe(false);
+    expect(await pace(launched.app)).toEqual({ throttled: true, awake: false });
   } finally {
     await launched.close();
   }
