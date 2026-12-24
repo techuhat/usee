@@ -326,6 +326,48 @@ TEST(output_size_fits_its_bounds_and_keeps_the_aspect_ratio) {
   check({1080, 1920}, {606, 1080});  // portrait: height-bound
 }
 
+TEST(a_recording_is_as_large_as_its_source_or_the_next_smaller_size) {
+  const auto check = [](FrameSize source, std::array<FrameSize, 3> wanted) {
+    CHECK(recording_sizes(source) == wanted);
+  };
+  check({3840, 2160}, {{{3840, 2160}, {2560, 1440}, {1920, 1080}}});
+  check({5120, 2880}, {{{3840, 2160}, {2560, 1440}, {1920, 1080}}});
+  check({2560, 1440}, {{{2560, 1440}, {2560, 1440}, {1920, 1080}}});
+  check({1281, 721}, {{{1280, 720}, {1280, 720}, {1280, 720}}});
+  // A picture that stands has as many pixels as one that lies.
+  check({2160, 3840}, {{{2160, 3840}, {1440, 2560}, {1080, 1920}}});
+  check({1080, 1920}, {{{1080, 1920}, {1080, 1920}, {1080, 1920}}});
+}
+
+TEST(an_encoder_keeps_up_with_half_the_macroblocks_it_says) {
+  constexpr std::uint64_t kSpeed = 972'000;  // what a Radeon Vega 3 says
+  CHECK(!keeps_up(kSpeed, {3840, 2160}, 30, 1));
+  CHECK(!keeps_up(kSpeed, {2560, 1440}, 60, 1));
+  CHECK(keeps_up(kSpeed, {2560, 1440}, 30, 1));
+  CHECK(!keeps_up(0, {1920, 1080}, 60, 1));  // one that does not say
+  // 1080 lines take 68 rows of macroblocks, the last half empty.
+  constexpr std::uint64_t kNeeded = std::uint64_t{120} * 68 * 60 * 2;
+  CHECK(keeps_up(kNeeded, {1920, 1080}, 60, 1));
+  CHECK(!keeps_up(kNeeded - 1, {1920, 1080}, 60, 1));
+  CHECK(!keeps_up(kNeeded, {1920, 1080}, 60'001, 1'000));
+}
+
+TEST(a_recording_larger_than_1080p_is_left_to_the_graphics_card) {
+  const auto sizes = recording_sizes({3840, 2160});
+  CHECK(largest_encodable(create_d3d_context(true), sizes, 60, 1) == sizes.back());
+  const D3DContext d3d = create_d3d_context();
+  for (const int fps : {30, 60}) {
+    const FrameSize size = largest_encodable(d3d, sizes, fps, 1);
+    CHECK(std::find(sizes.begin(), sizes.end(), size) != sizes.end());
+    if (size != sizes.back()) {
+      // The writer gets the encoder that was asked.
+      const auto path = test_file(L"large.mp4");
+      CHECK(VideoSegmentWriter(path, {size, fps, 1}, d3d, VideoInputMode::gpu).encoder().hardware);
+      std::filesystem::remove(path);
+    }
+  }
+}
+
 TEST(a_recording_shows_its_colours_and_says_which_they_are) {
   const Rgb colours[] = {{255, 255, 255}, {0, 0, 0},     {128, 128, 128}, {255, 0, 0},
                          {0, 255, 0},     {0, 0, 255},   {242, 191, 51},  {41, 61, 115}};

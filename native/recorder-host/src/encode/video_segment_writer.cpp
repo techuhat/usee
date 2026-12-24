@@ -2,6 +2,7 @@
 
 #include "encode/video_segment_writer.h"
 
+#include "encode/output_size.h"
 #include "util/host_error.h"
 #include "util/utf.h"
 
@@ -76,7 +77,80 @@ unsigned nominal_bitrate(const VideoFormat& format) {
   return static_cast<unsigned>(std::clamp(bits, 2'000'000.0, 40'000'000.0));
 }
 
+winrt::com_ptr<IMFMediaType> h264_type(const VideoFormat& format) {
+  auto type = video_type(MFVideoFormat_H264, format);
+  check_encoding(type->SetUINT32(MF_MT_AVG_BITRATE, nominal_bitrate(format)),
+                 "encoding.media-type-failed");
+  check_encoding(type->SetUINT32(MF_MT_MPEG2_PROFILE, eAVEncH264VProfile_High),
+                 "encoding.media-type-failed");
+  return type;
+}
+
+// The H.264 encoder of the graphics card pictures are captured on, if it has one.
+winrt::com_ptr<IMFActivate> hardware_encoder(const D3DContext& d3d) {
+  winrt::com_ptr<IDXGIAdapter> adapter;
+  winrt::check_hresult(d3d.device.as<IDXGIDevice>()->GetAdapter(adapter.put()));
+  DXGI_ADAPTER_DESC card{};
+  winrt::check_hresult(adapter->GetDesc(&card));
+  winrt::com_ptr<IMFAttributes> on_card;
+  winrt::check_hresult(MFCreateAttributes(on_card.put(), 1));
+  winrt::check_hresult(on_card->SetBlob(MFT_ENUM_ADAPTER_LUID,
+                                        reinterpret_cast<const UINT8*>(&card.AdapterLuid),
+                                        sizeof(card.AdapterLuid)));
+  const MFT_REGISTER_TYPE_INFO h264{MFMediaType_Video, MFVideoFormat_H264};
+  IMFActivate** found = nullptr;
+  UINT32 count = 0;
+  winrt::check_hresult(MFTEnum2(MFT_CATEGORY_VIDEO_ENCODER,
+                                MFT_ENUM_FLAG_HARDWARE | MFT_ENUM_FLAG_SORTANDFILTER, nullptr,
+                                &h264, on_card.get(), &found, &count));
+  winrt::com_ptr<IMFActivate> first;
+  for (UINT32 index = 0; index < count; ++index) {
+    winrt::com_ptr<IMFActivate> encoder;
+    encoder.attach(found[index]);
+    if (!first) {
+      first = std::move(encoder);
+    }
+  }
+  CoTaskMemFree(found);
+  return first;
+}
+
 }  // namespace
+
+FrameSize largest_encodable(const D3DContext& d3d, std::span<const FrameSize> sizes,
+                            std::int64_t fps_numerator, std::int64_t fps_denominator) {
+  if (d3d.is_software_adapter || sizes.front() == sizes.back()) {
+    return sizes.back();
+  }
+  try {
+    const auto activate = hardware_encoder(d3d);
+    if (!activate) {
+      return sizes.back();
+    }
+    winrt::com_ptr<IMFTransform> encoder;
+    winrt::check_hresult(activate->ActivateObject(IID_PPV_ARGS(encoder.put())));
+    winrt::com_ptr<IMFAttributes> attributes;
+    winrt::check_hresult(encoder->GetAttributes(attributes.put()));
+    UINT32 speed = 0;
+    winrt::check_hresult(attributes->GetUINT32(MF_VIDEO_MAX_MB_PER_SEC, &speed));
+    speed &= 0x0FFF'FFFF;  // the other bits are not for applications
+    winrt::check_hresult(attributes->SetUINT32(MF_TRANSFORM_ASYNC_UNLOCK, TRUE));
+    winrt::check_hresult(encoder->ProcessMessage(
+        MFT_MESSAGE_SET_D3D_MANAGER, reinterpret_cast<ULONG_PTR>(d3d.device_manager.get())));
+    const auto fits = std::find_if(sizes.begin(), sizes.end() - 1, [&](FrameSize size) {
+      const auto type = h264_type({size, fps_numerator, fps_denominator});
+      return keeps_up(speed, size, fps_numerator, fps_denominator) &&
+             SUCCEEDED(encoder->SetOutputType(0, type.get(), 0));
+    });
+    encoder = nullptr;
+    activate->ShutdownObject();
+    return *fits;
+  } catch (const winrt::hresult_error&) {
+    return sizes.back();
+  } catch (const HostError&) {
+    return sizes.back();
+  }
+}
 
 VideoSegmentWriter::VideoSegmentWriter(const std::filesystem::path& path,
                                        const VideoFormat& format, const D3DContext& d3d,
@@ -100,12 +174,8 @@ VideoSegmentWriter::VideoSegmentWriter(const std::filesystem::path& path,
   check_hr(MFCreateSinkWriterFromURL(path.c_str(), nullptr, attributes.get(), writer_.put()),
            ErrorCategory::storage, "storage.segment-create-failed");
 
-  auto output = video_type(MFVideoFormat_H264, format);
-  check_encoding(output->SetUINT32(MF_MT_AVG_BITRATE, nominal_bitrate(format)),
-                 "encoding.media-type-failed");
-  check_encoding(output->SetUINT32(MF_MT_MPEG2_PROFILE, eAVEncH264VProfile_High),
-                 "encoding.media-type-failed");
-  check_encoding(writer_->AddStream(output.get(), &stream_), "encoding.encoder-unavailable");
+  check_encoding(writer_->AddStream(h264_type(format).get(), &stream_),
+                 "encoding.encoder-unavailable");
 
   // The encoder's own format, so the sink writer adds no converter, which would
   // also squeeze the pictures into a constant frame rate.

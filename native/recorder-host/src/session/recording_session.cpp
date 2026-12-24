@@ -25,10 +25,6 @@ constexpr std::int64_t kMaxSilencePadFrames = 5 * kAudioSampleRate;
 // before their frames are written (ADR-013).
 constexpr std::int64_t kMixLatencyHns = 1'000'000;  // 100 ms
 constexpr DWORD kMixIntervalMs = 10;
-// Phase 1 records at most 1080p: larger displays are scaled on the GPU, the
-// "explicit fallback" docs/performance-budget.md asks for when the hardware
-// cannot sustain native 1440p or 4K at 60 fps.
-constexpr FrameSize kMaxOutputSize{1920, 1080};
 
 json::JsonObject record(std::string_view kind) {
   json::JsonObject object;
@@ -123,7 +119,9 @@ SessionStartInfo RecordingSession::start() {
     const FrameRegion kept =
         options_.region.value_or(FrameRegion{0, 0, source_size.width, source_size.height});
     const FrameSize capture_size{kept.width, kept.height};
-    const FrameSize size = fit_within(capture_size, kMaxOutputSize);
+    // As large as it is, where the encoder keeps up with that (ADR-018).
+    const FrameSize size = largest_encodable(d3d_, recording_sizes(capture_size),
+                                             options_.fps_numerator, options_.fps_denominator);
     kept_ = kept;
 
     VideoRecorder::Options video_options{options_.directory, kept, size};

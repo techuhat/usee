@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <span>
 #include <string>
 
 #include "capture/d3d_context.h"
@@ -29,6 +30,13 @@ enum class VideoInputMode {
   // mandatory software fallback (docs/recording-pipeline.md).
   cpu_software,
 };
+
+// The first of `sizes` that the graphics card's own encoder keeps up with at
+// this frame rate, by what it says of itself. The last if it keeps up with none,
+// does not say, or there is no such encoder: Windows' own, which runs on the
+// processor, is slow.
+FrameSize largest_encodable(const D3DContext& d3d, std::span<const FrameSize> sizes,
+                            std::int64_t fps_numerator, std::int64_t fps_denominator);
 
 // One H.264 MP4 segment written with IMFSinkWriter. Each segment is a new
 // writer, so it starts with a keyframe and is playable on its own.

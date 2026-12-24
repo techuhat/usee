@@ -35,7 +35,7 @@ The rate control is `eAVEncCommonRateControlMode_Quality` with a quantization of
 | -------------------------------------------------------------- | ----------------- | --------------- | -------- | -------- |
 | First picture of a new page                                    | 32 dB             | 46 dB           | 44 dB    | 43 dB    |
 | Film-like picture in motion                                    | 26.6 Mbps         | 10.8 Mbps       | 9.0 Mbps | 7.3 Mbps |
-| Text that scrolls                                              | 24.0 Mbps         | 3.3 Mbps        | 3.0 Mbps | 2.7 Mbps |
+| Text that scrolls by whole pixels                              | 24.0 Mbps         | 3.3 Mbps        | 3.0 Mbps | 2.7 Mbps |
 | A page that stands still, each picture                         | 52 KB             | 82 bytes        |          |          |
 
 18 is where text can no longer be told from the original. 20 would save a tenth, a fifth for film, but an export encodes every picture once more, and what the recording lost is lost there too.
@@ -59,6 +59,7 @@ No picture is coded after a later one (`CODECAPI_AVEncMPVDefaultBPictureCount` i
 
 - One second of a page of text took 3.1 MB and takes 0.3 MB.
 - A recording takes the space its picture needs. Text and still pages need little. A game or a film needs more than before, and there is no limit: a screen full of noise, the worst there is, reached 228 Mbps.
+- Text that scrolls between the pixels of the recording costs far more than text that scrolls by whole ones, as every picture of it is drawn anew. A page of small print on a 4K screen, moved by 13 of its rows a picture, which are six and a half of a 1080p recording, takes 124 Mbps for as long as it moves (measured on 2026-12-24).
 - A letter's coloured fringes are not kept, as one colour for four pixels cannot hold them. The letter shows in the grey they add up to.
 - A screenshot while recording is now taken from the captured picture, at the screen's own resolution, where it had the video's. A 4K one takes 0.4 s to write on the development machine, and the host answers no other request meanwhile.
 - Without a usable GPU the host falls back to Windows' software device. On the development machine that one refused the video flag the host asked every device for, so the fallback did not start; the host no longer asks it for one.

@@ -11,6 +11,8 @@ namespace usee::recorder_host {
 struct FrameSize {
   unsigned width = 0;
   unsigned height = 0;
+
+  bool operator==(const FrameSize&) const = default;
 };
 
 // A rectangle of a frame, in its pixels.

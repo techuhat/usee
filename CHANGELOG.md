@@ -18,6 +18,7 @@ Notable changes to usee are listed here. The format follows [Keep a Changelog](h
 - The cursor and the annotations offer the same six colours. A cursor keeps the colour it has.
 - The pictures in your list of recordings are twice as sharp, for recordings made from now on.
 - A recording takes the space its picture needs. A page of text takes about a tenth of what it did, and less still while nothing on it moves; a game or a film can take more, so that it stays sharp.
+- A recording is as large as your screen, up to 4K, where your graphics card keeps up with that at the frame rate you chose, and 1440p or 1080p where it does not. It used to be 1080p at most. At 30 fps many computers get a larger recording than at 60 fps, which shows when the editor zooms in. A screen turned upright is no longer squeezed into 1080 rows.
 - A screenshot taken while recording has the screen's own resolution, also where the recording is smaller.
 - A recording has every picture the screen showed, up to the frame rate you chose, where on a 60 Hz screen it used to have about half of them. It also takes less than half the processor time, so what you record runs more smoothly.
 - The display stays on while a recording runs.
