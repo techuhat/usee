@@ -79,6 +79,13 @@ function ProjectTile({
   const [moving, setMoving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
+  // It stays: the keyboard, which was on the answer, is back on the button, enabled again by now.
+  useEffect(() => {
+    if (problem !== null && document.activeElement === document.body) {
+      deleteButton.current?.focus();
+    }
+  }, [problem]);
+
   const keep = () => {
     onAsk(false);
     deleteButton.current?.focus();
@@ -94,7 +101,6 @@ function ProjectTile({
     }
     setMoving(false);
     setProblem(messageFor(result.error.userMessageKey));
-    requestAnimationFrame(() => deleteButton.current?.focus());
   };
 
   return (
