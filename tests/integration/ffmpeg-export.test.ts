@@ -83,6 +83,21 @@ function printedPage(width: number, height: number, seed: number): Uint8Array {
   return pixels;
 }
 
+/** Half a second each of 500, 1,000, 2,000 and 4,000 Hz. */
+const TONES = path.resolve('tests/fixtures/tones.m4a');
+
+/** How loud `hz` is in a stretch of 16-bit sound at 48 kHz, 0-1. */
+function loudness(sound: Int16Array, hz: number): number {
+  let real = 0;
+  let imaginary = 0;
+  sound.forEach((sample, index) => {
+    const angle = (2 * Math.PI * hz * index) / 48_000;
+    real += sample * Math.cos(angle);
+    imaginary += sample * Math.sin(angle);
+  });
+  return (2 * Math.hypot(real, imaginary)) / sound.length / 32_768;
+}
+
 /** What each picture of an MP4 takes, in bytes: its `stsz` box. */
 function pictureSizes(mp4: Buffer): number[] {
   const box = mp4.indexOf('stsz');
@@ -112,8 +127,18 @@ function runtimeAt(executablePath: string): VerifiedFfmpegRuntime {
   };
 }
 
-/** A one-second, video-only plan at the 1080p30 preset. */
-function plan(): RenderPlan {
+/** Where a clip's sound comes from in `TONES`, where it plays and how fast, in microseconds. */
+interface SoundClip {
+  readonly sourceStartUs: number;
+  readonly sourceDurationUs: number;
+  readonly timelineStartUs: number;
+  readonly speed: number;
+}
+
+const toneAssetId = asAssetId('tones-1');
+
+/** A one-second plan at the 1080p30 preset, with these clips of `TONES`, if any. */
+function plan(sound: readonly SoundClip[] = []): RenderPlan {
   const videoAssetId = asAssetId('video-1');
   return {
     planVersion: 1,
@@ -130,6 +155,13 @@ function plan(): RenderPlan {
         dimensions: { width: 1920, height: 1080 },
         frameRate: preset.frameRate,
         hasAudio: false,
+      },
+      {
+        id: toneAssetId,
+        kind: 'audio',
+        durationUs: asDurationUs(2_000_000),
+        channels: 1,
+        sampleRateHz: 48_000,
       },
     ],
     tracks: [
@@ -150,6 +182,19 @@ function plan(): RenderPlan {
             pointer: null,
           },
         ],
+      },
+      {
+        id: asTrackId('sound-track'),
+        kind: 'audio',
+        muted: false,
+        clips: sound.map((clip, index) => ({
+          id: asClipId(`sound-clip-${index}`),
+          assetId: toneAssetId,
+          timelineDurationUs: clip.sourceDurationUs / clip.speed,
+          effects: [],
+          pointer: null,
+          ...clip,
+        })),
       },
     ],
     analysisRuns: [],
@@ -189,13 +234,16 @@ describe.skipIf(ffmpegPath === undefined || !existsSync(ffmpegPath))(
     });
 
     /** Exports a second of frames as the app does, and gives what it would publish. */
-    async function exportSecond(frameAt: (index: number) => Uint8Array) {
+    async function exportSecond(
+      frameAt: (index: number) => Uint8Array,
+      sound: readonly SoundClip[] = [],
+    ) {
       const runtime = runtimeAt(executablePath);
       const probed = await probeFfmpegCapabilities(runtime, correlationId);
       if (!probed.ok) {
         throw new Error(`The build is incomplete: ${probed.error.code}`);
       }
-      const exportPlan = plan();
+      const exportPlan = plan(sound);
       const job: ExportJob = {
         id: asJobId('export-1'),
         projectId: exportPlan.projectId,
@@ -216,7 +264,7 @@ describe.skipIf(ffmpegPath === undefined || !existsSync(ffmpegPath))(
             return ok(undefined);
           },
         },
-        mediaPaths: { resolve: () => Promise.resolve(ok({})) },
+        mediaPaths: { resolve: () => Promise.resolve(ok({ [toneAssetId]: TONES })) },
         publisher: {
           async publish(artifact) {
             const bytes = await readFile(path.join(root, 'work', job.id, 'output.partial.mp4'));
@@ -250,6 +298,43 @@ describe.skipIf(ffmpegPath === undefined || !existsSync(ffmpegPath))(
       // Kept to its bitrate, no picture got more than 270 KB, and every still one 33 KB of padding.
       expect(sizes[15]).toBeGreaterThan(400_000);
       expect(Math.max(...sizes.slice(10, 15), ...sizes.slice(25))).toBeLessThan(2_000);
+    }, 120_000);
+
+    it('keeps the sound of each clip in its place, also of one that starts partway into its recording', async () => {
+      const { bytes } = await exportSecond(
+        (index) => frame(1920, 1080, index, 30),
+        // 500 Hz; then, with 1,000 Hz cut out, 2,000 Hz; then 4,000 Hz at double speed.
+        [
+          { sourceStartUs: 0, sourceDurationUs: 500_000, timelineStartUs: 0, speed: 1 },
+          {
+            sourceStartUs: 1_000_000,
+            sourceDurationUs: 250_000,
+            timelineStartUs: 500_000,
+            speed: 1,
+          },
+          {
+            sourceStartUs: 1_500_000,
+            sourceDurationUs: 500_000,
+            timelineStartUs: 750_000,
+            speed: 2,
+          },
+        ],
+      );
+      const exported = path.join(root, 'sound.mp4');
+      const decoded = path.join(root, 'sound.mov');
+      await writeFile(exported, bytes);
+      const decode = ['-i', exported, '-vn', '-ac', '1', '-c:a', 'pcm_s16le', '-f', 'mov', decoded];
+      expect(spawnSync(executablePath, ['-v', 'error', ...decode]).status).toBe(0);
+      const movie = await readFile(decoded);
+      const start = movie.indexOf('mdat') + 4;
+      const sound = Int16Array.from({ length: 48_000 }, (_, index) =>
+        movie.readInt16LE(start + index * 2),
+      );
+      const heard = [0, 0.5, 0.75].map((from) => {
+        const stretch = sound.subarray((from + 0.05) * 48_000, (from + 0.2) * 48_000);
+        return [500, 1_000, 2_000, 4_000].filter((hz) => loudness(stretch, hz) > 0.02);
+      });
+      expect(heard).toEqual([[500], [2_000], [4_000]]);
     }, 120_000);
 
     it('fails validation on a damaged MP4 instead of printing errors and passing', async () => {

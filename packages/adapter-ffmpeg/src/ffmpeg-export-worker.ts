@@ -157,6 +157,9 @@ function audioFilterGraph(inputs: readonly AudioClipInput[], durationUs: number)
       ...audioTempoFilters(clip.speed),
       'aresample=48000',
       `adelay=${Math.round(clip.timelineStartUs / 1000)}:all=1`,
+      // Of sound cut from partway into its recording, adelay gives the silence it puts in
+      // front no time, and amix then plays the clip at the start. Counting samples does.
+      'asetpts=N/SR/TB',
       'apad',
       `atrim=duration=${seconds(durationUs)}`,
     ];

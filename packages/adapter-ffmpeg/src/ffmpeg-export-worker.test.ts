@@ -313,7 +313,8 @@ describe('FFmpeg export worker', () => {
     expect(args).toContain(audioPath);
     const graph = args[args.indexOf('-filter_complex') + 1] ?? '';
     expect(graph).toContain('atempo=2');
-    expect(graph).toContain('adelay=0:all=1');
+    // The silence in front of a clip counts as time (tests/integration/ffmpeg-export.test.ts).
+    expect(graph).toContain('adelay=0:all=1,asetpts=N/SR/TB,');
     expect(graph).toContain('amix=inputs=1');
   });
 

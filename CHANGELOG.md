@@ -33,6 +33,7 @@ Notable changes to usee are listed here. The format follows [Keep a Changelog](h
 
 ### Fixed
 
+- An export plays each clip's sound where the clip is. After a cut, the sound of every later clip used to start at the beginning of the video, over the first one, and its own place was silent. [@BrannonKing](https://github.com/BrannonKing) reported it together with its cause and the fix ([#12](https://github.com/techuhat/usee/issues/12)). Thank you.
 - The cursor is where it was. It used to be up to a tenth of a second off the picture, most of all while other programs kept the computer busy, and to move in uneven steps while the preview played.
 - A cursor at rest stays at rest. It used to drift slowly toward the place it went next, and a smoothed one could set off up to a tenth of a second before the real one did.
 - Text in recordings is black, white or grey again where it is so on the screen. Its edges used to turn blue or yellow, and thin strokes of a screen larger than 1080p broke when it was recorded at 1080p.
