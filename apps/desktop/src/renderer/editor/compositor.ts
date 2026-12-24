@@ -487,21 +487,22 @@ export function outputCanvasSize(style: CanvasStyle, sourceSize: PixelSize): Pix
   return { width: Math.max(1, Math.round(sourceSize.height * aspect)), height: sourceSize.height };
 }
 
-/** Where the picture sits on a canvas of `W`×`H` pixels, for `style` and a source's shape. */
-export function pictureRectOf(
+/**
+ * Where the picture sits on a canvas of `W`×`H` pixels, the output's shape in
+ * whole ones. It covers what they round off, and any gap beside it of less than
+ * one: the background would show there as a thin line.
+ */
+function pictureRectOf(
   style: CanvasStyle,
   sourceAspect: number,
   W: number,
   H: number,
 ): PictureRect {
-  const layout = pictureLayout(style, sourceAspect, W / H);
-  return {
-    x: layout.x * W,
-    y: layout.y * H,
-    w: layout.width * W,
-    h: layout.height * H,
-    radius: layout.radius * W,
-  };
+  const layout = pictureLayout(style, sourceAspect);
+  const gap = (pixels: number) => (pixels < 1 ? 0 : pixels);
+  const x = gap(layout.x * W);
+  const y = gap(layout.y * H);
+  return { x, y, w: W - 2 * x, h: H - 2 * y, radius: layout.radius * W };
 }
 
 /** Traces the picture's rounded rect as the current path. */

@@ -139,15 +139,12 @@ export interface PictureLayout {
 }
 
 /**
- * Where the picture sits inside the output of `outputAspectRatio` (width over
- * height): inset by an even padding on the output's smaller side, then fitted
- * to keep the source's own shape, centred.
+ * Where the picture sits inside the output (`outputAspect`): inset by an even
+ * padding on the output's smaller side, then fitted to keep the source's own
+ * shape, centred.
  */
-export function pictureLayout(
-  style: CanvasStyle,
-  sourceAspect: number,
-  outputAspectRatio: number,
-): PictureLayout {
+export function pictureLayout(style: CanvasStyle, sourceAspect: number): PictureLayout {
+  const outputAspectRatio = outputAspect(style, sourceAspect);
   // Equal pixel padding on every side, in each axis's own fraction.
   const padX = style.padding * Math.min(1, 1 / outputAspectRatio);
   const padY = style.padding * Math.min(outputAspectRatio, 1);

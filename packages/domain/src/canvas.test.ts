@@ -21,12 +21,12 @@ describe('canvas style', () => {
   });
 
   it('fills the output when the picture keeps the source’s shape, no padding', () => {
-    const layout = pictureLayout(DEFAULT_CANVAS_STYLE, WIDE, WIDE);
+    const layout = pictureLayout(DEFAULT_CANVAS_STYLE, WIDE);
     expect(layout).toMatchObject({ x: 0, y: 0, width: 1, height: 1, radius: 0 });
   });
 
   it('letterboxes a wide picture on a square output, centred', () => {
-    const layout = pictureLayout(style({ aspect: '1:1' }), WIDE, 1);
+    const layout = pictureLayout(style({ aspect: '1:1' }), WIDE);
     expect(layout.width).toBeCloseTo(1, 6);
     expect(layout.height).toBeCloseTo(9 / 16, 6);
     expect(layout.y).toBeCloseTo((1 - 9 / 16) / 2, 6);
@@ -35,19 +35,19 @@ describe('canvas style', () => {
 
   it('insets by the padding, fitting and centring the picture in the padded box', () => {
     // A wide picture on a tall output is limited by width, so its inset in x is the padding.
-    const tall = pictureLayout(style({ aspect: '9:16', padding: 0.1 }), WIDE, 9 / 16);
+    const tall = pictureLayout(style({ aspect: '9:16', padding: 0.1 }), WIDE);
     expect(tall.x).toBeCloseTo(0.1, 6);
     expect(tall.width).toBeCloseTo(0.8, 6);
     expect(tall.y).toBeCloseTo((1 - tall.height) / 2, 6);
     // With no padding the same picture reaches the output's edges.
-    expect(pictureLayout(style({ aspect: '9:16' }), WIDE, 9 / 16).x).toBeCloseTo(0, 6);
+    expect(pictureLayout(style({ aspect: '9:16' }), WIDE).x).toBeCloseTo(0, 6);
   });
 
   it('scales the corner radius with the picture’s smaller side', () => {
-    const square = pictureLayout(style({ aspect: '1:1', cornerRadius: 0.2 }), 1, 1);
+    const square = pictureLayout(style({ aspect: '1:1', cornerRadius: 0.2 }), 1);
     // On a square output a square picture fills it; its smaller side is the full width.
     expect(square.radius).toBeCloseTo(0.2, 6);
-    const none = pictureLayout(style({ cornerRadius: 0 }), WIDE, WIDE);
+    const none = pictureLayout(style({ cornerRadius: 0 }), WIDE);
     expect(none.radius).toBe(0);
   });
 

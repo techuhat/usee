@@ -334,6 +334,33 @@ describe('the styled canvas', () => {
     expect(rect).toMatchObject({ x: 0, y: 0, w: 1280, h: 720, radius: 0 });
   });
 
+  it.each([
+    // An output of whole pixels misses the recording's own shape by a part of one.
+    ['a small laptop', 'source', { width: 1366, height: 768 }, { width: 1920, height: 1080 }],
+    ['a window', 'source', { width: 802, height: 600 }, { width: 1444, height: 1080 }],
+    // The wider the window, the more a rounded height leaves at its sides.
+    ['a wide window', 'source', { width: 1906, height: 400 }, { width: 1920, height: 402 }],
+    ['a small preview', 'source', SOURCE, { width: 804, height: 452 }],
+    // The recording's shape misses the chosen one by less than a pixel.
+    ['a chosen shape', '16:9', { width: 1366, height: 768 }, { width: 1920, height: 1080 }],
+  ] as const)(
+    'leaves no line of background beside the picture of %s',
+    (_name, aspect, sourceSize, { width, height }) => {
+      const { context } = recordingContext(width, height);
+      const rect = paintCanvas(context, { ...SOLID, aspect }, sourceSize);
+      expect(rect).toEqual({ x: 0, y: 0, w: width, h: height, radius: 0 });
+    },
+  );
+
+  it('keeps the bands beside a picture of another shape than the chosen one', () => {
+    const { context } = recordingContext(1920, 1080);
+    const rect = paintCanvas(context, { ...SOLID, aspect: '16:9' }, { width: 1920, height: 1076 });
+    expect(rect.x).toBe(0);
+    expect(rect.y).toBeCloseTo(2, 6);
+    expect(rect.w).toBe(1920);
+    expect(rect.h).toBeCloseTo(1076, 6);
+  });
+
   it('insets the picture by the padding and rounds its corners', () => {
     const { context } = recordingContext(1280, 720);
     const rect = paintCanvas(context, { ...SOLID, padding: 0.1, cornerRadius: 0.25 }, SOURCE);
