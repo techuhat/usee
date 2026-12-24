@@ -38,6 +38,7 @@ Notable changes to usee are listed here. The format follows [Keep a Changelog](h
 - Text in recordings is black, white or grey again where it is so on the screen. Its edges used to turn blue or yellow, and thin strokes of a screen larger than 1080p broke when it was recorded at 1080p.
 - A new page is sharp in its first picture. It used to start blurred and sharpen over the next ones.
 - A recording of a small window keeps its colours: the file now says which it holds, where players had to guess.
+- A blurred area has no thin dark line around it any more, which showed on a light page.
 - No thin grey line at two edges of a video. One could show on a white page while the camera was not zoomed in, in videos of a window or of a screen such as 1366 × 768, whose shape does not come out in whole pixels.
 - Exporting a recording that this computer cannot decode in order, only seek through, no longer fails now and then with "A video frame could not be rendered", and no longer shows some frames late.
 

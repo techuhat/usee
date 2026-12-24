@@ -162,6 +162,41 @@ describe('drawFrame', () => {
     ]);
   });
 
+  // The clip's edge covers part of its pixels: what lies beneath the blur would show there as a line.
+  it('lays nothing dark under a blur, whose patch covers the region by itself', () => {
+    const { context, calls } = recordingContext(640, 360);
+    drawFrame(context, source, SOURCE, {
+      ...still,
+      blurs: [
+        {
+          intensity: 0.01,
+          regions: [{ kind: 'rectangle', bounds: { x: 0.4, y: 0.4, width: 0.2, height: 0.2 } }],
+        },
+      ],
+    });
+    expect(named(calls, 'fillRect')).toEqual([]);
+    expect(named(calls, 'drawImage')).toHaveLength(2); // the frame, then the patch
+  });
+
+  it('keeps a blur at the frame’s edge covered with the patch itself, drawn past the edge', () => {
+    const { context, calls } = recordingContext(640, 360);
+    drawFrame(context, source, SOURCE, {
+      ...still,
+      blurs: [
+        {
+          intensity: 0.05,
+          regions: [{ kind: 'rectangle', bounds: { x: 0, y: 0.8, width: 0.5, height: 0.2 } }],
+        },
+      ],
+    });
+    expect(named(calls, 'fillRect')).toEqual([]);
+    // Three radii of 18 pixels: the patch ends at the frame's left and bottom, and fades there.
+    const [, beneath, patch] = named(calls, 'drawImage').map((call) => call.slice(2));
+    const cut = [0, 468, 748, 252];
+    expectCall([['', ...(patch ?? [])]], [[...cut, 0, 234, 374, 126]]);
+    expectCall([['', ...(beneath ?? [])]], [[...cut, -54, 234, 428, 180]]);
+  });
+
   it('writes a text annotation where it was put, sized with the zoom, on its label', () => {
     const { context, calls } = recordingContext(640, 360);
     drawFrame(context, source, SOURCE, {

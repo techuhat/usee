@@ -219,7 +219,15 @@ function traceRegion(context: RenderCanvasContext, region: BlurRegion): void {
   }
 }
 
-function regionBounds(region: BlurRegion) {
+/** A part of the frame, in its normalized coordinates. */
+interface Bounds {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+function regionBounds(region: BlurRegion): Bounds {
   if (region.kind !== 'polygon') {
     const { x, y, width, height } = region.bounds;
     return { left: x, top: y, right: x + width, bottom: y + height };
@@ -367,17 +375,18 @@ export function drawFrame(
   const scaleY = camera.scale * area.h;
   const offsetX = area.x + (0.5 - camera.centerX * camera.scale) * area.w;
   const offsetY = area.y + (0.5 - camera.centerY * camera.scale) * area.h;
-  const drawSource = (left: number, top: number, right: number, bottom: number) => {
+  /** Draws a part of the source in its place, or stretched `onto` another. */
+  const drawSource = (part: Bounds, onto = part) => {
     context.drawImage(
       source,
-      left * sourceSize.width,
-      top * sourceSize.height,
-      (right - left) * sourceSize.width,
-      (bottom - top) * sourceSize.height,
-      left * scaleX + offsetX,
-      top * scaleY + offsetY,
-      (right - left) * scaleX,
-      (bottom - top) * scaleY,
+      part.left * sourceSize.width,
+      part.top * sourceSize.height,
+      (part.right - part.left) * sourceSize.width,
+      (part.bottom - part.top) * sourceSize.height,
+      onto.left * scaleX + offsetX,
+      onto.top * scaleY + offsetY,
+      (onto.right - onto.left) * scaleX,
+      (onto.bottom - onto.top) * scaleY,
     );
   };
   const view = {
@@ -396,7 +405,7 @@ export function drawFrame(
   // A moving camera blurs the picture as a real lens would, more the faster it moves.
   const blurPx = motionBlurPx(motionBlur, frame.cameraMotion, Math.min(area.w, area.h));
   context.filter = blurPx > 0 ? `blur(${blurPx}px)` : 'none';
-  drawSource(view.left, view.top, view.right, view.bottom);
+  drawSource(view);
   context.filter = 'none';
 
   for (const blur of frame.blurs) {
@@ -407,11 +416,19 @@ export function drawFrame(
     const reachY = (3 * radius) / scaleY;
     for (const region of blur.regions) {
       const bounds = regionBounds(region);
-      const left = Math.max(0, bounds.left - reachX, view.left - reachX);
-      const top = Math.max(0, bounds.top - reachY, view.top - reachY);
-      const right = Math.min(1, bounds.right + reachX, view.right + reachX);
-      const bottom = Math.min(1, bounds.bottom + reachY, view.bottom + reachY);
-      if (right <= left || bottom <= top) {
+      const reached = {
+        left: Math.max(bounds.left, view.left) - reachX,
+        top: Math.max(bounds.top, view.top) - reachY,
+        right: Math.min(bounds.right, view.right) + reachX,
+        bottom: Math.min(bounds.bottom, view.bottom) + reachY,
+      };
+      const patch = {
+        left: Math.max(0, reached.left),
+        top: Math.max(0, reached.top),
+        right: Math.min(1, reached.right),
+        bottom: Math.min(1, reached.bottom),
+      };
+      if (patch.right <= patch.left || patch.bottom <= patch.top) {
         continue;
       }
       context.save();
@@ -420,12 +437,18 @@ export function drawFrame(
       traceRegion(context, region);
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.clip();
-      // At the frame's edge the blur fades out: black beneath keeps the sharp
-      // picture from showing through there.
-      context.fillStyle = '#000';
-      context.fillRect(area.x, area.y, area.w, area.h);
       context.filter = `blur(${radius}px)`;
-      drawSource(left, top, right, bottom);
+      // A patch the frame's edge cuts off fades out there: itself beneath, stretched past
+      // that edge, keeps the sharp picture from showing through.
+      if (
+        patch.left > reached.left ||
+        patch.top > reached.top ||
+        patch.right < reached.right ||
+        patch.bottom < reached.bottom
+      ) {
+        drawSource(patch, reached);
+      }
+      drawSource(patch);
       context.restore();
     }
   }
