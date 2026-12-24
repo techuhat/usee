@@ -6,7 +6,7 @@ Notable changes to usee are listed here. The format follows [Keep a Changelog](h
 
 ## [0.1.4] - 2026-12-24
 
-The largest release so far, in a download 17 MB smaller than the last one. That is not how software usually works, so enjoy it while it lasts.
+The largest release so far, in a download 18 MB smaller than the last one. That is not how software usually works, so enjoy it while it lasts.
 
 ### Added
 
@@ -29,7 +29,7 @@ The largest release so far, in a download 17 MB smaller than the last one. That 
 - A screenshot taken while recording has the screen's own resolution, also where the recording is smaller.
 - A recording has every picture the screen showed, up to the frame rate you chose, where on a 60 Hz screen it used to have about half of them. It also takes less than half the processor time, so what you record runs more smoothly.
 - The display stays on while a recording runs.
-- usee takes less room. The download is 17 MB smaller and the installed app 50 MB, and the installer no longer keeps a copy of itself on your computer, more than 100 MB that nothing used. Installing this version removes the copy an earlier one left.
+- usee takes less room. The download is 18 MB smaller and the installed app 50 MB, and the installer no longer keeps a copy of itself on your computer, more than 100 MB that nothing used. Installing this version removes the copy an earlier one left.
 - Dates look the way your Windows is set to write them.
 - A recording's folder holds only what is in it, without the five empty folders beside.
 - Opening a project saves it in a new format, version 12, which usee 0.1.3 and older cannot open.

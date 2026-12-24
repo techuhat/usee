@@ -68,7 +68,7 @@ Blank on the first submission, as Partner Center asks. From the next one on, the
 • Exports stay sharp while the picture moves, keep their speed behind other windows, and play each clip's sound where the clip is.
 • The sound your computer plays, alone or with your microphone.
 • A small bar to pause, take screenshots and stop, which never shows in the recording.
-• All of that in a download 17 MB smaller.
+• All of that in a download 18 MB smaller.
 ```
 
 ### Short description
