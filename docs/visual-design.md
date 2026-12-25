@@ -58,6 +58,8 @@ The app draws its own title bar, 48 px high, and Windows draws its caption butto
 
 `site/` is plain HTML, one style sheet and one script, made of the app's own parts: the greys, the eleven papers, Onest and the mark. Where the app lays one sheet of paper behind the recording, the home page stands on it. Its first screen and "git to it" take the paper the visitor picks, Pine at first, and the canvas in the editor's picture is see-through, so the paper shows there too. The site shares no code with the app, so `styles.css` writes the papers out: a paper that changes in the app changes there as well.
 
+The recording beside "The camera follows you" and the two screens among the features are pages drawn in HTML, not pictures of pages, so the camera can go as near as it likes. It has the lens and the angles of the app's own camera moves, which `styles.css` writes out as it does the papers. With the script it also goes where the recording is clicked and follows the pointer until that rests; without it, the choices under the words still move it.
+
 Every page works without the script, holds still for whoever asks Windows for less motion, and loads nothing from another server, which its Content-Security-Policy enforces.
 
 ## What the tests keep

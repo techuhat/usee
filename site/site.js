@@ -79,11 +79,82 @@ for (const video of document.querySelectorAll('video')) {
   video.after(toggle);
 }
 
-// The page in the pictures says it best.
+// The camera goes where the recording is clicked, leans that way, and follows the pointer until
+// it has rested, as usee's does.
+const stage = document.querySelector('.stage');
+if (stage !== null) {
+  const take = stage.querySelector('.take');
+  const page = stage.querySelector('.page');
+  const deploy = stage.querySelector('.page-deploy');
+  const byClick = document.querySelector('[name="shot"][value="wide"]');
+  let rest;
+  let change;
+
+  const back = () => {
+    clearTimeout(rest);
+    stage.classList.remove('near');
+  };
+  const lookAt = ({ clientX, clientY }) => {
+    // Its place in the card as it stands while the camera is wide.
+    const box = stage.getBoundingClientRect();
+    const within = (at) => Math.min(1, Math.max(0, at));
+    const x = within((clientX - box.left - take.offsetLeft) / take.offsetWidth);
+    const y = within((clientY - box.top - take.offsetTop) / take.offsetHeight);
+    stage.style.setProperty('--x', `${x * 100}%`);
+    stage.style.setProperty('--y', `${y * 100}%`);
+    stage.style.setProperty('--lean', `${3.6 + 7.2 * (2 * y - 1)}deg`);
+    stage.style.setProperty('--across', `${-9 * (2 * x - 1)}deg`);
+    stage.classList.add('near');
+    clearTimeout(rest);
+    if (!calm) {
+      rest = setTimeout(back, 3500);
+    }
+  };
+
+  stage.classList.add('live');
+  byClick.nextElementSibling.textContent = 'Follow my clicks';
+  stage.addEventListener('click', (event) => {
+    const { target } = event;
+    byClick.checked = true;
+    if (target === deploy) {
+      deploy.textContent = 'Not on a Friday';
+      clearTimeout(change);
+      change = setTimeout(() => {
+        deploy.textContent = 'Deploy now';
+      }, 2500);
+    } else if (target.closest('.page-wait, .page-answer') !== null) {
+      page.classList.toggle('answered');
+    }
+    if (!calm) {
+      const ripple = document.createElement('i');
+      ripple.className = 'ripple';
+      ripple.style.left = `${event.offsetX}px`;
+      ripple.style.top = `${event.offsetY}px`;
+      ripple.addEventListener('animationend', () => ripple.remove());
+      target.append(ripple);
+    }
+    if (calm && stage.classList.contains('near')) {
+      back(); // nothing moves by itself: the next click goes back
+    } else {
+      lookAt(event);
+    }
+  });
+  stage.addEventListener('pointermove', (event) => {
+    if (!calm && event.pointerType === 'mouse' && stage.classList.contains('near')) {
+      lookAt(event);
+    }
+  });
+  document.querySelector('.shots').addEventListener('change', back);
+}
+
+// What the pictures' page says, to whoever may be asked the same today.
 const friday = document.getElementById('friday');
-if (friday !== null && new Date().getDay() === 5) {
-  friday.textContent =
-    'Three moments of one recording. The deploy page is made up. It is Friday where you are, so please keep yours that way until Monday.';
+if (friday !== null && stage !== null) {
+  friday.textContent = `Click anywhere in the recording, and the camera goes there. The deploy page is made up; ${
+    new Date().getDay() === 5
+      ? 'it is Friday where you are, so please keep yours that way until Monday.'
+      : 'no production was harmed.'
+  }`;
 }
 
 // For whoever opens the developer tools on a screen recorder's website.

@@ -579,46 +579,300 @@ main > .wrap {
   border-radius: 0.75rem;
 }
 
-/* ---- The camera, live: three moments of one recording ---- */
+/* ---- The camera, live: a recording of a made-up page, and the app's own moves ---- */
 
 .camera {
   display: grid;
-  grid-template-columns: 1.75fr 1fr;
+  grid-template-columns: 1.9fr 1fr;
   align-items: center;
-  gap: clamp(2rem, 5vw, 5.5rem);
+  gap: clamp(2rem, 4.5vw, 5rem);
 }
 
 .stage {
+  container-type: inline-size;
   position: relative;
+  display: grid;
   overflow: hidden;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 16 / 9.6;
+  place-items: center;
   border-radius: var(--round);
   background: var(--paper);
+  user-select: none;
   transition: background-color 600ms ease-out 200ms;
 }
 
-.stage img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  transform: scale(1.07);
-  transition:
-    opacity 420ms ease-out,
-    transform 900ms var(--settle);
+/* The recording, a card that turns as the camera goes around it. The lens is the app's: 30°. */
+.take {
+  --lens: perspective(86cqw);
+
+  container-type: inline-size;
+  position: relative;
+  overflow: hidden;
+  width: 82%;
+  aspect-ratio: 16 / 9;
+  border-radius: 1.6cqw;
+  box-shadow: 0 1.4cqw 3.6cqw rgb(0 0 0 / 34%);
+  transform: var(--lens) scale(1) rotateX(0deg) rotateY(0deg) rotateZ(0deg);
+  transition: transform 1100ms cubic-bezier(0.3, 0, 0.1, 1);
 }
 
-.camera:has([value='wide']:checked) .shot-wide,
-.camera:has([value='zoom']:checked) .shot-zoom,
-.camera:has([value='turn']:checked) .shot-turn {
-  opacity: 1;
-  transform: none;
+/* What the camera sees of it: the point it looks at keeps its place. */
+.take-view {
+  --near: translate(calc(-0.7 * var(--x)), calc(-0.7 * var(--y))) scale(1.7);
+
+  position: absolute;
+  inset: 0;
+  transform: translate(0%, 0%) scale(1);
+  transform-origin: 0 0;
+  transition: transform 1100ms cubic-bezier(0.3, 0, 0.1, 1);
+}
+
+.stage {
+  --x: 37%;
+  --y: 82%;
+}
+
+/* A click, or the pointer after it, says where to look (site.js). */
+.near .take {
+  transform: var(--lens) scale(1) rotateX(var(--lean)) rotateY(var(--across)) rotateZ(0deg);
+}
+
+.near .take-view {
+  transform: var(--near);
+}
+
+.near :is(.take, .take-view) {
+  transition: transform 900ms var(--settle);
+}
+
+/* Where each move ends, and stays; below, for whoever does not mind motion, how it gets there. */
+.camera:has(:is([value='push'], [value='tilt'], [value='swing'], [value='orbit']):checked)
+  .take-view {
+  transform: var(--near);
+}
+
+.camera:has([value='pull']:checked) .take {
+  transform: var(--lens) scale(0.8) rotateX(8deg) rotateY(-12deg) rotateZ(0deg);
+}
+
+.camera:has([value='swing']:checked) .take {
+  transform: var(--lens) scale(1) rotateX(4deg) rotateY(18deg) rotateZ(0deg);
+}
+
+.camera:has([value='orbit']:checked) .take {
+  transform: var(--lens) scale(1) rotateX(8deg) rotateY(20deg) rotateZ(2deg);
+}
+
+/* The page, in the pixels it was recorded in: 1280 of them, whatever the card is wide. */
+.page {
+  --px: calc(100cqw / 1280);
+
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: calc(772 * var(--px)) 1fr;
+  gap: calc(40 * var(--px));
+  background: #ffffff;
+  color: #171717;
+  padding: calc(76 * var(--px)) calc(48 * var(--px)) calc(34 * var(--px)) calc(30 * var(--px));
+  font:
+    500 calc(21 * var(--px)) / 1.4 'Segoe UI Variable Text',
+    'Segoe UI',
+    var(--font);
+  pointer-events: none;
+}
+
+.page p {
+  text-wrap: wrap;
+}
+
+.page code {
+  font:
+    500 calc(17 * var(--px)) / 1 'Cascadia Mono',
+    Consolas,
+    monospace;
+}
+
+.page-bar {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: calc(46 * var(--px));
+  background: #efefed;
+  padding-left: calc(20 * var(--px));
+  font-size: calc(14.5 * var(--px));
+  font-weight: 600;
+}
+
+.page-bar svg {
+  height: 100%;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.1;
+}
+
+.page-ask {
+  position: relative;
+  overflow: hidden;
+  border-radius: calc(26 * var(--px));
+  background: #f0b440;
+  padding: calc(38 * var(--px)) calc(44 * var(--px));
+}
+
+.page-title {
+  margin: calc(4 * var(--px)) 0 calc(32 * var(--px)) calc(-4 * var(--px));
+  font:
+    700 calc(94 * var(--px)) / 0.98 'Segoe UI Variable Display',
+    'Segoe UI',
+    var(--font);
+  letter-spacing: -0.045em;
+}
+
+.page-commit {
+  display: grid;
+  grid-template-columns: calc(108 * var(--px)) 1fr;
+  align-items: baseline;
+  margin-bottom: calc(11 * var(--px));
+}
+
+.page-commit code {
+  opacity: 0.72;
+}
+
+.page b {
+  position: absolute;
+  bottom: calc(40 * var(--px));
+  left: calc(44 * var(--px));
+  display: grid;
+  width: calc(214 * var(--px));
+  height: calc(72 * var(--px));
+  place-items: center;
+  border-radius: 99px;
+  background: #171717;
+  color: #ffffff;
+  font-weight: 650;
+}
+
+.page .page-wait {
+  left: calc(272 * var(--px));
+  width: calc(276 * var(--px));
+  background: #ffffff;
+  color: #171717;
+}
+
+/* The answer covers the question from the button that was pressed. */
+.page-answer {
+  position: absolute;
+  inset: 0;
+  background: #1f4a3a;
+  color: #ffffff;
+  padding: inherit;
+  clip-path: circle(0 at 53% 88%);
+  transition: clip-path 700ms ease-out;
+}
+
+.answered .page-answer {
+  clip-path: circle(120% at 53% 88%);
+}
+
+/* The question's yellow would shine through at the edges of the answer that covers it. */
+.answered .page-ask {
+  background: #1f4a3a;
+  transition: background-color 0s 700ms;
+}
+
+.page-answer p:last-child {
+  max-width: 23em;
+  font-size: calc(26 * var(--px));
+}
+
+.page-side {
+  display: grid;
+  align-content: start;
+  gap: calc(10 * var(--px));
+  padding-top: calc(20 * var(--px));
+}
+
+.page-heading {
+  margin-bottom: calc(10 * var(--px));
+  font:
+    700 calc(27 * var(--px)) / 1.2 'Segoe UI Variable Display',
+    'Segoe UI',
+    var(--font);
+  letter-spacing: -0.02em;
+}
+
+.page-side p:not(.page-heading) {
+  border-radius: calc(18 * var(--px));
+  background: #f3f3f1;
+  padding: calc(12 * var(--px)) calc(20 * var(--px)) calc(14 * var(--px));
+  font-weight: 600;
+}
+
+.page small {
+  display: block;
+  color: #5d5d5a;
+  font-size: calc(15.5 * var(--px));
+  font-weight: 400;
+}
+
+/* What is private is blurred, as usee's blur does it. */
+.page-side code {
+  filter: blur(calc(7 * var(--px)));
+}
+
+/* With the script the page is there to be clicked. */
+.live {
+  cursor: zoom-in;
+}
+
+.live :is(.page b, .page-answer) {
+  pointer-events: auto;
+}
+
+.live :is(.page b, .answered .page-answer) {
+  cursor: pointer;
+}
+
+.live .page:not(.answered) .page-answer {
+  pointer-events: none;
+}
+
+/* A click as usee draws one: a ring that spreads over its own shadow. */
+.ripple {
+  position: absolute;
+  width: 4.6cqw;
+  height: 4.6cqw;
+  margin: -2.3cqw;
+  border: 0.26cqw solid rgb(255 255 255 / 85%);
+  border-radius: 50%;
+  background: rgb(0 0 0 / 22%);
+  pointer-events: none;
+  animation: ripple 450ms cubic-bezier(0.2, 0.7, 0.4, 1) forwards;
+}
+
+@keyframes ripple {
+  from {
+    transform: scale(0.3);
+  }
+
+  to {
+    opacity: 0;
+  }
 }
 
 .camera-words {
   display: grid;
   gap: 1.5rem;
+}
+
+.shots {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  justify-content: start;
+  gap: 0 2.5rem;
 }
 
 .shots label {
@@ -697,7 +951,8 @@ main > .wrap {
 }
 
 .tile > img,
-.clip {
+.clip,
+.screens {
   transition: transform 700ms var(--settle);
 }
 
@@ -768,19 +1023,21 @@ main > .wrap {
   line-height: 0.8;
 }
 
-.tile-moves {
-  grid-column: span 4;
-}
-
-.tile-moves > img {
-  align-self: center;
-  width: calc(100% - 2 * clamp(1.25rem, 2vw, 2rem));
-  margin-top: clamp(1.25rem, 2vw, 2rem);
-  border-radius: 0.875rem;
-}
-
+/* One row: what it is about, then the same words before and now. */
 .tile-text {
-  grid-column: span 6;
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+}
+
+.tile-text .tile-words {
+  flex: 0 0 34%;
+}
+
+.tile-text .letters {
+  flex: 1;
+  grid-template-columns: 1fr 1fr;
+  padding-block: clamp(1.25rem, 2vw, 2rem);
 }
 
 .letters {
@@ -805,11 +1062,130 @@ main > .wrap {
   --paper: #efb440;
   --paper-ink: #141414;
 
-  grid-column: span 6;
+  grid-column: span 7;
+}
+
+.tile-join {
+  grid-column: span 5;
+}
+
+/* The window's title bar runs along the top, and the list hangs from its button. The picture
+   ends below the list's shadow, which the words may stand in. */
+.tile-join > img {
+  width: 100%;
+  margin-bottom: -3rem;
 }
 
 .tile-timeline {
-  grid-column: span 8;
+  grid-column: 1 / -1;
+}
+
+/* Black on the dark page would look like a hole in the wall. */
+@media (prefers-color-scheme: dark) {
+  .tile-timeline {
+    --paper: var(--surface);
+  }
+}
+
+/* Two screens in one picture, drawn as the page above is, each in 1280 pixels of its own. */
+.tile-screens {
+  grid-column: 1 / -1;
+}
+
+.screens {
+  display: grid;
+  overflow: hidden;
+  grid-template-columns: 1fr 1fr;
+  margin: 0 clamp(1.25rem, 2vw, 2rem) clamp(1.25rem, 2vw, 2rem);
+  border-radius: 1rem;
+}
+
+.screen {
+  container-type: inline-size;
+  position: relative;
+  aspect-ratio: 16 / 9;
+}
+
+.page-login {
+  grid-template-columns: 1fr calc(500 * var(--px));
+  background: #f0b440;
+}
+
+.page-login .page-title {
+  margin: calc(28 * var(--px)) 0 0 calc(30 * var(--px));
+  font-size: calc(128 * var(--px));
+}
+
+.page-form {
+  display: grid;
+  align-content: center;
+  gap: calc(18 * var(--px));
+  border-radius: calc(26 * var(--px));
+  background: #ffffff;
+  padding: 0 calc(44 * var(--px));
+}
+
+.page-form p {
+  border-radius: calc(16 * var(--px));
+  background: #f3f3f1;
+  padding: calc(12 * var(--px)) calc(20 * var(--px)) calc(14 * var(--px));
+  font-size: calc(24 * var(--px));
+}
+
+/* Where the button was. */
+.page-hole {
+  height: calc(84 * var(--px));
+  border: calc(3 * var(--px)) dashed #b9b9b4;
+  border-radius: 99px;
+}
+
+.page-form u {
+  justify-self: center;
+  font-size: calc(22 * var(--px));
+  text-underline-offset: 0.2em;
+}
+
+.page-trace {
+  display: block;
+  background: #171717;
+  color: #dcdcd8;
+  padding-top: calc(80 * var(--px));
+}
+
+.page-trace .page-bar {
+  background: #2b2b2b;
+}
+
+.page-lines {
+  display: grid;
+  gap: calc(10 * var(--px));
+  font:
+    500 calc(33 * var(--px)) / 1.45 'Cascadia Mono',
+    Consolas,
+    monospace;
+}
+
+.page-lines p:not(:has(b)) {
+  padding-left: 2ch;
+}
+
+.page.page-trace b {
+  position: static;
+  display: inline;
+  background: none;
+  color: #ffb23e;
+}
+
+.page-wrong {
+  color: #ff9a85;
+}
+
+.page-lines i {
+  display: inline-block;
+  width: 1ch;
+  height: 1.1em;
+  background: #dcdcd8;
+  vertical-align: text-bottom;
 }
 
 .tile-timeline > img {
@@ -1350,6 +1726,39 @@ pre {
     transform: scale(1.025);
   }
 
+  .tile:hover > .screens {
+    transform: scale(1.01);
+  }
+
+  /* The app's five moves, as long as a zoom of a few seconds takes them. */
+  .camera:has([value='push']:checked) .take {
+    animation: push-card 2.6s ease-in-out;
+  }
+
+  .camera:has([value='push']:checked) .take-view {
+    animation: push-view 2.6s ease-in-out;
+  }
+
+  .camera:has([value='pull']:checked) .take {
+    animation: pull-card 2.6s ease-in-out;
+  }
+
+  .camera:has([value='pull']:checked) .take-view {
+    animation: pull-view 2.6s ease-in-out;
+  }
+
+  .camera:has([value='tilt']:checked) .take {
+    animation: tilt-card 2.6s ease-in-out;
+  }
+
+  .camera:has([value='swing']:checked) .take {
+    animation: swing-card 3.4s ease-in-out;
+  }
+
+  .camera:has([value='orbit']:checked) .take {
+    animation: orbit-card 4.6s linear;
+  }
+
   .hero-words,
   .hero-row,
   .window {
@@ -1385,6 +1794,54 @@ pre {
 @keyframes stand-up {
   from {
     transform: perspective(110rem) translateY(-9%) rotateX(13deg);
+  }
+}
+
+@keyframes push-card {
+  from {
+    transform: var(--lens) scale(1) rotateX(10deg) rotateY(0deg) rotateZ(0deg);
+  }
+}
+
+@keyframes push-view {
+  from {
+    transform: translate(calc(-0.06 * var(--x)), calc(-0.06 * var(--y))) scale(1.06);
+  }
+}
+
+@keyframes pull-card {
+  from {
+    transform: var(--lens) scale(1) rotateX(0deg) rotateY(0deg) rotateZ(0deg);
+  }
+}
+
+@keyframes pull-view {
+  from {
+    transform: var(--near);
+  }
+}
+
+@keyframes tilt-card {
+  from {
+    transform: var(--lens) scale(1) rotateX(16deg) rotateY(0deg) rotateZ(0deg);
+  }
+}
+
+@keyframes swing-card {
+  from {
+    transform: var(--lens) scale(1) rotateX(4deg) rotateY(-18deg) rotateZ(0deg);
+  }
+}
+
+@keyframes orbit-card {
+  from {
+    transform: var(--lens) scale(1) rotateX(8deg) rotateY(-20deg) rotateZ(-2deg);
+    animation-timing-function: ease-in;
+  }
+
+  50% {
+    transform: var(--lens) scale(1) rotateX(14deg) rotateY(0deg) rotateZ(0deg);
+    animation-timing-function: ease-out;
   }
 }
 
@@ -1430,19 +1887,23 @@ pre {
   .tile-line,
   .tile-canvas,
   .tile-clip,
-  .tile-text,
   .tile-point,
-  .tile-timeline {
+  .tile-join {
     grid-column: 1 / -1;
+  }
+
+  .tile-text {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .tile-text .letters {
+    padding-top: 0;
   }
 
   .tile-speed,
-  .tile-moves {
-    grid-column: span 6;
-  }
-
   .tile-bar {
-    grid-column: 1 / -1;
+    grid-column: span 6;
   }
 
   .roadmap-grid {
@@ -1526,15 +1987,32 @@ pre {
   }
 
   .tile-speed,
-  .tile-moves {
+  .tile-bar {
     grid-column: 1 / -1;
   }
 
+  /* Large enough to read, with the place where the two recordings meet in view. */
   .tile-timeline > img {
     width: 200%;
+    margin-left: -42%;
   }
 
+  .tile-text .letters {
+    grid-template-columns: 1fr;
+  }
+
+  /* Both screens at once would be too small to read: the second goes on past the edge. */
+  .screens {
+    width: 170%;
+    margin-right: 0;
+  }
+
+  /* What there is to do, and how long it takes under it. */
   .open a {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0.125rem;
     font-size: var(--size-body);
   }
 
