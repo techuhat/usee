@@ -113,7 +113,7 @@ Exit check: the Phase 4 check, plus `tests/e2e/canvas.spec.ts` and `tests/e2e/sp
 
 ## Phase 6 — 3D motion (implemented 2026-10-22, awaiting review)
 
-Added by the owner on 2026-10-20, after the public description of FocuSee's 3D Motion, and built independently: no FocuSee code, assets or branding (docs/architecture.md). Give the camera depth on its own, and full control over it when wanted:
+Added by the owner on 2026-10-20, after the public description of 3D motion in a commercial editor, and built independently: none of its code, assets or branding (docs/architecture.md). Give the camera depth on its own, and full control over it when wanted:
 
 - One-click 3D motion: one switch gives the generated camera 3D motion. It pushes in toward each action with a gentle turn toward it, glides between actions and pulls back out after the last, so a recording gets depth with no keyframing. How far it turns is a project setting.
 - Smarter focus: besides clicks, the generated camera can follow where the pointer rests and where the picture changes (typing, a menu or a dialog opening), found from the recorded pointer and frames, never from keystrokes. Each is a further `FocusStrategy` with its own version in the run's provenance; a heavy one runs in a cancellable worker.

@@ -4,7 +4,7 @@ usee is a free, open-source screen recorder and editor for Windows, so developer
 
 ## Where the list comes from
 
-The features follow the public product pages and user guides of commercial screen-recording editors, chiefly FocuSee's user guide (focusee.ai/guide, read 2026-11-18). usee builds each feature independently, with its own design and code, and copies no other product's code, assets, names or look (docs/architecture.md).
+The features follow the public product pages and user guides of commercial screen-recording editors (read 2026-11-18). usee builds each feature independently, with its own design and code, and copies no other product's code, assets, names or look (docs/architecture.md).
 
 Status: **Done**; **Partial**; **Next**, buildable without an open decision; **Later**, the same at a lower priority; **Decision first**, which needs an ADR with a privacy, licence or dependency review before it is built; **Not planned**.
 
