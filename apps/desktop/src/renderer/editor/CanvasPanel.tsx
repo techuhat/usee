@@ -94,12 +94,15 @@ function PlainColours({
 /** The output canvas: its shape, background, padding, corners, shadow and motion blur. */
 export function CanvasPanel({
   style,
+  oneShape,
   images,
   imageFailed,
   onChange,
   onChooseImage,
 }: {
   readonly style: CanvasStyleDto;
+  /** Every recording on the timeline has the same shape as the first one. */
+  readonly oneShape: boolean;
   /** The pictures the project holds, to pick from beside the presets. */
   readonly images: ProjectSnapshot['images'];
   /** The image behind the recording could not be loaded. */
@@ -190,7 +193,7 @@ export function CanvasPanel({
             )}
           </>
         )}
-        {style.padding === 0 && style.aspect === 'source' && (
+        {style.padding === 0 && style.aspect === 'source' && oneShape && (
           <p className="note">
             The recording covers the whole canvas. Add padding to see the background.
           </p>

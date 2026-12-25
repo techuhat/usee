@@ -7,6 +7,7 @@ import {
   realpath,
   rename,
   rm,
+  stat,
   symlink,
   utimes,
   writeFile,
@@ -30,6 +31,8 @@ import {
   createRecordingProject,
   decodeManifest,
   encodeManifest,
+  pictureChangesPath,
+  waveformPath,
   type ProjectManifest,
 } from '@usee/project-format';
 
@@ -47,12 +50,12 @@ afterEach(async () => {
   await rm(projectsRoot, { recursive: true, force: true });
 });
 
-function manifestFor(title: string, hasPointer = false): ProjectManifest {
+function manifestFor(title: string, hasPointer = false, sessionId = 'session-1'): ProjectManifest {
   return createRecordingProject({
     projectId: asProjectId('project-1'),
     title,
     createdAtUs: 1_792_000_000_000_000,
-    sessionId: asRecordingSessionId('session-1'),
+    sessionId: asRecordingSessionId(sessionId),
     source: { kind: 'display', displayId: 'display-0a1b2c3d' },
     video: { width: 1920, height: 1080 },
     frameRate: { numerator: 60, denominator: 1 },
@@ -81,6 +84,26 @@ function pngBytes(width: number, height: number): Buffer {
   header.writeUInt32BE(width, 16);
   header.writeUInt32BE(height, 20);
   return header;
+}
+
+/** A recording on disk: its project, its media and what was read from them. */
+async function writeRecording(title: string, sessionId: string) {
+  const manifest = manifestFor(title, true, sessionId);
+  const projectPath = await writeBundle(title, manifest);
+  const [video] = manifest.project.assets;
+  if (video === undefined) throw new Error('Fixture has no video asset.');
+  const files = new Map(
+    [
+      ...manifest.project.assets.map((asset) => asset.relativePath),
+      waveformPath(video.id),
+      pictureChangesPath(video.id),
+    ].map((file) => [file, `${title}: ${file}`]),
+  );
+  for (const [file, contents] of files) {
+    await mkdir(path.dirname(path.join(projectPath, file)), { recursive: true });
+    await writeFile(path.join(projectPath, file), contents);
+  }
+  return { projectPath, manifest, files, video };
 }
 
 /** Nothing here reaches Windows' own Recycle Bin: a test that recycles brings one of its own. */
@@ -413,6 +436,87 @@ describe('project repository', () => {
     await expect(repository().importImage(projectsRoot, picked)).resolves.toMatchObject(
       failed('project.outside-projects-folder'),
     );
+  });
+
+  it('brings another recording’s media into a project, without a second copy of them', async () => {
+    const first = await writeRecording('First', 'session-1');
+    const second = await writeRecording('Second', 'session-2');
+    const manifests = () =>
+      Promise.all(
+        [first, second].map(({ projectPath }) =>
+          readFile(path.join(projectPath, 'manifest.json'), 'utf8'),
+        ),
+      );
+    const before = await manifests();
+    const joining = () => repository().importRecordings(first.projectPath, second.projectPath);
+
+    await expect(joining()).resolves.toEqual({ ok: true, value: second.manifest.project });
+    await expect(joining()).resolves.toMatchObject({ ok: true }); // all of it is there already
+    await expect(manifests()).resolves.toEqual(before);
+    const video = path.join(first.projectPath, second.video.relativePath);
+    expect((await stat(video)).nlink).toBe(2);
+
+    // The other recording may go: its media are this project's own now.
+    await rm(second.projectPath, { recursive: true });
+    for (const [file, contents] of [...first.files, ...second.files]) {
+      await expect(readFile(path.join(first.projectPath, file), 'utf8')).resolves.toBe(contents);
+    }
+  });
+
+  it('brings a recording an older usee made, and leaves its files as they are', async () => {
+    const first = await writeRecording('First', 'session-1');
+    const second = await writeRecording('Second', 'session-2');
+    const old = JSON.stringify({ ...second.manifest, manifestVersion: 11 });
+    await writeFile(path.join(second.projectPath, 'manifest.json'), old);
+    // Not every recording has a waveform, or has had its picture read.
+    await rm(path.join(second.projectPath, 'derived'), { recursive: true });
+
+    await expect(
+      repository().importRecordings(first.projectPath, second.projectPath),
+    ).resolves.toEqual({ ok: true, value: second.manifest.project });
+    await expect(readFile(path.join(second.projectPath, 'manifest.json'), 'utf8')).resolves.toBe(
+      old,
+    );
+    await expect(readdir(second.projectPath)).resolves.not.toContain('recovery');
+  });
+
+  it('refuses a recording it cannot bring whole, and replaces nothing', async () => {
+    const first = await writeRecording('First', 'session-1');
+    const second = await writeRecording('Second', 'session-2');
+    const joining = (other = second.projectPath) =>
+      repository().importRecordings(first.projectPath, other);
+    const failed = (code: string) => ({ ok: false, error: { category: 'project', code } });
+    const rewrite = (project: Project) =>
+      writeFile(
+        path.join(second.projectPath, 'manifest.json'),
+        JSON.stringify({ ...second.manifest, project }),
+      );
+    const { project } = second.manifest;
+
+    await expect(joining(projectsRoot)).resolves.toMatchObject(
+      failed('project.outside-projects-folder'),
+    );
+    await expect(joining(path.join(projectsRoot, 'Gone.screenproj'))).resolves.toMatchObject(
+      failed('project.not-found'),
+    );
+    await rewrite({ ...project, timeline: { ...project.timeline, tracks: [] } });
+    await expect(joining()).resolves.toMatchObject(failed('project.nothing-to-add'));
+
+    // Whatever a project file calls its media, a file of this project is never replaced.
+    const own = await readFile(path.join(first.projectPath, 'manifest.json'), 'utf8');
+    await rewrite({
+      ...project,
+      title: 'Not its media',
+      assets: project.assets.map((asset) => ({ ...asset, relativePath: 'manifest.json' })),
+    });
+    await expect(joining()).resolves.toMatchObject(failed('project.manifest-invalid'));
+    await expect(readFile(path.join(first.projectPath, 'manifest.json'), 'utf8')).resolves.toBe(
+      own,
+    );
+
+    await rewrite(project);
+    await rm(path.join(second.projectPath, second.video.relativePath));
+    await expect(joining()).resolves.toMatchObject(failed('project.asset-not-found'));
   });
 
   it('reads a valid waveform and treats a missing or damaged one as none', async () => {

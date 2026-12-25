@@ -53,6 +53,11 @@ export interface Projects {
   chooseBackgroundImage(
     choose: () => Promise<string | undefined>,
   ): Promise<Result<ProjectSnapshot | null>>;
+  /**
+   * Puts the recording at `otherPath` after the end of the open one. Null when
+   * no project is open.
+   */
+  appendRecording(otherPath: string): Promise<Result<ProjectSnapshot | null>>;
   waveform(assetId: string): Promise<Result<Waveform | null>>;
   pointerTrack(assetId: string): Promise<Result<PointerTrackDto | null>>;
   /** Plans the open project's automatic camera again, as when the focus settings change. */
@@ -169,6 +174,13 @@ export function composeProjects(
     }
   };
 
+  /** The same in the background: nobody waits for the camera. */
+  const planCamera = (projectPath: string): void => {
+    analyseCamera(projectPath).catch(() => {
+      logger.log('WARN', 'project.camera.failed', 'desktop.project', {});
+    });
+  };
+
   session.subscribe((state) => {
     if (state === null) {
       media.clear();
@@ -204,9 +216,7 @@ export function composeProjects(
         assets: opened.value.project.assets.length,
         tracks: opened.value.project.timeline.tracks.length,
       });
-      analyseCamera(projectPath).catch(() => {
-        logger.log('WARN', 'project.camera.failed', 'desktop.project', {});
-      });
+      planCamera(projectPath);
       return toResult(opened);
     },
     current: snapshot,
@@ -222,9 +232,7 @@ export function composeProjects(
     reanalyse() {
       const state = session.state;
       if (state !== null) {
-        analyseCamera(state.projectPath).catch(() => {
-          logger.log('WARN', 'project.camera.failed', 'desktop.project', {});
-        });
+        planCamera(state.projectPath);
       }
     },
     async pictureChanges(assetId) {
@@ -340,6 +348,23 @@ export function composeProjects(
         return image;
       }
       session.addBackgroundImage(projectPath, image.value);
+      return ok(snapshot());
+    },
+    async appendRecording(otherPath) {
+      const projectPath = session.state?.projectPath;
+      if (projectPath === undefined) {
+        return ok(null);
+      }
+      const other = await repository.importRecordings(projectPath, otherPath);
+      if (!other.ok) {
+        logger.log('WARN', 'project.append.failed', 'desktop.project', { code: other.error.code });
+        return other;
+      }
+      session.appendProject(projectPath, other.value);
+      logger.log('INFO', 'project.appended', 'desktop.project', {
+        assets: other.value.assets.length,
+      });
+      planCamera(projectPath); // of one that was never opened, nothing is planned yet
       return ok(snapshot());
     },
     async waveform(assetId) {

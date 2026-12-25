@@ -40,6 +40,7 @@ export interface DesktopIpcDependencies {
     | 'redo'
     | 'save'
     | 'chooseBackgroundImage'
+    | 'appendRecording'
     | 'waveform'
     | 'pointerTrack'
     | 'pictureChanges'
@@ -102,6 +103,11 @@ export function registerDesktopIpc(
   router.handle(channels.saveProject, () => projects.save());
   router.handle(channels.chooseBackgroundImage, (): Promise<Result<ProjectSnapshot | null>> =>
     projects.chooseBackgroundImage(dependencies.chooseImageFile),
+  );
+  router.handle(
+    channels.appendRecording,
+    ({ projectPath }): Promise<Result<ProjectSnapshot | null>> =>
+      projects.appendRecording(projectPath),
   );
   router.handle(channels.getWaveform, ({ assetId }) => projects.waveform(assetId));
   router.handle(channels.getPointerTrack, ({ assetId }) => projects.pointerTrack(assetId));

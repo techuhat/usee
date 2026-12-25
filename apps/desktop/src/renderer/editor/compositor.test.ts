@@ -396,6 +396,17 @@ describe('the styled canvas', () => {
     expect(rect.h).toBeCloseTo(1076, 6);
   });
 
+  it('shows a recording of another shape than the first one whole, in the middle', () => {
+    const { context, calls } = recordingContext(1280, 720);
+    // The canvas is as the first recording made it; this one is a window of 960 × 600.
+    const rect = paintCanvas(context, SOLID, { width: 960, height: 600 });
+    expect(rect.w).toBeCloseTo(1152, 6);
+    expect(rect.h).toBeCloseTo(720, 6);
+    expect(rect.x).toBeCloseTo(64, 6);
+    expect(rect.y).toBeCloseTo(0, 6);
+    expect(named(calls, 'fillRect')).toContainEqual(['fillRect', 0, 0, 1280, 720]);
+  });
+
   it('insets the picture by the padding and rounds its corners', () => {
     const { context } = recordingContext(1280, 720);
     const rect = paintCanvas(context, { ...SOLID, padding: 0.1, cornerRadius: 0.25 }, SOURCE);

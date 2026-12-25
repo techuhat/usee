@@ -25,6 +25,7 @@ export type ProjectBridge = Pick<
   | 'redoProjectEdit'
   | 'saveProject'
   | 'chooseBackgroundImage'
+  | 'appendRecording'
   | 'getWaveform'
   | 'getPointerTrack'
   | 'onProjectChanged'
@@ -64,6 +65,8 @@ export interface ProjectActions {
   readonly save: () => Promise<void>;
   /** Lets the user pick a picture to put behind the recording. */
   readonly chooseBackgroundImage: () => Promise<void>;
+  /** Puts another recording after the end of the open one. */
+  readonly appendRecording: (projectPath: string) => Promise<void>;
   readonly loadWaveform: (assetId: AssetId) => Promise<void>;
   readonly loadPointerTrack: (streamId: AssetId) => Promise<void>;
   readonly dismissError: () => void;
@@ -202,6 +205,10 @@ export function createProjectStore(bridge: ProjectBridge): ProjectStore {
         // The last file's error, if it had one, says nothing about the next.
         set({ error: undefined });
         return run(() => bridge.chooseBackgroundImage());
+      },
+      appendRecording: (projectPath) => {
+        set({ error: undefined });
+        return run(() => bridge.appendRecording({ projectPath }));
       },
 
       loadWaveform: async (assetId) => {

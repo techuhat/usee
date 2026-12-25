@@ -4,6 +4,10 @@ Notable changes to usee are listed here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+
+- A recording can go after another. "Add recording", beside Export, lists the others and puts the one you choose after the end, with its cuts, zooms and blurs, as one step to undo. A recording of another shape is fitted in whole, over the same background. It takes a moment however long the recording is, and no space on the disk, as both projects share the file. [@BrannonKing](https://github.com/BrannonKing) asked for this ([#11](https://github.com/techuhat/usee/issues/11)).
+
 ### Changed
 
 - usee weighs less on the computer while it records. On Windows 11 24H2 and later it takes and converts only the part of the screen that changed: for a small change, a blinking caret or a word being typed, a sixth of the graphics card's work it used to be. A recording at 30 fps no longer has Windows draw 60.

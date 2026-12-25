@@ -94,6 +94,45 @@ const imageAsset = (name: string): ImageAsset => ({
 });
 const beach = imageAsset('beach');
 
+/** Another recording's project: its one clip plays the first three seconds. */
+const secondTake: Project = {
+  ...project,
+  id: asProjectId('project-2'),
+  title: 'Second take',
+  assets: project.assets.map((asset) => ({
+    ...asset,
+    id: asAssetId('second'),
+    relativePath: 'media/originals/s2/recording.mp4',
+  })),
+  recordingSessions: [
+    {
+      id: asRecordingSessionId('s2'),
+      startedAtUs: asTimestampUs(0),
+      sources: [],
+      videoAssetIds: [asAssetId('second')],
+      audioAssetIds: [],
+    },
+  ],
+  timeline: {
+    ...project.timeline,
+    tracks: project.timeline.tracks.map((track) => ({
+      ...track,
+      clips: track.clips.map((clip) => ({
+        ...clip,
+        assetId: asAssetId('second'),
+        sourceRange: { startUs: asTimestampUs(0), durationUs: asDurationUs(3 * SECOND) },
+      })),
+    })),
+  },
+};
+
+/** What the timeline plays, clip by clip: which recording, and from when on, in seconds. */
+const playedBy = (session: ProjectSession) =>
+  session.state?.project.timeline.tracks[0]?.clips.map((clip) => [
+    clip.assetId,
+    clip.timelineStartUs / SECOND,
+  ]);
+
 function clipCount(state: ProjectSessionState | null): number {
   return state?.project.timeline.tracks[0]?.clips.length ?? 0;
 }
@@ -137,6 +176,9 @@ function setup(historyLimit?: number) {
       Promise.resolve(ok(undefined)),
     ),
     importImage: vi.fn<ProjectRepositoryPort['importImage']>(() => Promise.resolve(ok(beach))),
+    importRecordings: vi.fn<ProjectRepositoryPort['importRecordings']>(() =>
+      Promise.resolve(ok(secondTake)),
+    ),
   } satisfies ProjectRepositoryPort;
   let clips = 0;
   const session = new ProjectSession({
@@ -399,6 +441,55 @@ describe('ProjectSession', () => {
     expect(session.state?.project).toBe(project);
     await session.close();
     session.addBackgroundImage('C:/p.screenproj', beach);
+    expect(session.state).toBeNull();
+    expect(repository.save).not.toHaveBeenCalled();
+  });
+
+  it('puts another recording after the end: undo takes its clips off, not its media', async () => {
+    const { session, repository } = setup();
+    await session.open('C:/p.screenproj');
+    session.edit(split(4));
+    session.appendProject('C:/p.screenproj', secondTake);
+    const joined = [
+      ['recording', 0],
+      ['recording', 4],
+      ['second', 10],
+    ];
+    expect(playedBy(session)).toEqual(joined);
+    expect(session.state?.revision).toBe(2); // one step
+    expect(session.state?.project.title).toBe('Recording');
+    const media = ['recording', 'second'];
+    const mediaOf = () => session.state?.project.assets.map((asset) => asset.id);
+    expect(mediaOf()).toEqual(media);
+    expect(session.state?.project.recordingSessions).toEqual(secondTake.recordingSessions);
+
+    session.undo();
+    expect(playedBy(session)).toEqual(joined.slice(0, 2));
+    expect(mediaOf()).toEqual(media);
+    session.undo(); // the split, made before the recording came
+    expect(playedBy(session)).toEqual(joined.slice(0, 1));
+    expect(mediaOf()).toEqual(media);
+    session.redo();
+    session.redo();
+    expect(playedBy(session)).toEqual(joined);
+    expect(session.state?.canRedo).toBe(false);
+    expect(repository.save).toHaveBeenCalled();
+
+    // The same recording again: its own clips once more, its media still once.
+    session.appendProject('C:/p.screenproj', secondTake);
+    expect(playedBy(session)).toEqual([...joined, ['second', 13]]);
+    const ids = session.state?.project.timeline.tracks[0]?.clips.map((clip) => clip.id) ?? [];
+    expect(new Set(ids).size).toBe(4);
+    expect(mediaOf()).toEqual(media);
+  });
+
+  it('drops a recording for a project that is no longer open', async () => {
+    const { session, repository } = setup();
+    await session.open('C:/p.screenproj');
+    session.appendProject('C:/other.screenproj', secondTake);
+    expect(session.state?.project).toBe(project);
+    await session.close();
+    session.appendProject('C:/p.screenproj', secondTake);
     expect(session.state).toBeNull();
     expect(repository.save).not.toHaveBeenCalled();
   });

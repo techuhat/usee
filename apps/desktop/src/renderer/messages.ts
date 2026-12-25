@@ -72,6 +72,7 @@ const MESSAGES: Readonly<Record<string, string>> = {
   'errors.project.image-unsupported': 'That file is not a PNG, JPEG or WebP picture.',
   'errors.project.image-too-large':
     'That picture is too large. usee takes files up to 50 MB and 67 megapixels.',
+  'errors.project.nothing-to-add': 'There is nothing on that recording’s timeline.',
   'errors.project.generated-zoom-not-found': 'That automatic zoom is no longer there.',
   'errors.project.speed-invalid':
     'A clip can play from a quarter of its speed to four times as fast.',

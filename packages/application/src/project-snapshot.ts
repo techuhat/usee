@@ -81,6 +81,7 @@ export function toProjectSnapshot(
           kind: asset.kind,
           durationUs: asset.durationUs,
           hasAudio: asset.kind === 'audio' || asset.hasAudio,
+          ...(asset.kind === 'video' ? { dimensions: asset.dimensions } : {}),
           mediaUrl: url,
           pointer: pointerFor(asset),
         },

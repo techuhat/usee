@@ -46,6 +46,7 @@ test('exposes only the typed desktop bridge to the page', async () => {
   }));
   expect(exposure).toEqual({
     bridgeKeys: [
+      'appendRecording',
       'cancelExport',
       'chooseBackgroundImage',
       'chooseRecordingRegion',

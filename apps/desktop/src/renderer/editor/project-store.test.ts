@@ -70,6 +70,9 @@ function fakeBridge() {
     chooseBackgroundImage: vi.fn<ProjectBridge['chooseBackgroundImage']>(() =>
       Promise.resolve(ok(snapshot('p', 1))),
     ),
+    appendRecording: vi.fn<ProjectBridge['appendRecording']>(() =>
+      Promise.resolve(ok(snapshot('p', 1))),
+    ),
     getWaveform: vi.fn<ProjectBridge['getWaveform']>(() =>
       Promise.resolve(ok({ peaksPerSecond: 100, peaks: 'AID/' })),
     ),
@@ -164,6 +167,33 @@ describe('project store', () => {
     // Choosing again starts over: what was wrong with the last file no longer matters.
     await store.getState().chooseBackgroundImage();
     expect(store.getState().error).toBeUndefined();
+  });
+
+  it('shows the project with another recording after it, or why that could not be', async () => {
+    const { bridge } = fakeBridge();
+    const store = createProjectStore(bridge);
+    await store.getState().open('C:/p.screenproj');
+    const failure = createAppError({
+      category: 'project',
+      code: 'project.nothing-to-add',
+      retryable: false,
+      userMessageKey: 'errors.project.nothing-to-add',
+      correlationId: asCorrelationId('corr'),
+    });
+    bridge.appendRecording.mockResolvedValueOnce(err(failure));
+    await store.getState().appendRecording('C:/empty.screenproj');
+    expect(store.getState()).toMatchObject({ error: failure, project: { revision: 0 } });
+
+    await store.getState().appendRecording('C:/second.screenproj');
+    expect(bridge.appendRecording).toHaveBeenLastCalledWith({
+      projectPath: 'C:/second.screenproj',
+    });
+    expect(store.getState().error).toBeUndefined();
+    // It is still the same project that is open.
+    expect(store.getState()).toMatchObject({
+      openPath: 'C:/p.screenproj',
+      project: { revision: 1 },
+    });
   });
 
   it('deletes a recording and lists what is left, or gives back why it could not', async () => {

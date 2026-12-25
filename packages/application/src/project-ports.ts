@@ -70,6 +70,13 @@ export interface ProjectRepositoryPort extends AnalysisInputPort {
    * The same picture always gives the same asset, whatever its file is called.
    */
   importImage(projectPath: string, sourcePath: string): Promise<Result<ImageAsset>>;
+  /**
+   * Brings the media of the project at `otherPath` into the folder of the one
+   * at `projectPath`, each file to the path it has there, and returns that
+   * other project, which stays as it is; the caller puts its recordings in the
+   * project (ADR-022). Refused when nothing is on its timeline.
+   */
+  importRecordings(projectPath: string, otherPath: string): Promise<Result<Project>>;
   /** Keeps the project's thumbnail, a small JPEG, as derived data. */
   writeThumbnail(projectPath: string, jpeg: Uint8Array): Promise<Result<void>>;
   /** Keeps what the editor found in a recording's picture, as derived data. */

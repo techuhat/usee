@@ -86,6 +86,8 @@ export interface DesktopBridge {
   saveProject(): Promise<Result<ProjectSnapshot>>;
   /** Lets the user pick a picture for the canvas background; null when they do not (ADR-015). */
   chooseBackgroundImage(): Promise<Result<ProjectSnapshot | null>>;
+  /** Puts another recording after the end of the open one; null once that is closed (ADR-022). */
+  appendRecording(request: ProjectReference): Promise<Result<ProjectSnapshot | null>>;
   getWaveform(request: WaveformRequest): Promise<Result<Waveform | null>>;
   getPointerTrack(request: AssetReference): Promise<Result<PointerTrackDto | null>>;
   getExportQueue(): Promise<Result<ExportQueueViewDto>>;

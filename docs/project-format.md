@@ -28,6 +28,8 @@ A recording is imported as one file, `media/originals/<session>/recording.mp4`, 
 
 An image the user puts behind the picture (ADR-015) is copied as it is to `media/originals/images/<name>.<jpg|png|webp>`, where the name is the start of its contents' SHA-256. Its `image` asset takes its ID from the same hash, so the same picture is held once, and the project needs nothing outside its folder.
 
+A recording put after the end of another (ADR-022) comes with its files, at the same relative paths, which carry its session's ID: hard links to them where the file system has those, copies elsewhere. Its assets, its entry in `recordingSessions` and its `analysisRuns` come along, so a project can hold several of each, and every clip names the asset it plays. The first clip on the video track gives an `aspect` of `source` its shape. Media stay when no clip plays them any more, as after undoing the join.
+
 ## Canonical entities
 
 ```text

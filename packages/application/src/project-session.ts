@@ -12,6 +12,8 @@ import {
 import {
   applyProjectCommand,
   withAnalysisRun,
+  withRecordingsOf,
+  withTimelineOf,
   type AnalysisRun,
   type ImageAsset,
   type Project,
@@ -132,22 +134,14 @@ export class ProjectSession {
     if (state === null) {
       return err(this.#error('project.not-open'));
     }
-    const edited = applyProjectCommand(state.project, command, {
-      newClipId: this.#deps.createClipId,
-      newEffectId: this.#deps.createEffectId,
-    });
+    const edited = applyProjectCommand(state.project, command, this.#newIds);
     if (!edited.ok) {
       return err(this.#error(`project.${edited.error}`));
     }
     if (edited.value === state.project) {
       return ok(state); // nothing changed: no history step, no save
     }
-    this.#undo.push(state.project);
-    if (this.#undo.length > (this.#deps.historyLimit ?? 100)) {
-      this.#undo.shift();
-    }
-    this.#redo = [];
-    return ok(this.#change(edited.value));
+    return ok(this.#commit(state.project, edited.value));
   }
 
   /**
@@ -161,13 +155,12 @@ export class ProjectSession {
     if (state === null || state.projectPath !== projectPath || runs.length === 0) {
       return;
     }
-    const withRuns = (project: Project): Project => ({
-      ...project,
-      analysisRuns: runs.reduce(withAnalysisRun, project.analysisRuns),
-    });
-    this.#undo = this.#undo.map(withRuns);
-    this.#redo = this.#redo.map(withRuns);
-    this.#change(withRuns(state.project));
+    this.#change(
+      this.#everywhere(state, (project) => ({
+        ...project,
+        analysisRuns: runs.reduce(withAnalysisRun, project.analysisRuns),
+      })),
+    );
   }
 
   /**
@@ -181,13 +174,12 @@ export class ProjectSession {
     if (state === null || state.projectPath !== projectPath) {
       return;
     }
-    const withImage = (project: Project): Project =>
+    const withImage = this.#everywhere(state, (project) =>
       project.assets.some((asset) => asset.id === image.id)
         ? project
-        : { ...project, assets: [...project.assets, image] };
-    this.#undo = this.#undo.map(withImage);
-    this.#redo = this.#redo.map(withImage);
-    this.#state = { ...state, project: withImage(state.project) };
+        : { ...project, assets: [...project.assets, image] },
+    );
+    this.#state = { ...state, project: withImage };
     const { canvas } = state.project.settings;
     const blur = canvas.background.kind === 'image' ? canvas.background.blur : undefined;
     this.edit({
@@ -199,12 +191,51 @@ export class ProjectSession {
     });
   }
 
+  /**
+   * Puts everything `other` plays after the end of the project open at
+   * `projectPath`, once its media are in that project's folder (ADR-022). The
+   * clips are the one step to undo: the recordings go into every snapshot of the
+   * history, as an image does. Dropped when that project is no longer open.
+   */
+  appendProject(projectPath: string, other: Project): void {
+    const state = this.#state;
+    if (state === null || state.projectPath !== projectPath) {
+      return;
+    }
+    const project = this.#everywhere(state, (each) => withRecordingsOf(each, other));
+    this.#commit(project, withTimelineOf(project, other, this.#newIds));
+  }
+
   undo(): Result<ProjectSessionState> {
     return this.#step(this.#undo, this.#redo);
   }
 
   redo(): Result<ProjectSessionState> {
     return this.#step(this.#redo, this.#undo);
+  }
+
+  get #newIds() {
+    return { newClipId: this.#deps.createClipId, newEffectId: this.#deps.createEffectId };
+  }
+
+  /**
+   * Makes `change` to every snapshot of the history and returns the project with
+   * it too: what an undo must not take away, and a redo must find.
+   */
+  #everywhere(state: ProjectSessionState, change: (project: Project) => Project): Project {
+    this.#undo = this.#undo.map(change);
+    this.#redo = this.#redo.map(change);
+    return change(state.project);
+  }
+
+  /** Puts `after` in place of the open project; one undo brings `before` back. */
+  #commit(before: Project, after: Project): ProjectSessionState {
+    this.#undo.push(before);
+    if (this.#undo.length > (this.#deps.historyLimit ?? 100)) {
+      this.#undo.shift();
+    }
+    this.#redo = [];
+    return this.#change(after);
   }
 
   #step(from: Project[], to: Project[]): Result<ProjectSessionState> {

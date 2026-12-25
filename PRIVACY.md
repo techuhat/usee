@@ -1,6 +1,6 @@
 # Privacy policy
 
-Effective 24 December 2026. This policy covers the usee app, its installer and its Microsoft Store package. It is short because usee collects nothing about you.
+Effective 25 December 2026. This policy covers the usee app, its installer and its Microsoft Store package. It is short because usee collects nothing about you.
 
 This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 
@@ -10,14 +10,14 @@ Nothing. usee makes no network connections of its own: it has no account or sign
 
 ## What stays on your computer
 
-| What                        | Where                  | What it holds                                                                                                                                      |
-| --------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Recordings                  | `Videos\usee`          | One folder per recording: its video and sound, where the pointer moved and clicked, your edits, and copies of the images you put behind it         |
-| Recordings still being made | `%LOCALAPPDATA%\usee`  | Temporary files, until a recording becomes a project in `Videos\usee`                                                                              |
-| Screenshots                 | `Pictures\usee`        | The pictures you take with the recording bar's Screenshot button while recording                                                                   |
-| Settings                    | `%APPDATA%\usee`       | Your preferences, such as the frame rate, the looks new recordings start with and the export quality. No microphone and no folder are kept there   |
-| Logs                        | `%APPDATA%\usee\logs`  | Technical events, to find what went wrong. They hold no pictures, sound, window titles or keystrokes, and show your user folder as `%USERPROFILE%` |
-| Exported videos             | Wherever you save them | The finished MP4 files                                                                                                                             |
+| What                        | Where                  | What it holds                                                                                                                                                                      |
+| --------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Recordings                  | `Videos\usee`          | One folder per recording: its video and sound, where the pointer moved and clicked, your edits, copies of the images you put behind it, and the recordings you added after its end |
+| Recordings still being made | `%LOCALAPPDATA%\usee`  | Temporary files, until a recording becomes a project in `Videos\usee`                                                                                                              |
+| Screenshots                 | `Pictures\usee`        | The pictures you take with the recording bar's Screenshot button while recording                                                                                                   |
+| Settings                    | `%APPDATA%\usee`       | Your preferences, such as the frame rate, the looks new recordings start with and the export quality. No microphone and no folder are kept there                                   |
+| Logs                        | `%APPDATA%\usee\logs`  | Technical events, to find what went wrong. They hold no pictures, sound, window titles or keystrokes, and show your user folder as `%USERPROFILE%`                                 |
+| Exported videos             | Wherever you save them | The finished MP4 files                                                                                                                                                             |
 
 If you installed usee from the Microsoft Store, Windows may keep its temporary files, settings and logs in a folder of usee's own instead, `%LOCALAPPDATA%\Packages\techuhat.Usee3DMotion-ScreenRecoder_4d2wyw171xb1c\LocalCache`; when the folders above already exist, for example from usee's installer, it uses them. Recordings are always in `Videos\usee`, and screenshots in `Pictures\usee`.
 
@@ -31,7 +31,7 @@ If you installed usee from the Microsoft Store, Windows may keep its temporary f
 
 ## Removing your data
 
-Delete the folders in the table above. A single recording can also go from within usee: the Delete button beside it moves its folder to the Recycle Bin, where it stays until the bin is emptied. Uninstalling usee (Windows Settings, Apps, Installed apps) removes the app but keeps your recordings, settings and logs until you delete them yourself. Uninstalling the Microsoft Store version also removes its folder of its own; your recordings stay.
+Delete the folders in the table above. A single recording can also go from within usee: the Delete button beside it moves its folder to the Recycle Bin, where it stays until the bin is emptied. A recording you added to another one is in that one's folder as well, even after you undid adding it or cut it out again: to remove it for good, delete both. Uninstalling usee (Windows Settings, Apps, Installed apps) removes the app but keeps your recordings, settings and logs until you delete them yourself. Uninstalling the Microsoft Store version also removes its folder of its own; your recordings stay.
 
 ## Downloads and the website
 

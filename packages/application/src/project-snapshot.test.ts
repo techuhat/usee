@@ -105,7 +105,15 @@ describe('toProjectSnapshot', () => {
       projectId: 'project-1',
       revision: 3,
       durationUs: 5_000_000,
-      assets: [{ id: 'recording', kind: 'video', hasAudio: true, mediaUrl: url }],
+      assets: [
+        {
+          id: 'recording',
+          kind: 'video',
+          hasAudio: true,
+          dimensions: { width: 1920, height: 1080 },
+          mediaUrl: url,
+        },
+      ],
     });
     expect(snapshot.tracks[0]?.clips[1]).toEqual({
       id: 'clip-2',

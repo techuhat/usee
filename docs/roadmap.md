@@ -104,7 +104,7 @@ Status: **Done**; **Partial**; **Next**, buildable without an open decision; **L
 | Split, trim, ripple delete, speed, undo and redo | Done           |                  |
 | Pictures and the waveform along each clip        | Done           |                  |
 | Import an existing video                         | Next           |                  |
-| Join two recordings                              | Next           | Asked for in #11 |
+| Put another recording after the end              | Done           | ADR-022          |
 | Speed up typing                                  | Decision first | Reads keystrokes |
 
 ## Export

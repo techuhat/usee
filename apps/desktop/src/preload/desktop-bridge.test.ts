@@ -51,6 +51,7 @@ describe('createDesktopBridge', () => {
     expect(bridge.locale).toBe('en-IN');
     expect(Object.keys(bridge).sort()).toEqual(
       [
+        'appendRecording',
         'chooseBackgroundImage',
         'chooseRecordingRegion',
         'closeProject',

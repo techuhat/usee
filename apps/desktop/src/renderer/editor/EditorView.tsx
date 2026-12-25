@@ -16,6 +16,7 @@ import { cursorAt, pointerTimeOrigin, presetKeyframes, type CameraPreset } from 
 
 import { messageFor } from '../messages';
 import type { SettingsStore } from '../settings/settings-store';
+import { AddRecording } from './AddRecording';
 import { autoZoomBars, type AutoZoomBar } from './auto-zoom';
 import { AutoZoomInspector, AutoZoomPanel } from './AutoZoomPanel';
 import { CameraMoveButtons } from './camera-moves';
@@ -589,6 +590,14 @@ export function EditorView({
     return null;
   }
 
+  // The first clip's shape is the canvas's, and another one leaves room beside it (ADR-022).
+  const shapes = new Set(
+    previewTrack(project)?.clips.map(({ assetId }) => {
+      const size = project.assets.find((asset) => asset.id === assetId)?.dimensions;
+      return size && size.width / size.height;
+    }),
+  );
+
   // While an effect is selected, the picture shows the whole frame with the effect's handles.
   let overlay: ReactNode = undefined;
   if (editing !== undefined) {
@@ -652,6 +661,7 @@ export function EditorView({
         >
           <Icon name="redo" />
         </button>
+        <AddRecording store={store} playback={playback} />
         <ExportPanel settings={settings} />
       </header>
 
@@ -786,6 +796,7 @@ export function EditorView({
           {tab === 'canvas' && (
             <CanvasPanel
               style={project.canvas}
+              oneShape={shapes.size <= 1}
               images={project.images}
               imageFailed={backgroundImage === 'failed'}
               onChange={setCanvas}

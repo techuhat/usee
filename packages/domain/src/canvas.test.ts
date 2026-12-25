@@ -43,6 +43,16 @@ describe('canvas style', () => {
     expect(pictureLayout(style({ aspect: '9:16' }), WIDE).x).toBeCloseTo(0, 6);
   });
 
+  it('fits a picture whole into an output that another recording gave its shape', () => {
+    // A window of 960 × 600 after a display of 1280 × 720: bands at its sides, none above.
+    const after = pictureLayout(style({ aspect: 'source' }), 960 / 600, WIDE);
+    expect(after.height).toBeCloseTo(1, 6);
+    expect(after.width).toBeCloseTo(1.6 / WIDE, 6);
+    expect(after.x).toBeCloseTo((1 - after.width) / 2, 6);
+    // The padding stays the same share of the output's smaller side.
+    expect(pictureLayout(style({ padding: 0.1 }), 960 / 600, WIDE).y).toBeCloseTo(0.1, 6);
+  });
+
   it('scales the corner radius with the picture’s smaller side', () => {
     const square = pictureLayout(style({ aspect: '1:1', cornerRadius: 0.2 }), 1);
     // On a square output a square picture fills it; its smaller side is the full width.

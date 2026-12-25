@@ -255,6 +255,15 @@ export const desktopInvokeChannels = Object.freeze({
     request: z.undefined(),
     response: projectSnapshotSchema.nullable(),
   }),
+  /**
+   * Puts another recording after the end of the open one (ADR-022). Replies with
+   * the project once it is there, or null when that project is no longer open.
+   */
+  appendRecording: defineInvokeChannel({
+    channel: 'desktop.project.append-recording',
+    request: projectReferenceSchema,
+    response: projectSnapshotSchema.nullable(),
+  }),
   getWaveform: defineInvokeChannel({
     channel: 'desktop.project.get-waveform',
     request: waveformRequestSchema,

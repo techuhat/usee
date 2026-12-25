@@ -55,6 +55,7 @@ export { exportDimensions, EXPORT_PRESETS } from './export';
 export type { ExportPresetId, RenderAsset, RenderClip, RenderPlan, RenderTrack } from './export';
 export type { CursorShape, PointerButton, PointerEvent, PointerStream } from './interaction';
 export { CURSOR_SHAPES, POINTER_BUTTONS } from './interaction';
+export { withRecordingsOf, withTimelineOf } from './join-projects';
 export type { Easing, Keyframe } from './keyframes';
 export type { Project, ProjectSettings } from './project';
 export type {

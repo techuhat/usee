@@ -213,7 +213,10 @@ export function Player({
         fitCanvas(canvas, frameSize);
         drawFrame(context, source, frameSize, frame);
       } else {
-        fitCanvas(canvas, outputCanvasSize(canvasStyle, frameSize));
+        // The first clip gives the canvas its shape and size, whichever recording plays now.
+        const first = track?.clips[0];
+        const firstAsset = first === undefined ? undefined : assets.get(first.assetId);
+        fitCanvas(canvas, outputCanvasSize(canvasStyle, firstAsset?.dimensions ?? frameSize));
         const place = paintCanvas(context, canvasStyle, frameSize, source, backgroundImage);
         const motionBlur = canvasStyle.motionBlur ?? 0;
         if (isCropView(frame.camera)) {

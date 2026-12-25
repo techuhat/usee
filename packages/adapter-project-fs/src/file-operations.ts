@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { constants, copyFile, mkdir, open, rename, stat, unlink } from 'node:fs/promises';
+import { constants, copyFile, link, mkdir, open, rename, rm, stat, unlink } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
@@ -40,6 +40,31 @@ export async function moveFile(source: string, target: string): Promise<void> {
       throw new Error('Copied file size does not match its source.', { cause: error });
     }
     await unlink(source);
+  }
+}
+
+/**
+ * Puts a file that never changes in a second place, making the folder it goes
+ * to: as a hard link, which takes no time and no room however large it is, or
+ * as a copy where the file system has none. A file already there stays.
+ */
+export async function shareFile(source: string, target: string): Promise<void> {
+  if ((await fileSize(target)) !== undefined) {
+    return;
+  }
+  await mkdir(dirname(target), { recursive: true });
+  try {
+    await link(source, target);
+  } catch {
+    // The copy gets its name once it is whole: half of one would look like the file.
+    const temporary = `${target}.${randomBytes(6).toString('hex')}.tmp`;
+    try {
+      await copyFile(source, temporary, constants.COPYFILE_EXCL);
+      await rename(temporary, target);
+    } catch (error) {
+      await rm(temporary, { force: true });
+      throw error;
+    }
   }
 }
 

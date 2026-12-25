@@ -43,6 +43,8 @@ The project list carries each of the 50 newest projects' thumbnail inline as a J
 
 `desktop.project.choose-background-image` takes nothing from the renderer: main opens Windows' own file dialog and replies with the project once the picture is behind the recording, or null when the user chose none (ADR-015). A snapshot lists the images its project holds, each with an ID and a URL of the same kind as a recording's. Main checks the file again each time the renderer asks for it, and answers with the whole of it. Neither the file's path nor its name crosses.
 
+`desktop.project.append-recording` takes a `projectPath` under the same rule as opening one and puts that recording, as it was edited, after the end of the open project (ADR-022). It replies with the project once its media are in the open project's folder (docs/security.md, "Safe file policy"), or null when no project is open. It refuses a recording with nothing on its timeline with `project.nothing-to-add`, and one that cannot be read as opening it would.
+
 Picture focus adds `desktop.project.get-picture-changes` and `desktop.project.save-picture-changes`: the renderer names a video asset of the open project, and sends what it found in its picture as a bounded list of normalized boxes (`packages/contracts/src/picture-changes.ts`); main writes it under the bundle's `derived/` by asset ID and plans the camera again. No path crosses either way.
 
 ## Settings

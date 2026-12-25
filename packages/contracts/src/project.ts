@@ -4,7 +4,7 @@ import { autoZoomSettingsSchema, generatedZoomSchema } from './analysis';
 import { canvasStyleSchema } from './canvas';
 import { cursorSettingsSchema, effectSchema } from './effects';
 import { appErrorSchema } from './errors';
-import { frameRateSchema } from './geometry';
+import { frameRateSchema, pixelSizeSchema } from './geometry';
 import {
   assetIdSchema,
   clipIdSchema,
@@ -138,6 +138,8 @@ export const projectSnapshotSchema = z
             durationUs: durationUsSchema,
             /** A video asset with its own audio; always true for audio assets. */
             hasAudio: z.boolean(),
+            /** A video's picture size: the first clip's gives the canvas its shape. */
+            dimensions: pixelSizeSchema.exactOptional(),
             mediaUrl: z.string().regex(MEDIA_URL_PATTERN),
             /**
              * The pointer stream recorded with this media, for drawing the

@@ -38,7 +38,7 @@ import {
   type ProjectManifest,
 } from '@usee/project-format';
 
-import { fileSize, writeFileAtomic } from './file-operations';
+import { fileSize, shareFile, writeFileAtomic } from './file-operations';
 import { readImageFile } from './image-file';
 
 // Manifests are small; this only bounds a damaged or hostile file.
@@ -408,6 +408,42 @@ export function createProjectRepository(options: ProjectRepositoryOptions): Proj
           createdAtUs: asTimestampUs(Date.now() * 1_000),
           relativePath,
         };
+      });
+    },
+
+    importRecordings(requestedPath, requestedOther) {
+      return guard(async () => {
+        const projectPath = await resolveBundle(requestedPath);
+        const otherPath = await resolveBundle(requestedOther);
+        // Read as it is: an older one is migrated here, not in its own folder.
+        const read = readManifest(await readManifestText(otherPath));
+        if (!read.ok) {
+          throw readFailure(read.error);
+        }
+        const { project } = read.value.manifest;
+        if (project.timeline.tracks.every((track) => track.clips.length === 0)) {
+          throw new RepositoryError('project', 'project.nothing-to-add');
+        }
+        for (const asset of project.assets) {
+          if (asset.kind === 'image') {
+            continue; // the other project's background stays there
+          }
+          const source = await resolveManagedFile(otherPath, asset.relativePath);
+          const target = bundlePath(projectPath, asset.relativePath);
+          await shareFile(source, target);
+          // Another file has that place, which no two recordings of usee's share.
+          if ((await fileSize(target)) !== (await fileSize(source))) {
+            throw new RepositoryError('project', 'project.manifest-invalid');
+          }
+          // What was read from it comes too, where there is any: the waveform is made only once.
+          for (const derived of [waveformPath(asset.id), pictureChangesPath(asset.id)]) {
+            const made = await resolveManagedFile(otherPath, derived).catch(() => undefined);
+            if (made !== undefined) {
+              await shareFile(made, bundlePath(projectPath, derived));
+            }
+          }
+        }
+        return project;
       });
     },
 

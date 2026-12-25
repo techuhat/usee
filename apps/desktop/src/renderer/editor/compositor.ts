@@ -504,7 +504,7 @@ export function drawFrame(
   context.restore();
 }
 
-/** The output canvas's pixel size for a source: the source's height, the output's shape. */
+/** The output canvas's pixel size for the source shown first: its height, the output's shape. */
 export function outputCanvasSize(style: CanvasStyle, sourceSize: PixelSize): PixelSize {
   const aspect = outputAspect(style, sourceSize.width / sourceSize.height);
   return { width: Math.max(1, Math.round(sourceSize.height * aspect)), height: sourceSize.height };
@@ -521,7 +521,10 @@ function pictureRectOf(
   W: number,
   H: number,
 ): PictureRect {
-  const layout = pictureLayout(style, sourceAspect);
+  // Another recording may have given the canvas its shape (ADR-022): then `W` is
+  // further from this one's than rounding both to even pixels can bring it.
+  const own = outputAspect(style, sourceAspect);
+  const layout = pictureLayout(style, sourceAspect, Math.abs(W - own * H) <= 1 + own ? own : W / H);
   const gap = (pixels: number) => (pixels < 1 ? 0 : pixels);
   const x = gap(layout.x * W);
   const y = gap(layout.y * H);
