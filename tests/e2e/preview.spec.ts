@@ -10,7 +10,8 @@ import { recordSynthetic } from './record';
 
 test.skip(!existsSync(hostExecutable), 'The native recorder host has not been built.');
 
-const FRAME_US = 1_000_000 / 60;
+/** Recorded at 30 pictures a second, which a computer without a hardware encoder does too (ADR-020). */
+const FRAME_US = 1_000_000 / 30;
 
 const zoomAt = (pose: object) =>
   effectSchema.parse({
@@ -83,6 +84,7 @@ test('draws the cursor, clicks, zoom and blur into the preview, paused and playi
   const launched = await launchDesktopApp();
   try {
     const page = await launched.app.firstWindow();
+    await page.getByRole('radio', { name: '30 fps', exact: true }).click();
     await recordSynthetic(page, { seconds: 4.5, withTone: false });
     const clipId = await page.evaluate(() =>
       (window as unknown as { desktop: DesktopBridge }).desktop
@@ -103,8 +105,8 @@ test('draws the cursor, clicks, zoom and blur into the preview, paused and playi
     await expect(page.getByTestId('auto-zoom-bar')).toHaveCount(1);
     let frame = 0;
     for (const [name, target] of [
-      ['auto-zoom-second-click', 78], // 1.30 s: lower left, the arrow
-      ['auto-zoom-third-click', 138], // 2.30 s: upper left, the hand cursor
+      ['auto-zoom-second-click', 39], // 1.30 s: lower left, the arrow
+      ['auto-zoom-third-click', 69], // 2.30 s: upper left, the hand cursor
     ] as const) {
       await stepTo(page, frame, target);
       frame = target;
@@ -116,8 +118,8 @@ test('draws the cursor, clicks, zoom and blur into the preview, paused and playi
     await page.getByLabel('Zoom in on clicks').uncheck();
     await expect(page.getByTestId('auto-zoom-bar')).toHaveCount(0);
     await page.getByRole('heading', { level: 2 }).click();
-    await stepTo(page, frame, 39); // 0.65 s
-    frame = 39;
+    await stepTo(page, frame, 20); // 0.67 s
+    frame = 20;
     const cursor = { visible: true, size: 1.5, smoothing: 0.5 } as const;
     for (const clickEffect of ['pulse', 'ring', 'bounce'] as const) {
       await edit(page, { type: 'set-cursor', settings: { ...cursor, clickEffect } });
@@ -130,11 +132,11 @@ test('draws the cursor, clicks, zoom and blur into the preview, paused and playi
     await edit(page, { type: 'add-effect', clipId, effect: blur });
     await page.getByRole('heading', { level: 2 }).click();
     const moments: readonly (readonly [string, number])[] = [
-      ['cursor-and-blur', 24], // 0.40 s: the arrow, the blur at its first keyframe
-      ['click-ripple', 39], // 0.65 s: a ripple a third of the way through
-      ['zooming-in', 78], // 1.30 s: most of the way into the zoom
-      ['zoomed-click', 99], // 1.65 s: a ripple and the moving blur under the zoom
-      ['zoomed-hand-cursor', 129], // 2.15 s: the hand cursor under the zoom
+      ['cursor-and-blur', 12], // 0.40 s: the arrow, the blur at its first keyframe
+      ['click-ripple', 20], // 0.67 s: a ripple a third of the way through
+      ['zooming-in', 39], // 1.30 s: most of the way into the zoom
+      ['zoomed-click', 50], // 1.67 s: a ripple and the moving blur under the zoom
+      ['zoomed-hand-cursor', 65], // 2.17 s: the hand cursor under the zoom
     ];
     for (const [name, target] of moments) {
       await stepTo(page, frame, target);
@@ -155,8 +157,8 @@ test('draws the cursor, clicks, zoom and blur into the preview, paused and playi
       },
     });
     await edit(page, { type: 'update-effect', clipId, effect: turnedZoom });
-    await stepTo(page, frame, 141); // 2.35 s: the hand cursor, between clicks
-    frame = 141;
+    await stepTo(page, frame, 71); // 2.37 s: the hand cursor, between clicks
+    frame = 71;
     await expect(canvas).toHaveScreenshot('zoom-turned-in-3d.png', golden);
 
     // Playing, the cursor moves on at every refresh, over the picture of its

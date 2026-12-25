@@ -13,7 +13,8 @@ import { recordSynthetic } from './record';
 
 test.skip(!existsSync(hostExecutable), 'The native recorder host has not been built.');
 
-const FRAME_US = 1_000_000 / 60;
+/** Recorded at 30 pictures a second, which a computer without a hardware encoder does too (ADR-020). */
+const FRAME_US = 1_000_000 / 30;
 
 /** A light canvas, so the turned card's edges and shadow show against it in the goldens. */
 const LIGHT_CANVAS = {
@@ -123,6 +124,7 @@ test('moves the camera in 3D: the generated camera turns, and a zoom takes prese
   const launched = await launchDesktopApp();
   try {
     const page = await launched.app.firstWindow();
+    await page.getByRole('radio', { name: '30 fps', exact: true }).click();
     const bundle = await recordSynthetic(page, { seconds: 4, withTone: false });
     await page.getByRole('heading', { level: 2 }).click();
     const canvas = page.getByTestId('preview-canvas');
@@ -134,7 +136,7 @@ test('moves the camera in 3D: the generated camera turns, and a zoom takes prese
     await page.getByLabel('Turn toward each action').check();
     await expect.poll(async () => (await shown(page)).autoZoom.turn3d).toBe(0.6);
     await page.getByRole('heading', { level: 2 }).click();
-    await goTo(page, 78); // 1.30 s: held on the second click, leaning toward it
+    await goTo(page, 39); // 1.30 s: held on the second click, leaning toward it
     await expect(canvas).toHaveScreenshot('generated-3d-second-click.png', golden);
 
     // The clip's own zoom, over the generated camera turned off.
@@ -186,7 +188,7 @@ test('moves the camera in 3D: the generated camera turns, and a zoom takes prese
     // Mid-orbit, the picture floats over the canvas as a turned card.
     await page.keyboard.press('Escape');
     await page.getByRole('heading', { level: 2 }).click();
-    await goTo(page, 81); // 1.35 s: swinging from the left toward the middle
+    await goTo(page, 41); // 1.37 s: swinging from the left toward the middle
     await expect(canvas).toHaveScreenshot('orbit-mid-move.png', golden);
 
     // Pulled out, the whole picture shows smaller than its place, turned.
@@ -197,7 +199,7 @@ test('moves the camera in 3D: the generated camera turns, and a zoom takes prese
       .toBeLessThan(1);
     await page.keyboard.press('Escape');
     await page.getByRole('heading', { level: 2 }).click();
-    await goTo(page, 171); // 2.85 s: all but there, mid-step of the pattern
+    await goTo(page, 86); // 2.87 s: all but there, mid-step of the pattern
     await expect(canvas).toHaveScreenshot('pull-out-over-canvas.png', golden);
 
     // What stands is in the saved manifest.
