@@ -58,9 +58,12 @@ usee is free software under the MIT License. Its source code, issues and roadmap
 
 ### What's new in this version
 
-Blank on the first submission, as Partner Center asks. From the next one on, the changes in that version's CHANGELOG section, in plain words. The Store goes from 0.1.2 to 0.1.5, so this has the changes of 0.1.3 and 0.1.4 as well. For 0.1.5:
+Blank on the first submission, as Partner Center asks. From the next one on, the changes in that version's CHANGELOG section, in plain words. The Store goes from 0.1.2 to 0.1.6, so this has the changes of 0.1.3, 0.1.4 and 0.1.5 as well. For 0.1.6:
 
 ```text
+• All your screens in one wide video, when you have more than one.
+• Add recording puts another recording after the end, as it was edited.
+• Lighter on the computer while it records, most of all on Windows 11 24H2 and later.
 • A Delete button beside each recording. It asks once, then moves the recording to the Recycle Bin.
 • A new look in plain greys, light or dark as your Windows is, with more room for your video.
 • Recordings like the real screen: up to 4K where your graphics card keeps up, every picture the screen showed, clean black text, and a cursor that is where it was.

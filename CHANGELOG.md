@@ -4,6 +4,10 @@ Notable changes to usee are listed here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-25
+
+[@BrannonKing](https://github.com/BrannonKing) opened four issues in one hour, and with this release all four are built. The issue list is now so quiet that you can hear the laptop's fan, which has less to do while you record, too.
+
 ### Added
 
 - A recording can go after another. "Add recording", beside Export, lists the others and puts the one you choose after the end, with its cuts, zooms and blurs, as one step to undo. A recording of another shape is fitted in whole, over the same background. It takes a moment however long the recording is, and no space on the disk, as both projects share the file. [@BrannonKing](https://github.com/BrannonKing) asked for this ([#11](https://github.com/techuhat/usee/issues/11)).
@@ -127,7 +131,8 @@ The first release: usee's first installer, built from the public source by GitHu
 - A welcome tour on the first start, a short intro as the window opens, and an icon drawn for every size Windows shows.
 - A per-user Windows installer, not signed yet.
 
-[Unreleased]: https://github.com/techuhat/usee/compare/v0.1.5...HEAD
+[Unreleased]: https://github.com/techuhat/usee/compare/v0.1.6...HEAD
+[0.1.6]: https://github.com/techuhat/usee/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/techuhat/usee/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/techuhat/usee/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/techuhat/usee/compare/v0.1.2...v0.1.3
