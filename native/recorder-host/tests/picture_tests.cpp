@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "capture/all_displays.h"
 #include "capture/d3d_context.h"
 #include "capture/standing_picture.h"
 #include "encode/output_size.h"
@@ -348,6 +349,58 @@ Bitmap changed(Bitmap bitmap, const Bitmap& other, const std::vector<FrameRegion
 
 bool same(const Planes& a, const Planes& b) { return a.luma == b.luma && a.chroma == b.chroma; }
 
+// What a display shows that has this place in `desktop`, black where that ends.
+Bitmap shown_at(const Bitmap& desktop, const FrameRegion& place) {
+  Bitmap shown(place.width, place.height);
+  for (unsigned y = 0; y < place.height && place.y + y < desktop.height; ++y) {
+    for (unsigned x = 0; x < place.width && place.x + x < desktop.width; ++x) {
+      shown.at(x, y) = desktop.nearest(place.x + x, place.y + y);
+    }
+  }
+  return shown;
+}
+
+// A display whose pictures the test hands over.
+struct GivenDisplay final : FrameSource {
+  explicit GivenDisplay(PictureCallback on_picture) : give(std::move(on_picture)) {}
+  FrameSize size() const override { return {}; }
+  void start() override { ++started; }
+  void refresh() noexcept override { ++refreshed; }
+  void stop() noexcept override { ++stopped; }
+
+  PictureCallback give;
+  int started = 0;
+  int refreshed = 0;
+  int stopped = 0;
+};
+
+// Two of them, the left one lower, smaller and at negative coordinates: a
+// desktop of 96 x 48 pixels, black above and below that display.
+struct Desk {
+  explicit Desk(const D3DContext& d3d)
+      : all(d3d, {display({-40, 7, 0, 39}), display({0, 0, 56, 48})},
+            [this](const DisplayInfo& info, PictureCallback on_picture) {
+              auto source = std::make_unique<GivenDisplay>(std::move(on_picture));
+              (info.bounds.left < 0 ? left : right) = source.get();
+              return source;
+            },
+            [this](const CapturedPicture& picture) { given.push_back(picture); }) {}
+
+  static DisplayInfo display(const RECT& bounds) {
+    DisplayInfo info;
+    info.bounds = bounds;
+    return info;
+  }
+
+  static constexpr FrameRegion kLeft{0, 7, 40, 32};
+  static constexpr FrameRegion kRight{40, 0, 56, 48};
+
+  GivenDisplay* left = nullptr;
+  GivenDisplay* right = nullptr;
+  std::vector<CapturedPicture> given;
+  AllDisplays all;
+};
+
 }  // namespace
 
 TEST(converter_draws_what_changed_as_if_it_drew_all_of_it) {
@@ -479,6 +532,115 @@ TEST(a_standing_picture_holds_a_texture_of_the_source_only_while_that_is_all_of_
   CHECK(update(picture_in_parts(d3d, screen, {{5, 5, 1, 1}})) == own && held() == 0);
 }
 
+TEST(a_standing_picture_puts_the_picture_of_a_display_in_its_place) {
+  const FrameRegion place{50, 6, 40, 36};
+  for (const D3DContext& d3d : every_adapter()) {
+    for (const FrameRegion& kept : {FrameRegion{0, 0, 96, 48}, FrameRegion{11, 9, 64, 32}}) {
+      StandingPicture standing(d3d, kept);
+      Bitmap desktop = noise(96, 48);
+      CapturedPicture first = picture_of(d3d, desktop);
+      first.time_hns = 50;
+      CHECK(standing.update(first));
+      const auto shows = [&](const Bitmap& wanted) {
+        const FrameSize size{kept.width, kept.height};
+        return same(converted(d3d, *standing.picture(), kept, size),
+                    converted(d3d, picture_of(d3d, wanted), kept, size));
+      };
+      standing.take_changes();
+      // All that the display shows, which is a part of the desktop.
+      const Bitmap all = noise(96, 48, 300);
+      CapturedPicture picture = picture_of(d3d, shown_at(all, place));
+      picture.place = {place.x, place.y};
+      picture.time_hns = 60;
+      desktop = changed(desktop, all, {place});
+      CHECK(standing.update(picture) && shows(desktop));
+      CHECK(standing.picture()->time_hns == 60 && !standing.picture()->place);
+      CHECK(standing.take_changes().size() == 1);
+      // Two parts of it. The other display may have shown its picture later than this one.
+      const Bitmap parts = noise(96, 48, 301);
+      picture = picture_in_parts(d3d, shown_at(parts, place), {{0, 3, 12, 9}, {20, 30, 20, 6}});
+      picture.place = {place.x, place.y};
+      picture.time_hns = 55;
+      desktop = changed(desktop, parts, {{50, 9, 12, 9}, {70, 36, 20, 6}});
+      CHECK(standing.update(picture) && shows(desktop));
+      CHECK(standing.picture()->time_hns == 60);
+      // A display's own texture never stands for the whole, nor is the first one written into.
+      CHECK(standing.picture()->texture != picture.texture && standing.picture()->texture != first.texture);
+    }
+  }
+}
+
+TEST(all_displays_make_one_picture_each_where_windows_has_it) {
+  for (const D3DContext& d3d : every_adapter()) {
+    Desk desk(d3d);
+    CHECK((desk.all.size() == FrameSize{96, 48}));
+    desk.all.start();
+    desk.all.refresh();
+    for (const GivenDisplay* display : {desk.left, desk.right}) {
+      CHECK(display->started == 1 && display->refreshed == 1);
+    }
+
+    // No picture until each display has given one, however often the other has.
+    Bitmap desktop = noise(96, 48);
+    desk.right->give(picture_of(d3d, noise(56, 48, 400)));
+    desk.right->give(picture_of(d3d, shown_at(desktop, Desk::kRight)));
+    CHECK(desk.given.empty());
+    desk.left->give(picture_of(d3d, shown_at(desktop, Desk::kLeft)));
+    CHECK(desk.given.size() == 1 && !desk.given[0].changed && !desk.given[0].place);
+    CHECK((desk.given[0].content == FrameSize{96, 48}));
+    desktop = changed(desktop, Bitmap(96, 48), {{0, 0, 40, 7}, {0, 39, 40, 9}});
+    const FrameRegion whole{0, 0, 96, 48};
+    CHECK(same(converted(d3d, desk.given[0], whole, {96, 48}), converted(d3d, desktop)));
+
+    // From then on, what each display shows goes where it is.
+    StandingPicture standing(d3d, whole);
+    standing.update(desk.given[0]);
+    const Bitmap next = noise(96, 48, 401);
+    desk.left->give(picture_in_parts(d3d, shown_at(next, Desk::kLeft), {{5, 6, 7, 8}}));
+    desk.right->give(picture_of(d3d, shown_at(next, Desk::kRight)));
+    CHECK(desk.given.size() == 3);
+    standing.update(desk.given[1]);
+    standing.update(desk.given[2]);
+    desktop = changed(desktop, next, {{5, 13, 7, 8}, Desk::kRight});
+    CHECK(same(converted(d3d, *standing.picture(), whole, {96, 48}), converted(d3d, desktop)));
+    desk.all.stop();
+    CHECK(desk.left->stopped == 1 && desk.right->stopped == 1);
+  }
+}
+
+TEST(a_display_given_another_resolution_keeps_its_place_among_all_displays) {
+  const D3DContext d3d = create_d3d_context();
+  Desk desk(d3d);
+  Bitmap desktop = noise(96, 48);
+  StandingPicture standing(d3d, {0, 0, 96, 48});
+  desk.left->give(picture_of(d3d, shown_at(desktop, Desk::kLeft)));
+  desk.right->give(picture_of(d3d, shown_at(desktop, Desk::kRight)));
+  desktop = changed(desktop, Bitmap(96, 48), {{0, 0, 40, 7}, {0, 39, 40, 9}});
+  const auto shows = [&](const Bitmap& wanted) {
+    while (!desk.given.empty()) {
+      standing.update(desk.given.front());
+      desk.given.erase(desk.given.begin());
+    }
+    return same(converted(d3d, *standing.picture(), {0, 0, 96, 48}, {96, 48}), converted(d3d, wanted));
+  };
+  CHECK(shows(desktop));
+  // Smaller: black around what it still shows, and a part of that is still a part.
+  Bitmap next = noise(96, 48, 500);
+  desk.left->give(picture_of(d3d, shown_at(next, {0, 7, 24, 18})));
+  CHECK(desk.given.size() == 1);
+  desktop = changed(changed(desktop, Bitmap(96, 48), {Desk::kLeft}), next, {{0, 7, 24, 18}});
+  CHECK(shows(desktop));
+  next = noise(96, 48, 501);
+  desk.left->give(picture_in_parts(d3d, shown_at(next, {0, 7, 24, 18}), {{1, 2, 3, 4}}));
+  desktop = changed(desktop, next, {{1, 9, 3, 4}});
+  CHECK(shows(desktop));
+  // Larger: cut off where the other display begins.
+  next = noise(96, 48, 502);
+  desk.left->give(picture_of(d3d, shown_at(next, {0, 7, 60, 41})));
+  desktop = changed(desktop, next, {Desk::kLeft});
+  CHECK(shows(desktop));
+}
+
 TEST(output_size_fits_its_bounds_and_keeps_the_aspect_ratio) {
   const FrameSize bounds{1920, 1080};
   const auto check = [&](FrameSize source, FrameSize wanted) {
@@ -505,6 +667,21 @@ TEST(a_recording_is_as_large_as_its_source_or_the_next_smaller_size) {
   // A picture that stands has as many pixels as one that lies.
   check({2160, 3840}, {{{2160, 3840}, {1440, 2560}, {1080, 1920}}});
   check({1080, 1920}, {{{1080, 1920}, {1080, 1920}, {1080, 1920}}});
+}
+
+TEST(a_recording_much_wider_than_a_screen_has_as_many_pixels_as_one) {
+  const auto check = [](FrameSize source, std::array<FrameSize, 3> wanted) {
+    CHECK(recording_sizes(source) == wanted);
+  };
+  // Two displays of 1080p, two of 4K and three of 1080p side by side, and two of them on top of each other.
+  check({3840, 1080}, {{{3840, 1080}, {3620, 1018}, {2714, 764}}});
+  check({7680, 2160}, {{{3840, 1080}, {3620, 1018}, {2714, 764}}});
+  check({5760, 1080}, {{{3840, 720}, {3840, 720}, {3326, 624}}});
+  check({1080, 3840}, {{{1080, 3840}, {1018, 3620}, {764, 2714}}});
+  check({2241, 721}, {{{2240, 720}, {2240, 720}, {2240, 720}}});
+  // An ultrawide display is a screen like any other.
+  check({3440, 1440}, {{{3440, 1440}, {2560, 1070}, {1920, 802}}});
+  check({3840, 1600}, {{{3840, 1600}, {2560, 1066}, {1920, 800}}});
 }
 
 TEST(an_encoder_keeps_up_with_half_the_macroblocks_it_says) {

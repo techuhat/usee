@@ -64,7 +64,7 @@ std::vector<FrameRegion> without(const FrameRegion& whole, const std::vector<Fra
 }  // namespace
 
 bool StandingPicture::update(const CapturedPicture& picture) {
-  if (!picture.changed) {
+  if (!picture.changed && !picture.place) {
     standing_ = picture;
     changes_ = {kept_};
     return true;
@@ -72,13 +72,18 @@ bool StandingPicture::update(const CapturedPicture& picture) {
   if (!standing_) {
     return false;  // a part of a picture nobody has seen; a source begins with a whole one
   }
-  // What a picture has of the kept region: a window may have been made smaller.
+  // What a picture has of the kept region: a window may have been made smaller,
+  // and a display is only a part of all of them.
   const auto kept_of = [&](const CapturedPicture& of) {
-    return shared(kept_, {0, 0, of.content.width, of.content.height});
+    const FramePoint corner = of.place.value_or(FramePoint{});
+    return shared(kept_, {corner.x, corner.y, of.content.width, of.content.height});
   };
+  const FramePoint corner = picture.place.value_or(FramePoint{});
+  const FrameRegion all{0, 0, picture.content.width, picture.content.height};
   std::vector<FrameRegion> parts;
-  for (const FrameRegion& part : *picture.changed) {
-    if (const FrameRegion kept = shared(part, kept_of(picture)); kept.width > 0) {
+  for (const FrameRegion& part : picture.changed.value_or(std::vector{all})) {
+    const FrameRegion placed{part.x + corner.x, part.y + corner.y, part.width, part.height};
+    if (const FrameRegion kept = shared(placed, kept_of(picture)); kept.width > 0) {
       parts.push_back(kept);
     }
   }
@@ -90,8 +95,10 @@ bool StandingPicture::update(const CapturedPicture& picture) {
     own_ = create_frame_texture(device_.get(), right_of(kept_), bottom_of(kept_));
   }
   const auto copy = [&](const CapturedPicture& from, const std::vector<FrameRegion>& regions) {
+    const FramePoint its = from.place.value_or(FramePoint{});
     for (const FrameRegion& region : regions) {
-      const D3D11_BOX box{region.x, region.y, 0, right_of(region), bottom_of(region), 1};
+      const D3D11_BOX box{region.x - its.x, region.y - its.y, 0,
+                          right_of(region) - its.x, bottom_of(region) - its.y, 1};
       context_->CopySubresourceRegion(own_.get(), 0, region.x, region.y, 0, from.texture.get(), 0, &box);
     }
   };
@@ -105,7 +112,9 @@ bool StandingPicture::update(const CapturedPicture& picture) {
     // The source's textures go back to it, and it may be waiting for them.
     context_->Flush();
   }
-  standing_ = CapturedPicture{own_, picture.content, picture.time_hns};
+  // Displays do not take turns: one may give its picture after a later one of another's.
+  standing_ = CapturedPicture{own_, picture.place ? standing_->content : picture.content,
+                              std::max(standing_->time_hns, picture.time_hns)};
 
   changes_.insert(changes_.end(), parts.begin(), parts.end());
   if (changes_.size() > kMostParts) {

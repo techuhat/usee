@@ -39,6 +39,21 @@ TEST(stable_ids_are_opaque_and_deterministic) {
   CHECK(id.find('\\') == std::string::npos);
 }
 
+TEST(all_displays_are_the_rectangle_around_each) {
+  DisplayInfo beside;
+  beside.bounds = {-1080, -200, 0, 1720};
+  beside.refresh_rate_hz = 144;
+  DisplayInfo primary;
+  primary.bounds = {0, 0, 2560, 1440};
+  primary.is_primary = true;
+  primary.refresh_rate_hz = 60;
+  const DisplayInfo all = all_of({beside, primary}, "all-displays");
+  CHECK(all.id == "all-displays" && all.is_all && !all.is_primary);
+  CHECK(all.bounds.left == -1080 && all.bounds.top == -200);
+  CHECK(all.bounds.right == 2560 && all.bounds.bottom == 1720);
+  CHECK(all.refresh_rate_hz == 144);
+}
+
 TEST(launch_configuration_is_validated) {
   CHECK(is_valid_pipe_name(L"\\\\.\\pipe\\usee-recorder-0123456789abcdef0123456789abcdef"));
   CHECK(!is_valid_pipe_name(L"\\\\.\\pipe\\usee-recorder-0123"));

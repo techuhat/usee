@@ -5,6 +5,7 @@
 #include <thread>
 
 #include "capture/d3d_context.h"
+#include "capture/displays.h"
 #include "capture/frame_source.h"
 
 namespace usee::recorder_host {
@@ -19,11 +20,7 @@ namespace usee::recorder_host {
 // recording, so tests can compare frames (docs/testing.md).
 class SyntheticSource final : public FrameSource {
  public:
-  static constexpr unsigned kWidth = 1280;
-  static constexpr unsigned kHeight = 720;
-
-  SyntheticSource(const D3DContext& d3d, PictureCallback on_picture,
-                  FrameSize size = {kWidth, kHeight});
+  SyntheticSource(const D3DContext& d3d, PictureCallback on_picture, FrameSize size);
   ~SyntheticSource() override;
 
   FrameSize size() const override { return size_; }
@@ -50,5 +47,9 @@ class SyntheticSource final : public FrameSource {
   std::atomic<bool> running_{false};
   std::thread thread_;
 };
+
+// The displays there are for tests: the usual one, of 1280 x 720 pixels, and to
+// its right one of 960 x 600 whose bottom edge is level with it.
+std::vector<DisplayInfo> synthetic_displays();
 
 }  // namespace usee::recorder_host

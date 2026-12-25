@@ -50,4 +50,22 @@ std::vector<DisplayInfo> enumerate_displays() {
   return displays;
 }
 
+RECT bounds_of(const std::vector<DisplayInfo>& displays) {
+  RECT around = displays.front().bounds;
+  for (const DisplayInfo& display : displays) {
+    UnionRect(&around, &around, &display.bounds);
+  }
+  return around;
+}
+
+DisplayInfo all_of(const std::vector<DisplayInfo>& displays, std::string_view id) {
+  DisplayInfo all;
+  all.id = id;
+  all.name = "All displays";
+  all.bounds = bounds_of(displays);
+  all.is_all = true;
+  all.refresh_rate_hz = std::ranges::max(displays, {}, &DisplayInfo::refresh_rate_hz).refresh_rate_hz;
+  return all;
+}
+
 }  // namespace usee::recorder_host

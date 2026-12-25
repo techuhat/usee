@@ -6,6 +6,7 @@
 #include <mutex>
 #include <powerbase.h>
 
+#include "capture/synthetic_source.h"
 #include "pictures.h"
 #include "session/media_clock.h"
 #include "session/pause_clock.h"
@@ -258,6 +259,18 @@ void check_moments(const std::vector<GreyRecording::Moment>& shown,
   }
 }
 
+struct QuietObserver final : SessionObserver {
+  void on_segment_closed(const std::string&, const SegmentInfo&) override {}
+  void on_metrics(const std::string&, const SessionMetrics&) override {}
+  void on_stream_failed(const std::string&, StreamKind, const HostError&) override {}
+  void on_session_failed(const std::string&, const HostError&) override {}
+};
+
+std::string text_of(const std::filesystem::path& path) {
+  std::ifstream file(path);
+  return {std::istreambuf_iterator<char>(file), {}};
+}
+
 }  // namespace
 
 TEST(a_recording_shows_each_picture_from_its_own_moment) {
@@ -372,28 +385,61 @@ TEST(a_recorder_that_is_late_takes_no_more_than_its_frame_rate) {
 }
 
 TEST(without_an_encoder_in_the_graphics_card_a_recording_takes_at_most_30_pictures_a_second) {
-  struct : SessionObserver {
-    void on_segment_closed(const std::string&, const SegmentInfo&) override {}
-    void on_metrics(const std::string&, const SessionMetrics&) override {}
-    void on_stream_failed(const std::string&, StreamKind, const HostError&) override {}
-    void on_session_failed(const std::string&, const HostError&) override {}
-  } observer;
+  QuietObserver observer;
   for (const std::int64_t asked : {60, 30, 25}) {
     SessionOptions options;
     options.session_id = "session-of-the-processor";
     options.directory = test_file(L"processor");
     options.synthetic_source = true;
+    options.displays = {synthetic_displays().front()};
     options.fps_numerator = asked;
     {
       RecordingSession session(options, create_d3d_context(true), observer);
       session.start();
     }
     // The project takes its frame rate from the journal.
-    std::ifstream file(options.directory / L"journal.ndjson");
-    const std::string journal{std::istreambuf_iterator<char>(file), {}};
-    file.close();
+    const std::string journal = text_of(options.directory / L"journal.ndjson");
     std::filesystem::remove_all(options.directory);
     const auto rate = "\"frameRateNumerator\":" + std::to_string(std::min<std::int64_t>(asked, 30)) + ",";
     CHECK(journal.find(rate) != std::string::npos);
+  }
+}
+
+TEST(a_recording_of_all_displays_shows_each_in_its_place_from_the_first_picture_on) {
+  QuietObserver observer;
+  for (const D3DContext& d3d : every_adapter()) {
+    SessionOptions options;
+    options.session_id = "session-of-all-displays";
+    options.directory = test_file(L"all-displays");
+    options.synthetic_source = true;
+    options.displays = synthetic_displays();
+    options.track_pointer = true;
+    {
+      RecordingSession session(options, d3d, observer);
+      CHECK((session.start().size == FrameSize{2240, 720}));
+      std::this_thread::sleep_for(std::chrono::milliseconds(700));
+      CHECK(!session.stop().failure);
+    }
+    const auto shown = decoded(options.directory / L"video-00000.mp4");
+    CHECK(shown.size() > 10);
+    for (const Shown& picture : shown) {
+      // 1280 x 720 pixels, and beside them 960 x 600 whose top is at 120. Each
+      // begins with a tile of its own pattern, and the ground comes after it.
+      constexpr int kTile = 68;
+      constexpr int kGround = 40;
+      constexpr int kBlack = 16;
+      const auto check = [&](unsigned x, unsigned y, int wanted) {
+        CHECK(std::abs(picture.planes.y(x, y) - wanted) <= 4);
+      };
+      check(40, 40, kTile);
+      check(120, 40, kGround);
+      check(1320, 60, kBlack);
+      check(1320, 160, kTile);
+      check(1400, 160, kGround);
+    }
+    const std::string pointer = text_of(options.directory / kPointerFileName);
+    std::filesystem::remove_all(options.directory);
+    CHECK(pointer.find("\"width\":2240") != std::string::npos);
+    CHECK(pointer.find("\"height\":720") != std::string::npos);
   }
 }

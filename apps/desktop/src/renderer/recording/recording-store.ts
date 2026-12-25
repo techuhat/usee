@@ -4,6 +4,7 @@ import type {
   AppError,
   CaptureSource,
   DesktopBridge,
+  HostDisplay,
   HostRegion,
   InterruptedRecording,
   RecordingSources,
@@ -70,18 +71,34 @@ export function captureSourceOf(selection: RecordingSelection): CaptureSource | 
   }
 }
 
-/** The selection with `patch` applied; an area is dropped with the display it belongs to. */
-function withDisplay(
-  selection: RecordingSelection,
-  patch: Partial<RecordingSelection>,
-): RecordingSelection {
-  const next = { ...selection, ...patch };
-  return next.displayId === selection.displayId ? next : { ...next, region: patch.region ?? null };
+/** The displays to choose from: an area lies on one of them, not on all together (ADR-021). */
+export function displaysFor(
+  sourceKind: CaptureSource['kind'],
+  displays: readonly HostDisplay[],
+): readonly HostDisplay[] {
+  return sourceKind === 'region' ? displays.filter(({ isAll }) => isAll !== true) : displays;
 }
 
 /** `id` while `items` still lists it. */
 function stillListed(items: readonly { readonly id: string }[], id: string | null): string | null {
   return items.some((item) => item.id === id) ? id : null;
+}
+
+/**
+ * The selection with `patch` applied, on a display that can be chosen for it,
+ * or else the primary one. An area is dropped with the display it belongs to.
+ */
+function withDisplay(
+  selection: RecordingSelection,
+  patch: Partial<RecordingSelection>,
+  listed: readonly HostDisplay[],
+): RecordingSelection {
+  const next = { ...selection, ...patch };
+  const displays = displaysFor(next.sourceKind, listed);
+  const preferred = displays.find((display) => display.isPrimary) ?? displays[0];
+  const displayId = stillListed(displays, next.displayId) ?? preferred?.id ?? null;
+  const region = displayId === selection.displayId ? next.region : (patch.region ?? null);
+  return { ...next, displayId, region };
 }
 
 /** The part of the bridge that recording uses. */
@@ -117,18 +134,18 @@ export function createRecordingStore(bridge: RecordingBridge): RecordingStore {
       if (sources === undefined) {
         return;
       }
-      const preferred =
-        sources.displays.find((display) => display.isPrimary) ?? sources.displays[0];
       set((state) => ({
         sources,
-        selection: withDisplay(state.selection, {
-          displayId:
-            stillListed(sources.displays, state.selection.displayId) ?? preferred?.id ?? null,
-          windowId:
-            stillListed(sources.windows, state.selection.windowId) ??
-            sources.windows[0]?.id ??
-            null,
-        }),
+        selection: withDisplay(
+          state.selection,
+          {
+            windowId:
+              stillListed(sources.windows, state.selection.windowId) ??
+              sources.windows[0]?.id ??
+              null,
+          },
+          sources.displays,
+        ),
       }));
     }
 
@@ -176,7 +193,9 @@ export function createRecordingStore(bridge: RecordingBridge): RecordingStore {
       },
 
       select(patch) {
-        set((state) => ({ selection: withDisplay(state.selection, patch) }));
+        set((state) => ({
+          selection: withDisplay(state.selection, patch, state.sources?.displays ?? []),
+        }));
       },
 
       refreshSources,

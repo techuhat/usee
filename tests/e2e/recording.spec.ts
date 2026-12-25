@@ -121,6 +121,67 @@ test('records one window at its size, and names it in the project by its ID alon
   }
 });
 
+test('records all screens as one wide picture, and has no area of them', async () => {
+  const launched = await launchDesktopApp();
+  try {
+    const page = await launched.app.firstWindow();
+    const bundle = await recordSynthetic(page, {
+      seconds: 2,
+      withTone: false,
+      source: 'all-displays',
+    });
+
+    const manifest = decodeManifest(await readFile(path.join(bundle, 'manifest.json'), 'utf8'));
+    if (!manifest.ok) throw new Error('The manifest did not decode.');
+    expect(manifest.value.project.recordingSessions[0]?.sources).toEqual([
+      {
+        kind: 'display',
+        displayId: 'synthetic-all',
+        bounds: { x: 0, y: 0, width: 2240, height: 720 },
+        coordinateSpace: 'capture',
+      },
+    ]);
+    expect(manifest.value.project.assets[0]).toMatchObject({
+      kind: 'video',
+      dimensions: { width: 2240, height: 720 },
+    });
+
+    // The one of 1280 × 720, then the one of 960 × 600: level at the bottom, and black above it.
+    await expect
+      .poll(() =>
+        page.getByTestId('preview-canvas').evaluate((canvas: HTMLCanvasElement) => {
+          const { width, height } = canvas;
+          const context = new OffscreenCanvas(width, height).getContext('2d');
+          context?.drawImage(canvas, 0, 0);
+          return [
+            [640, 60],
+            [1270, 700],
+            [1760, 60],
+            [1290, 700],
+            [1760, 180],
+          ].map(([x = 0, y = 0]) => {
+            const [left, top] = [(x / 2240) * width, (y / 720) * height];
+            const [red = 0, green = 0, blue = 0] =
+              context?.getImageData(Math.floor(left), Math.floor(top), 1, 1).data ?? [];
+            return red + green + blue < 24 ? 'black' : 'pattern';
+          });
+        }),
+      )
+      .toEqual(['pattern', 'pattern', 'black', 'pattern', 'pattern']);
+
+    // An area lies on one screen.
+    await page.getByRole('button', { name: 'Home' }).click();
+    const screen = page.getByLabel('Screen');
+    await expect(screen).toHaveValue('synthetic-all');
+    await page.getByRole('radio', { name: 'Area', exact: true }).click();
+    await expect(screen.locator('option[value="synthetic-0"]')).toHaveCount(1);
+    await expect(screen.locator('option[value="synthetic-all"]')).toHaveCount(0);
+    await expect(screen).not.toHaveValue('synthetic-all');
+  } finally {
+    await launched.close();
+  }
+});
+
 test('records an area drawn over a screen, cropped to it', async () => {
   const launched = await launchDesktopApp();
   try {

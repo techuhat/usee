@@ -4,7 +4,6 @@
 #include <optional>
 #include <thread>
 
-#include "capture/frame_source.h"
 #include "input/pointer_events.h"
 
 namespace usee::recorder_host {
@@ -42,8 +41,8 @@ class PointerPollState {
   bool fresh_ = true;
 };
 
-// Follows the real pointer over one display or one window: position and
-// cursor shape polled at 120 Hz, buttons from raw mouse input on a
+// Follows the real pointer over a part of the desktop or one window: position
+// and cursor shape polled at 120 Hz, buttons from raw mouse input on a
 // message-only window, so they arrive even while another application has
 // focus. Only the mouse is registered; keyboard input is never read. On a
 // window of `own_process`, usee itself, that Windows leaves out of captures,
@@ -52,9 +51,9 @@ class PointerPollState {
 // picture (ADR-014).
 class DisplayPointerTracker final : public PointerSource {
  public:
-  // Normalized to `region` of the display, in its pixels, when one is given (ADR-009).
-  DisplayPointerTracker(HMONITOR monitor, PointerEventCallback on_event,
-                        std::optional<FrameRegion> region = std::nullopt, DWORD own_process = 0);
+  // Normalized to `area`: a display, a region of one (ADR-009) or all of them
+  // (ADR-021). The host is per-monitor DPI aware, so it is in the displays' pixels.
+  DisplayPointerTracker(const RECT& area, PointerEventCallback on_event, DWORD own_process = 0);
   // Normalized to the window's frame as it is at each poll: the window may move.
   DisplayPointerTracker(HWND window, PointerEventCallback on_event, DWORD own_process = 0);
   ~DisplayPointerTracker() override;

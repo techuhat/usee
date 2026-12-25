@@ -4,12 +4,12 @@ import { createAppError, type AppError } from './errors';
 import type { CorrelationId } from './ids';
 
 /**
- * Electron main ↔ native recorder host protocol, version 1.5
+ * Electron main ↔ native recorder host protocol, version 1.6
  * (docs/recorder-host-protocol.md). Frames are a 4-byte little-endian length
  * followed by UTF-8 JSON. These schemas are the canonical definition; the C++
  * host is checked against them by the host integration tests.
  */
-export const RECORDER_PROTOCOL_VERSION = Object.freeze({ major: 1, minor: 5 });
+export const RECORDER_PROTOCOL_VERSION = Object.freeze({ major: 1, minor: 6 });
 export const RECORDER_MAX_FRAME_BYTES = 64 * 1024;
 
 const opaqueId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/);
@@ -38,6 +38,8 @@ export const hostDisplaySchema = z
     width: z.number().int().positive(),
     height: z.number().int().positive(),
     isPrimary: z.boolean(),
+    /** Since 1.6: all the displays together, as one wide picture (ADR-021); it has no areas. */
+    isAll: z.boolean().optional(),
     refreshRateHz: count,
   })
   .readonly();

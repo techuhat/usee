@@ -10,7 +10,12 @@ import {
 } from '@usee/contracts';
 
 import { formatDuration, formatMoment } from './format';
-import { captureSourceOf, createRecordingStore, type RecordingBridge } from './recording-store';
+import {
+  captureSourceOf,
+  createRecordingStore,
+  displaysFor,
+  type RecordingBridge,
+} from './recording-store';
 
 const display = (id: string, isPrimary: boolean) => ({
   id,
@@ -148,6 +153,37 @@ describe('recording store', () => {
     expect(store.getState().selection.region).toEqual(AREA);
     store.getState().select({ displayId: 'display-2' });
     expect(store.getState().selection.region).toBeNull();
+  });
+
+  it('takes an area from one display, never from all of them together', async () => {
+    const all = { ...display('all-displays', false), width: 3840, isAll: true };
+    const { bridge } = fakeBridge();
+    bridge.listRecordingSources.mockResolvedValue(
+      ok({
+        displays: [display('display-2', false), display('display-1', true), all],
+        windows: [],
+        audioInputs: [],
+      }),
+    );
+    const store = createRecordingStore(bridge);
+    store.getState().initialize();
+    await flush();
+    const { displays } = store.getState().sources!;
+    expect(displaysFor('display', displays)).toContain(all);
+    expect(displaysFor('region', displays)).not.toContain(all);
+
+    store.getState().select({ displayId: 'all-displays' });
+    expect(captureSourceOf(store.getState().selection)).toEqual({
+      kind: 'display',
+      displayId: 'all-displays',
+    });
+    await store.getState().refreshSources();
+    expect(store.getState().selection.displayId).toBe('all-displays');
+
+    store.getState().select({ sourceKind: 'region' });
+    expect(store.getState().selection.displayId).toBe('display-1');
+    await store.getState().refreshSources();
+    expect(store.getState().selection.displayId).toBe('display-1');
   });
 
   it('cannot start a window recording while no window is open', async () => {

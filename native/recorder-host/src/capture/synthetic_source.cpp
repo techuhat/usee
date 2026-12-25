@@ -7,6 +7,17 @@
 
 namespace usee::recorder_host {
 
+std::vector<DisplayInfo> synthetic_displays() {
+  std::vector<DisplayInfo> displays(2);
+  displays[0].id = "synthetic-0";
+  displays[0].name = "Synthetic test pattern";
+  displays[0].bounds = {0, 0, 1280, 720};
+  displays[0].refresh_rate_hz = 60;
+  displays[1].bounds = {1280, 120, 1280 + 960, 720};
+  displays[1].refresh_rate_hz = 60;
+  return displays;
+}
+
 SyntheticSource::SyntheticSource(const D3DContext& d3d, PictureCallback on_picture, FrameSize size)
     : device_(d3d.device), on_picture_(std::move(on_picture)), size_(size) {
   context_ = d3d.context.as<ID3D11DeviceContext1>();

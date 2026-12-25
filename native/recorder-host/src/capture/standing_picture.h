@@ -12,7 +12,8 @@ namespace usee::recorder_host {
 // more than what changed (ADR-020). A whole picture stands in the texture it
 // came in. The first part after it moves it into a texture of the host's own,
 // where the parts are put: Windows takes no notice of what is written into its
-// textures, and reports no error. Only the kept region is looked after.
+// textures, and reports no error. The picture of one display among several goes
+// to where that display is (ADR-021). Only the kept region is looked after.
 class StandingPicture {
  public:
   StandingPicture(const D3DContext& d3d, FrameRegion kept)

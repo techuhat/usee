@@ -60,7 +60,7 @@ Queued → Preparing → Rendering → Validating → Publishing → Succeeded
 
 Probe device/driver/capability at runtime. The initial preset vocabulary includes container, codec family, pixel format, resolution, frame rate, bitrate/quality mode, audio settings, and hardware preference—not raw encoder flags. Planned presets include 1080p/1440p/4K, 30/60 FPS, H.264/H.265, and WebM. Availability is capability- and licensing-dependent.
 
-An export keeps one quality throughout, whatever its preset, so that it looks like its preview while the camera moves too; its size follows from what is in it (ADR-019). The preset's bitrate is only for an encoder that knows no quality.
+An export keeps one quality throughout, whatever its preset, so that it looks like its preview while the camera moves too; its size follows from what is in it (ADR-019). A preset's dimensions are the frame the canvas is fitted into; a canvas wider than 12:5, such as that of two displays side by side, gets as many pixels as the preset has instead, and is at most 3840 wide (ADR-021). The preset's bitrate is only for an encoder that knows no quality.
 
 GPU acceleration is opportunistic and observable. A driver/encoder fault falls back to a safe supported path and records why. Export is background work with limited concurrency; it never blocks Electron's main or renderer thread.
 

@@ -34,8 +34,9 @@ export async function chooseSyntheticArea(
  * test tone, and with `systemAudio` the synthetic system tone, ADR-013)
  * through the recording panel, then waits for the editor that
  * opens on the saved project. Returns the project bundle's path. `source`
- * picks the synthetic display (the default) or the synthetic window, or
- * keeps what the record card already has (`chosen`).
+ * picks the synthetic display (the default), the two synthetic displays
+ * together (`all-displays`) or the synthetic window, or keeps what the record
+ * card already has (`chosen`).
  */
 export async function recordSynthetic(
   page: Page,
@@ -48,7 +49,7 @@ export async function recordSynthetic(
     readonly seconds: number;
     readonly withTone: boolean;
     readonly systemAudio?: boolean;
-    readonly source?: 'display' | 'window' | 'chosen';
+    readonly source?: 'display' | 'all-displays' | 'window' | 'chosen';
   },
 ): Promise<string> {
   // Windows scans a host that has just been built as it first starts.
@@ -58,10 +59,11 @@ export async function recordSynthetic(
     const picker = page.getByLabel('Window', { exact: true });
     await expect(picker.locator('option[value="window-synthetic"]')).toHaveCount(1, firstStart);
     await picker.selectOption('window-synthetic');
-  } else if (source === 'display') {
+  } else if (source !== 'chosen') {
+    const display = source === 'display' ? 'synthetic-0' : 'synthetic-all';
     const screen = page.getByLabel('Screen');
-    await expect(screen.locator('option[value="synthetic-0"]')).toHaveCount(1, firstStart);
-    await screen.selectOption('synthetic-0');
+    await expect(screen.locator(`option[value="${display}"]`)).toHaveCount(1, firstStart);
+    await screen.selectOption(display);
   }
   if (withTone) {
     await page.getByLabel('Microphone').selectOption('synthetic-audio');

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_CANVAS_STYLE } from './canvas';
-import { exportDimensions, EXPORT_PRESETS } from './export';
+import { exportDimensions, EXPORT_PRESETS, type ExportPresetId } from './export';
 
 describe('exportDimensions', () => {
   const preset = EXPORT_PRESETS['mp4-h264-1080p30'];
@@ -21,6 +21,21 @@ describe('exportDimensions', () => {
     expect(exportDimensions(preset, { ...DEFAULT_CANVAS_STYLE, aspect: '1:1' }, 16 / 9)).toEqual({
       width: 1080,
       height: 1080,
+    });
+  });
+
+  it('gives a picture wider than any screen as many pixels as the preset has', () => {
+    const twoScreens = (id: ExportPresetId) =>
+      exportDimensions(EXPORT_PRESETS[id], DEFAULT_CANVAS_STYLE, 3840 / 1080);
+    expect(twoScreens('mp4-h264-1080p30')).toEqual({ width: 2716, height: 764 });
+    expect(twoScreens('mp4-h264-1440p30')).toEqual({ width: 3620, height: 1018 });
+    // No wider than 4K, which is as much as graphics cards are sure to take.
+    expect(twoScreens('mp4-h264-4k30')).toEqual({ width: 3840, height: 1080 });
+
+    // One wide screen still fits inside the preset.
+    expect(exportDimensions(preset, DEFAULT_CANVAS_STYLE, 21 / 9)).toEqual({
+      width: 1920,
+      height: 822,
     });
   });
 

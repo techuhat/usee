@@ -4,6 +4,7 @@
 
 #include "audio/synthetic_audio_source.h"
 #include "audio/wasapi_capture.h"
+#include "capture/all_displays.h"
 #include "capture/display_capture.h"
 #include "capture/synthetic_source.h"
 #include "encode/output_size.h"
@@ -114,12 +115,19 @@ SessionStartInfo RecordingSession::start() {
         options_.include_cursor,
         PictureSchedule::least_gap_hns(
             frame_time_hns(1, options_.fps_numerator, options_.fps_denominator))};
-    if (options_.synthetic_source) {
-      source_ = std::make_unique<SyntheticSource>(d3d_, on_picture, options_.synthetic_size);
-    } else if (options_.window != nullptr) {
+    const auto open = [&](const DisplayInfo& display,
+                          PictureCallback on_its_picture) -> std::unique_ptr<FrameSource> {
+      if (options_.synthetic_source) {
+        return std::make_unique<SyntheticSource>(d3d_, on_its_picture, size_of(display.bounds));
+      }
+      return std::make_unique<DisplayCapture>(d3d_, display.monitor, capture, on_its_picture, on_lost);
+    };
+    if (options_.window != nullptr) {
       source_ = std::make_unique<DisplayCapture>(d3d_, options_.window, capture, on_picture, on_lost);
+    } else if (options_.displays.size() == 1) {
+      source_ = open(options_.displays.front(), on_picture);
     } else {
-      source_ = std::make_unique<DisplayCapture>(d3d_, options_.monitor, capture, on_picture, on_lost);
+      source_ = std::make_unique<AllDisplays>(d3d_, options_.displays, open, on_picture);
     }
 
     const FrameSize source_size = source_->size();
@@ -202,11 +210,15 @@ SessionStartInfo RecordingSession::start() {
       header.session_id = options_.session_id;
       header.display_width = capture_size.width;
       header.display_height = capture_size.height;
-      // A window is drawn, and its pointer shown, at the scale of the display it is on.
-      const HMONITOR monitor = options_.window != nullptr
-                                   ? MonitorFromWindow(options_.window, MONITOR_DEFAULTTONEAREST)
-                                   : options_.monitor;
-      header.dpi_scale = options_.synthetic_source ? 1.0 : monitor_scale(monitor);
+      if (!options_.synthetic_source) {
+        // A window is drawn, and its pointer shown, at the scale of the display it
+        // is on. Of several displays the primary one's scale stands for all.
+        const auto primary = std::ranges::find(options_.displays, true, &DisplayInfo::is_primary);
+        header.dpi_scale = monitor_scale(
+            options_.window != nullptr ? MonitorFromWindow(options_.window, MONITOR_DEFAULTTONEAREST)
+            : primary != options_.displays.end() ? primary->monitor
+                                                 : options_.displays.front().monitor);
+      }
       pointer_writer_ = std::make_unique<PointerStreamWriter>(
           options_.directory / kPointerFileName, header, epoch_hns_);
       PointerEventCallback on_event = [this](const PointerEvent& event) {
@@ -231,8 +243,15 @@ SessionStartInfo RecordingSession::start() {
         pointer_source_ = std::make_unique<DisplayPointerTracker>(options_.window, on_event,
                                                                   options_.own_process);
       } else {
-        pointer_source_ = std::make_unique<DisplayPointerTracker>(
-            options_.monitor, on_event, options_.region, options_.own_process);
+        RECT area = bounds_of(options_.displays);
+        if (options_.region) {
+          area.left += static_cast<LONG>(options_.region->x);
+          area.top += static_cast<LONG>(options_.region->y);
+          area.right = area.left + static_cast<LONG>(options_.region->width);
+          area.bottom = area.top + static_cast<LONG>(options_.region->height);
+        }
+        pointer_source_ =
+            std::make_unique<DisplayPointerTracker>(area, on_event, options_.own_process);
       }
     }
 

@@ -15,6 +15,7 @@ Status: **Done**; **Partial**; **Next**, buildable without an open decision; **L
 | Full screen                                                     | Done           | Phase 1                                                  |
 | One window                                                      | Done           | ADR-009                                                  |
 | An area drawn on the screen                                     | Done           | ADR-009                                                  |
+| All screens at once, in one wide video                          | Done           | ADR-021; asked for in #9                                 |
 | Microphone                                                      | Done           | Never remembered between recordings                      |
 | System audio                                                    | Done           | ADR-013; mixed with the microphone; switch is remembered |
 | Three-second countdown                                          | Done           |                                                          |
@@ -23,7 +24,6 @@ Status: **Done**; **Partial**; **Next**, buildable without an open decision; **L
 | Delete a recording                                              | Done           | Into the Recycle Bin; asked for in #10                   |
 | Start a recording from the tray                                 | Later          |                                                          |
 | Teleprompter                                                    | Later          |                                                          |
-| All screens at once                                             | Decision first | Asked for in #9; one video for each, or one wide one     |
 | Webcam                                                          | Decision first | Camera access, layouts                                   |
 | A phone or tablet over USB                                      | Decision first |                                                          |
 

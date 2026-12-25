@@ -6,7 +6,12 @@ import { Icon, Row, Segmented, Select, Switch, type Choice, type Option } from '
 import { messageFor } from '../messages';
 import { formatDuration, STOP_KEYS } from './format';
 import { POINTER_CHOICES, pointerChoiceOf, pointerSettings } from './pointer-choice';
-import { captureSourceOf, type RecordingSelection, type RecordingStore } from './recording-store';
+import {
+  captureSourceOf,
+  displaysFor,
+  type RecordingSelection,
+  type RecordingStore,
+} from './recording-store';
 import type { Countdown } from './use-countdown';
 
 const SOURCE_KINDS: readonly Choice<CaptureSource['kind']>[] = [
@@ -131,10 +136,12 @@ export function RecordingPanel({
             <Select
               label="Screen"
               value={selection.displayId ?? ''}
-              options={(sources?.displays ?? []).map(({ id, name, width, height }) => ({
-                value: id,
-                label: `${name}, ${width} × ${height}`,
-              }))}
+              options={displaysFor(selection.sourceKind, sources?.displays ?? []).map(
+                ({ id, name, width, height }) => ({
+                  value: id,
+                  label: `${name}, ${width} × ${height}`,
+                }),
+              )}
               disabled={locked || sources === undefined}
               onChange={(displayId) => select({ displayId })}
             />

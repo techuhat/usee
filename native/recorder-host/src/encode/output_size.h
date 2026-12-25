@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <utility>
 
@@ -25,15 +26,31 @@ inline FrameSize fit_within(FrameSize source, FrameSize bounds) {
   return {even(std::uint64_t{source.width} * bounds.height / source.height), even(bounds.height)};
 }
 
+// The size of `source`'s shape with as many pixels as `screen`, but no larger
+// than the source, and with no side over 3840, which every graphics card that
+// encodes H.264 at 4K takes.
+inline FrameSize with_the_pixels_of(FrameSize source, FrameSize screen) {
+  const double ratio = static_cast<double>(source.width) / source.height;
+  const double pixels = static_cast<double>(screen.width) * screen.height;
+  const double width = std::min({static_cast<double>(source.width), std::sqrt(pixels * ratio), 3840.0,
+                                 3840 * ratio});
+  const auto even = [](double side) { return std::max(2u, static_cast<unsigned>(std::lround(side)) & ~1u); };
+  return {even(width), even(width / ratio)};
+}
+
 // The sizes a recording of `source` can have, the largest first: its own up to
 // 4K, then what fits 1440p and 1080p, on their side for a picture that stands.
+// Little would be left in those of one wider than any screen, such as that of
+// two displays side by side: it gets as many pixels as they have (ADR-021).
 inline std::array<FrameSize, 3> recording_sizes(FrameSize source) {
+  const auto [shorter, longer] = std::minmax(source.width, source.height);
+  const bool wide = 5 * std::uint64_t{longer} > 12 * std::uint64_t{shorter};
   std::array<FrameSize, 3> sizes{{{3840, 2160}, {2560, 1440}, {1920, 1080}}};
   for (FrameSize& size : sizes) {
     if (source.height > source.width) {
       std::swap(size.width, size.height);
     }
-    size = fit_within(source, size);
+    size = wide ? with_the_pixels_of(source, size) : fit_within(source, size);
   }
   return sizes;
 }

@@ -241,6 +241,68 @@ describe.skipIf(!existsSync(hostPath))('recorder host with the synthetic source'
     expect(Math.min(...xs)).toBeLessThan(0);
   }, 60_000);
 
+  it('records all displays as one picture, and refuses a region of it', async () => {
+    const host = await launchRecorderHost({
+      executablePath: hostPath,
+      stagingRoot,
+      enableSyntheticSource: true,
+    });
+    // One synthetic display of 1280 x 720, and to its right one of 960 x 600.
+    const { displays } = await host.client.request('listDisplays', {});
+    expect(displays.find(({ id }) => id === 'synthetic-0')).not.toHaveProperty('isAll');
+    expect(displays.at(-1)).toEqual({
+      id: 'synthetic-all',
+      name: 'All displays',
+      x: 0,
+      y: 0,
+      width: 2240,
+      height: 720,
+      isPrimary: false,
+      isAll: true,
+      refreshRateHz: 60,
+    });
+
+    const session = {
+      frameRateNumerator: 30,
+      frameRateDenominator: 1,
+      includeCursor: false,
+      trackPointer: true,
+      segmentDurationMs: 2_000,
+      audioInputId: null,
+      displayId: 'synthetic-all',
+    } as const;
+    await expect(
+      host.client.request('startSession', {
+        ...session,
+        sessionId: 'all-region',
+        sourceKind: 'region',
+        region: { x: 0, y: 0, width: 640, height: 360 },
+      }),
+    ).rejects.toMatchObject({ hostError: { code: 'native.invalid-params' } });
+
+    const started = await host.client.request('startSession', { ...session, sessionId: 'all-1' });
+    expect(started.video).toMatchObject({ width: 2240, height: 720 });
+    await new Promise((resolve) => setTimeout(resolve, 2_500));
+    const summary = await host.client.request('stopSession', { sessionId: 'all-1' }, 30_000);
+    await host.shutdown();
+    expect(summary.failure).toBeNull();
+    expect(summary.framesEncoded).toBeGreaterThan(30);
+
+    const directory = path.join(stagingRoot, 'all-1');
+    const text = await readFile(path.join(directory, 'journal.ndjson'), 'utf8');
+    expect(journalRecordSchema.parse(JSON.parse(text.split('\n')[0] ?? ''))).toMatchObject({
+      record: 'session-started',
+      displayId: 'synthetic-all',
+      video: { width: 2240, height: 720 },
+    });
+    // The pointer is normalized to the whole of it.
+    const pointer = decodePointerStream(
+      await readFile(path.join(directory, 'pointer.ndjson'), 'utf8'),
+    );
+    if (!pointer.ok) throw new Error('The pointer stream did not decode.');
+    expect(pointer.value.stream.display).toEqual({ width: 2240, height: 720, dpiScale: 1 });
+  }, 60_000);
+
   it('records the synthetic tone and merges every segment into one recording', async () => {
     const hostWarnings: unknown[] = [];
     onTestFailed(() => console.error('recorder host warnings:', JSON.stringify(hostWarnings)));

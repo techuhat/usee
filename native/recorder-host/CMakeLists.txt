@@ -16,6 +16,7 @@ add_library(recorder_host_core STATIC
   src/audio/audio_mixer.cpp
   src/audio/synthetic_audio_source.cpp
   src/audio/wasapi_capture.cpp
+  src/capture/all_displays.cpp
   src/capture/d3d_context.cpp
   src/capture/display_capture.cpp
   src/capture/displays.cpp

@@ -19,10 +19,14 @@ namespace usee::recorder_host {
 
 namespace {
 
-constexpr std::string_view kSyntheticDisplayId = "synthetic-0";
+// Every display as one picture (ADR-021), and the same of the synthetic ones (tests only).
+constexpr std::string_view kAllDisplaysId = "all-displays";
+constexpr std::string_view kAllSyntheticDisplaysId = "synthetic-all";
+// The largest texture there is. Displays that span more are not offered as one.
+constexpr unsigned kMaxPictureSide = D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION;
 // The synthetic pattern through the window path, at a window's size (tests only).
 constexpr std::string_view kSyntheticWindowId = "window-synthetic";
-constexpr FrameSize kSyntheticWindowSize{960, 600};
+constexpr RECT kSyntheticWindowBounds{0, 0, 960, 600};
 // The most windows a list offers: with titles of at most 128 UTF-16 units
 // (picker_title), even a list of escaped titles stays under the 64 KiB frame.
 constexpr unsigned kMaxListedWindows = 64;
@@ -60,18 +64,30 @@ json::JsonObject segment_object(const SegmentInfo& segment) {
   return object;
 }
 
-json::JsonObject display_object(std::string_view id, std::string_view name, const RECT& bounds,
-                                bool is_primary, int refresh_rate_hz) {
+json::JsonObject display_object(const DisplayInfo& display) {
   json::JsonObject object;
-  json::set_string(object, L"id", id);
-  json::set_string(object, L"name", name);
-  json::set_int(object, L"x", bounds.left);
-  json::set_int(object, L"y", bounds.top);
-  json::set_int(object, L"width", bounds.right - bounds.left);
-  json::set_int(object, L"height", bounds.bottom - bounds.top);
-  json::set_bool(object, L"isPrimary", is_primary);
-  json::set_int(object, L"refreshRateHz", refresh_rate_hz);
+  json::set_string(object, L"id", display.id);
+  json::set_string(object, L"name", display.name);
+  json::set_int(object, L"x", display.bounds.left);
+  json::set_int(object, L"y", display.bounds.top);
+  json::set_int(object, L"width", display.bounds.right - display.bounds.left);
+  json::set_int(object, L"height", display.bounds.bottom - display.bounds.top);
+  json::set_bool(object, L"isPrimary", display.is_primary);
+  json::set_int(object, L"refreshRateHz", display.refresh_rate_hz);
+  if (display.is_all) {
+    json::set_bool(object, L"isAll", true);
+  }
   return object;
+}
+
+// Whether `displays` can be recorded together: there are several, and their
+// picture is not too large.
+bool make_one_picture(const std::vector<DisplayInfo>& displays) {
+  if (displays.size() < 2) {
+    return false;
+  }
+  const FrameSize size = size_of(bounds_of(displays));
+  return size.width <= kMaxPictureSide && size.height <= kMaxPictureSide;
 }
 
 }  // namespace
@@ -216,18 +232,22 @@ json::JsonObject HostServer::handle_hello(const json::JsonObject& params) {
 }
 
 json::JsonObject HostServer::handle_list_displays() {
-  json::JsonArray displays;
-  for (const auto& display : enumerate_displays()) {
-    displays.Append(display_object(display.id, display.name, display.bounds, display.is_primary,
-                                   display.refresh_rate_hz));
+  json::JsonArray listed;
+  const auto displays = enumerate_displays();
+  for (const DisplayInfo& display : displays) {
+    listed.Append(display_object(display));
+  }
+  // Since 1.6 (ADR-021).
+  if (make_one_picture(displays)) {
+    listed.Append(display_object(all_of(displays, kAllDisplaysId)));
   }
   if (config_.synthetic_source_enabled) {
-    const RECT bounds{0, 0, static_cast<LONG>(SyntheticSource::kWidth),
-                      static_cast<LONG>(SyntheticSource::kHeight)};
-    displays.Append(display_object(kSyntheticDisplayId, "Synthetic test pattern", bounds, false, 60));
+    const auto synthetic = synthetic_displays();
+    listed.Append(display_object(synthetic.front()));
+    listed.Append(display_object(all_of(synthetic, kAllSyntheticDisplaysId)));
   }
   json::JsonObject result;
-  json::set_array(result, L"displays", displays);
+  json::set_array(result, L"displays", listed);
   return result;
 }
 
@@ -244,8 +264,8 @@ json::JsonObject HostServer::handle_list_windows() {
   };
   // The synthetic window first, so the cap never drops it.
   if (config_.synthetic_source_enabled) {
-    append(kSyntheticWindowId, "Synthetic test window", kSyntheticWindowSize.width,
-           kSyntheticWindowSize.height);
+    const FrameSize size = size_of(kSyntheticWindowBounds);
+    append(kSyntheticWindowId, "Synthetic test window", size.width, size.height);
   }
   for (const auto& window : enumerate_windows(parent_process_id())) {
     if (windows.Size() >= kMaxListedWindows) {
@@ -325,7 +345,7 @@ json::JsonObject HostServer::handle_start_session(const json::JsonObject& params
     options.window_id = json::require_string(params, L"windowId", 64);
     if (options.window_id == kSyntheticWindowId && config_.synthetic_source_enabled) {
       options.synthetic_source = true;
-      options.synthetic_size = kSyntheticWindowSize;
+      options.displays.emplace_back().bounds = kSyntheticWindowBounds;
     } else {
       // Found again by its ID: one that closed, hid or minimized since is refused.
       const auto windows = enumerate_windows(parent_process_id());
@@ -337,20 +357,29 @@ json::JsonObject HostServer::handle_start_session(const json::JsonObject& params
       }
       options.window = match->hwnd;
     }
-  } else if (display_id == kSyntheticDisplayId && config_.synthetic_source_enabled) {
-    options.synthetic_source = true;
-    require_inside(options.region, FrameSize{SyntheticSource::kWidth, SyntheticSource::kHeight});
   } else {
-    const auto displays = enumerate_displays();
-    const auto match = std::find_if(displays.begin(), displays.end(),
-                                    [&](const DisplayInfo& display) { return display.id == display_id; });
-    if (match == displays.end()) {
-      throw HostError(ErrorCategory::capture, "capture.source-unavailable", true);
+    options.displays = enumerate_displays();
+    if (config_.synthetic_source_enabled && display_id.starts_with("synthetic-")) {
+      options.synthetic_source = true;
+      options.displays = synthetic_displays();
     }
-    options.monitor = match->monitor;
-    require_inside(options.region,
-                   FrameSize{static_cast<unsigned>(match->bounds.right - match->bounds.left),
-                             static_cast<unsigned>(match->bounds.bottom - match->bounds.top)});
+    if (display_id == kAllDisplaysId ||
+        (options.synthetic_source && display_id == kAllSyntheticDisplaysId)) {
+      if (options.region) {
+        throw json::InvalidParams("Parameter \"region\" needs one display.");
+      }
+      // All but one may have been unplugged since they were listed.
+      if (!make_one_picture(options.displays)) {
+        throw HostError(ErrorCategory::capture, "capture.source-unavailable", true);
+      }
+    } else {
+      std::erase_if(options.displays,
+                    [&](const DisplayInfo& display) { return display.id != display_id; });
+      if (options.displays.empty()) {
+        throw HostError(ErrorCategory::capture, "capture.source-unavailable", true);
+      }
+      require_inside(options.region, size_of(options.displays.front().bounds));
+    }
   }
 
   // A synthetic picture's system audio is the synthetic system tone: tests never

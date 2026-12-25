@@ -27,6 +27,12 @@ struct FrameRegion {
   bool operator==(const FrameRegion&) const = default;
 };
 
+// A place in a picture, in its pixels.
+struct FramePoint {
+  unsigned x = 0;
+  unsigned y = 0;
+};
+
 // One picture of a source. The source has only a few textures to give, and each
 // picture that is kept holds one of them.
 struct CapturedPicture {
@@ -37,6 +43,9 @@ struct CapturedPicture {
   // Where it may differ from the picture before it; only there does the texture
   // hold it (ADR-020). None given: the texture holds all of it.
   std::optional<std::vector<FrameRegion>> changed;
+  // Where in the source's picture this one's corner is, when it holds no more
+  // than one display of several (ADR-021). None given: it is all of the source.
+  std::optional<FramePoint> place;
 };
 
 // Receives each new picture on the source's own thread.

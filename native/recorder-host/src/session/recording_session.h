@@ -13,6 +13,7 @@
 #include "audio/audio_mixer.h"
 #include "audio/audio_source.h"
 #include "capture/d3d_context.h"
+#include "capture/displays.h"
 #include "capture/frame_source.h"
 #include "encode/aac_encoder.h"
 #include "encode/audio_segment_writer.h"
@@ -52,10 +53,11 @@ struct SessionOptions {
   std::string session_id;
   std::string display_id;
   std::filesystem::path directory;
+  // The display to record, or all there are, as one picture (ADR-021).
+  std::vector<DisplayInfo> displays;
+  // The synthetic pattern on `displays` instead of what they show (tests only);
+  // a synthetic window counts as one of its size.
   bool synthetic_source = false;
-  // The synthetic source's size: 1280 x 720 as a display, 960 x 600 as a window.
-  FrameSize synthetic_size{1280, 720};
-  HMONITOR monitor = nullptr;
   // A window instead of a display (ADR-009); `window_id` names it in the journal.
   HWND window = nullptr;
   std::string window_id;

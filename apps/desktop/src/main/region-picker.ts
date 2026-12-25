@@ -66,7 +66,7 @@ export function createRegionPicker(options: {
       if (!displays.ok) {
         return displays;
       }
-      const display = displays.value.find((candidate) => candidate.id === displayId);
+      const display = displays.value.find(({ id, isAll }) => id === displayId && isAll !== true);
       if (display === undefined) {
         return err(
           createAppError({

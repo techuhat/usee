@@ -58,24 +58,9 @@ const char* cursor_shape_name(HCURSOR cursor) noexcept {
   return "arrow";
 }
 
-DisplayPointerTracker::DisplayPointerTracker(HMONITOR monitor, PointerEventCallback on_event,
-                                             std::optional<FrameRegion> region,
+DisplayPointerTracker::DisplayPointerTracker(const RECT& area, PointerEventCallback on_event,
                                              DWORD own_process)
-    : on_event_(std::move(on_event)), own_process_(own_process) {
-  MONITORINFO info{};
-  info.cbSize = sizeof(info);
-  if (!GetMonitorInfoW(monitor, &info)) {
-    throw HostError(ErrorCategory::capture, "capture.source-unavailable", true);
-  }
-  bounds_ = info.rcMonitor;
-  if (region) {
-    // The host is per-monitor DPI aware, so the monitor's rectangle is in its pixels too.
-    const RECT display = bounds_;
-    bounds_.left = display.left + static_cast<LONG>(region->x);
-    bounds_.top = display.top + static_cast<LONG>(region->y);
-    bounds_.right = bounds_.left + static_cast<LONG>(region->width);
-    bounds_.bottom = bounds_.top + static_cast<LONG>(region->height);
-  }
+    : bounds_(area), on_event_(std::move(on_event)), own_process_(own_process) {
   create_stop_event();
 }
 

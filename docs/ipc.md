@@ -25,7 +25,7 @@ The renderer is not trusted with native authority, even though it ships with the
 
 ## Area picker (Phase 8)
 
-`desktop.recording.choose-region` takes a display ID, opens the area picker over that display and replies when it closes: with the area in the display's pixels, or null when it was cancelled (ADR-009). The picker is another window of the app's own page (`#region-picker`), with the same preload, sandbox and content security policy; its only call is `desktop.recording.finish-region`, which carries the rectangle drawn in the picker's CSS pixels, or null. Main converts that to the display's pixels and keeps it inside the display; the area then reaches the recorder only as part of a `desktop.recording.start` request, whose schema bounds it and whose display the host checks it against.
+`desktop.recording.choose-region` takes the ID of one display, not of all together, opens the area picker over that display and replies when it closes: with the area in the display's pixels, or null when it was cancelled (ADR-009). The picker is another window of the app's own page (`#region-picker`), with the same preload, sandbox and content security policy; its only call is `desktop.recording.finish-region`, which carries the rectangle drawn in the picker's CSS pixels, or null. Main converts that to the display's pixels and keeps it inside the display; the area then reaches the recorder only as part of a `desktop.recording.start` request, whose schema bounds it and whose display the host checks it against.
 
 ## Recording bar (Phase 8)
 

@@ -95,14 +95,23 @@ export const EXPORT_PRESETS: Readonly<Record<ExportPresetId, ExportPreset>> = Ob
   }),
 } satisfies Readonly<Record<ExportPresetId, ExportPreset>>);
 
-/** Fits the project's chosen canvas shape inside a preset's maximum dimensions. */
+/**
+ * Fits the project's chosen canvas shape inside a preset's dimensions. Little
+ * would be left there of one wider than any screen, such as that of two
+ * displays side by side: it gets as many pixels as the preset has, and is no
+ * wider than 4K (ADR-021).
+ */
 export function exportDimensions(
   preset: ExportPreset,
   canvas: CanvasStyle,
   sourceAspect: number,
 ): PixelSize {
   const aspect = outputAspect(canvas, sourceAspect);
-  const scale = Math.min(preset.dimensions.width / aspect, preset.dimensions.height);
+  const { width, height } = preset.dimensions;
+  const scale =
+    aspect > 12 / 5
+      ? Math.min(Math.sqrt((width * height) / aspect), 3840 / aspect)
+      : Math.min(width / aspect, height);
   const even = (value: number) => Math.max(2, Math.round(value / 2) * 2);
   return { width: even(aspect * scale), height: even(scale) };
 }

@@ -4,7 +4,7 @@ The independently restartable C++20/WinRT process that owns capture, audio and l
 
 ## Responsibilities
 
-- Windows Graphics Capture of one display, a region of it or one window (ADR-009) through D3D11: each new picture at the time the screen showed it, at most 30 or 60 a second (ADR-017).
+- Windows Graphics Capture of one display, a region of it, one window (ADR-009) or all displays in one picture (ADR-021) through D3D11: each new picture at the time the screen showed it, at most 30 or 60 a second (ADR-017).
 - WASAPI capture of the microphone and of what the computer plays (ADR-013), and the pointer with its clicks, on the same QPC session clock.
 - Pause, and screenshots while recording (ADR-014).
 - Colour conversion and scaling with its own pixel shaders, H.264 at a constant quality (Media Foundation, hardware with a software fallback; ADR-016) at the largest size the encoder keeps up with (ADR-018), and AAC, in self-contained segments.

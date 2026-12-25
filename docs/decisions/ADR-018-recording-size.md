@@ -1,6 +1,6 @@
 # ADR-018: A recording as large as the computer keeps up with
 
-- Status: Accepted. Since 2026-12-25 a computer without a hardware encoder also takes at most 30 pictures a second ([ADR-020](ADR-020-only-what-changes.md)).
+- Status: Accepted. Since 2026-12-25 a computer without a hardware encoder also takes at most 30 pictures a second ([ADR-020](ADR-020-only-what-changes.md)), and a picture much wider than a screen gets as many pixels as each of these sizes has, instead of being fitted into it ([ADR-021](ADR-021-all-displays.md)).
 - Date: 2026-12-24
 - Owner: the project owner, who asked on 2026-12-23 for recordings as good as the screen. Maintained with the recorder host.
 

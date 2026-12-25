@@ -7,12 +7,14 @@ Notable changes to usee are listed here. The format follows [Keep a Changelog](h
 ### Added
 
 - A recording can go after another. "Add recording", beside Export, lists the others and puts the one you choose after the end, with its cuts, zooms and blurs, as one step to undo. A recording of another shape is fitted in whole, over the same background. It takes a moment however long the recording is, and no space on the disk, as both projects share the file. [@BrannonKing](https://github.com/BrannonKing) asked for this ([#11](https://github.com/techuhat/usee/issues/11)).
+- All your screens in one video. With two or more displays, Screen in the record card offers "All displays": one wide recording with each screen where Windows has it. The camera zooms into it as into any other, so a click on the left screen and a build failing on the right one make it into the same take. [@BrannonKing](https://github.com/BrannonKing) asked for this ([#9](https://github.com/techuhat/usee/issues/9)). It was built and tested on a laptop with exactly one screen, so if you have two, please say how it went.
 
 ### Changed
 
 - usee weighs less on the computer while it records. On Windows 11 24H2 and later it takes and converts only the part of the screen that changed: for a small change, a blinking caret or a word being typed, a sixth of the graphics card's work it used to be. A recording at 30 fps no longer has Windows draw 60.
 - The red light of the recording bar goes on and off with the seconds. It used to fade in and out without a break, for which the computer drew the whole screen again 60 times a second. The one thing that never sat still during a recording turned out to be usee.
 - On a computer without a hardware video encoder a recording takes at most 30 pictures a second, so that the processor has time left for what you are recording.
+- A recording much wider than a screen, such as a window stretched across two or an ultrawide of 32:9, keeps more of its pixels, in the recording and in the export. "1080p" used to leave it 540 lines, which is half a promise.
 
 ### Fixed
 
