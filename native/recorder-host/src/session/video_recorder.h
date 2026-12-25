@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <deque>
 #include <filesystem>
 #include <functional>
 #include <future>
@@ -12,6 +13,7 @@
 
 #include "capture/d3d_context.h"
 #include "capture/frame_source.h"
+#include "capture/standing_picture.h"
 #include "encode/picture_converter.h"
 #include "encode/sample_pool.h"
 #include "encode/video_segment_writer.h"
@@ -25,6 +27,7 @@
 namespace usee::recorder_host {
 
 struct VideoCounts {
+  // Pictures of the source, whether or not they changed what is recorded.
   std::uint64_t captured = 0;
   std::uint64_t encoded = 0;
   // Pictures the recording had room for and was too late to take.
@@ -80,7 +83,7 @@ class VideoRecorder {
   // has files to finish.
   void join() noexcept;
 
-  // The newest picture, for a screenshot.
+  // What the source shows now, all of what is kept of it, for a screenshot.
   std::optional<CapturedPicture> newest() const;
   VideoCounts counts() const;
 
@@ -105,6 +108,12 @@ class VideoRecorder {
   void run();
   void record();
   bool take(std::int64_t now_hns);
+  bool take_standing(std::int64_t now_hns, std::optional<std::int64_t> next_hns);
+  std::optional<CapturedPicture> next_arrival() const;
+  void take_over(const CapturedPicture& arrival);
+  std::int64_t recording_time(const CapturedPicture& picture) const {
+    return clock_.unpaused(picture.time_hns) - epoch_hns_;
+  }
   void write_shown(std::int64_t until_hns);
 
   void begin_segment(std::int64_t number, std::int64_t start_hns);
@@ -127,8 +136,10 @@ class VideoRecorder {
   std::atomic<VideoInputMode> mode_;
 
   mutable std::mutex mutex_;
+  // In the order they came; the recorder's thread takes them from the front.
+  std::deque<CapturedPicture> arrivals_;
+  std::uint64_t captured_ = 0;
   std::optional<CapturedPicture> newest_;
-  std::uint64_t arrived_ = 0;
 
   // Set for a new picture, the end of a pause and the end of the recording.
   winrt::handle wake_;
@@ -138,9 +149,12 @@ class VideoRecorder {
 
   // The recorder's thread only, once it runs.
   PictureSchedule schedule_;
+  StandingPicture standing_;
   PictureConverter converter_;
   winrt::com_ptr<SamplePool> pool_;
-  std::uint64_t taken_ = 0;  // `arrived_` as of the last picture taken
+  bool begun_ = false;         // a picture has been taken
+  bool fresh_ = false;         // the one that stands has not
+  std::uint64_t missed_ = 0;   // nor have this many before it
   std::optional<Shown> shown_;
   std::optional<Segment> segment_;
   // The next segment's file, opened ahead on the worker.

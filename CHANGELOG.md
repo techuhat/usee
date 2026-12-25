@@ -4,6 +4,16 @@ Notable changes to usee are listed here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Changed
+
+- usee weighs less on the computer while it records. On Windows 11 24H2 and later it takes and converts only the part of the screen that changed: for a small change, a blinking caret or a word being typed, a sixth of the graphics card's work it used to be. A recording at 30 fps no longer has Windows draw 60.
+- The red light of the recording bar goes on and off with the seconds. It used to fade in and out without a break, for which the computer drew the whole screen again 60 times a second. The one thing that never sat still during a recording turned out to be usee.
+- On a computer without a hardware video encoder a recording takes at most 30 pictures a second, so that the processor has time left for what you are recording.
+
+### Fixed
+
+- What the screen showed while a recording was paused is no longer counted as dropped frames.
+
 ## [0.1.5] - 2026-12-24
 
 The second release in one day. The Delete button was listed as an evening's work, and for once an estimate was right.

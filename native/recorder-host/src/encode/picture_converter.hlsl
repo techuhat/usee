@@ -55,10 +55,29 @@ float4 average(float4 position : SV_Position) : SV_Target {
   return float4(sum.rgb / sum.a, 1);
 }
 
-float luma(float4 position : SV_Position) : SV_Target {
-  const float2 place = origin + position.xy;
+float luma_at(float2 position) {
+  const float2 place = origin + position;
   const float3 colour = all(place < end) ? picture.Load(int3(place, 0)).rgb : float3(0, 0, 0);
   return (16 + 219 * dot(colour, kLuma)) / 255;
+}
+
+float luma(float4 position : SV_Position) : SV_Target {
+  return luma_at(position.xy);
+}
+
+// The same for a part of the plane, written instead of drawn (ADR-020).
+cbuffer Part : register(b1) {
+  uint2 corner;
+  uint2 beyond;  // where the part ends
+};
+RWTexture2D<unorm float> brightness : register(u0);
+
+[numthreads(8, 8, 1)]
+void write_luma(uint3 id : SV_DispatchThreadID) {
+  const uint2 at = corner + id.xy;
+  if (all(at < beyond)) {
+    brightness[at] = luma_at(at + 0.5);
+  }
 }
 
 // Each sample from the 4 x 4 pixels around its middle, weighed 1 3 3 1 both

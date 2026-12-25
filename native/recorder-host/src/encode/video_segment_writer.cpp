@@ -117,6 +117,14 @@ winrt::com_ptr<IMFActivate> hardware_encoder(const D3DContext& d3d) {
 
 }  // namespace
 
+bool has_hardware_encoder(const D3DContext& d3d) {
+  try {
+    return !d3d.is_software_adapter && hardware_encoder(d3d);
+  } catch (const winrt::hresult_error&) {
+    return false;
+  }
+}
+
 FrameSize largest_encodable(const D3DContext& d3d, std::span<const FrameSize> sizes,
                             std::int64_t fps_numerator, std::int64_t fps_denominator) {
   if (d3d.is_software_adapter || sizes.front() == sizes.back()) {

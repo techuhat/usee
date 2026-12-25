@@ -104,14 +104,22 @@ SessionStartInfo RecordingSession::start() {
     const auto on_lost = [this] {
       fail(HostError(ErrorCategory::capture, "capture.source-closed", false));
     };
+    // Where the processor has to encode, half as many pictures leave it time for
+    // the programs being recorded (ADR-020).
+    if (!has_hardware_encoder(d3d_)) {
+      options_.fps_numerator = std::min(options_.fps_numerator, 30 * options_.fps_denominator);
+    }
+    // Windows need not draw a picture that the recording would leave out.
+    const DisplayCapture::Options capture{
+        options_.include_cursor,
+        PictureSchedule::least_gap_hns(
+            frame_time_hns(1, options_.fps_numerator, options_.fps_denominator))};
     if (options_.synthetic_source) {
       source_ = std::make_unique<SyntheticSource>(d3d_, on_picture, options_.synthetic_size);
     } else if (options_.window != nullptr) {
-      source_ = std::make_unique<DisplayCapture>(d3d_, options_.window, options_.include_cursor,
-                                                 on_picture, on_lost);
+      source_ = std::make_unique<DisplayCapture>(d3d_, options_.window, capture, on_picture, on_lost);
     } else {
-      source_ = std::make_unique<DisplayCapture>(d3d_, options_.monitor, options_.include_cursor,
-                                                 on_picture, on_lost);
+      source_ = std::make_unique<DisplayCapture>(d3d_, options_.monitor, capture, on_picture, on_lost);
     }
 
     const FrameSize source_size = source_->size();
@@ -130,7 +138,11 @@ SessionStartInfo RecordingSession::start() {
     video_options.segment_hns = options_.segment_duration_ms * kHnsPerSecond / 1'000;
     auto recorder = std::make_unique<VideoRecorder>(
         video_options, d3d_, pause_clock_, worker_,
-        VideoRecorder::Events{[this](const SegmentInfo& segment) { record_segment(segment); },
+        VideoRecorder::Events{[this](const SegmentInfo& segment) {
+                                record_segment(segment);
+                                // Were a part of a picture ever wrong, it would not stay so (ADR-020).
+                                source_->refresh();
+                              },
                               [this](const HostError& error) { fail(error); },
                               [this] { report_metrics(); }});
     const EncoderInfo encoder = recorder->encoder();

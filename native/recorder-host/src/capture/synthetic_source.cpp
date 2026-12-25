@@ -41,15 +41,29 @@ void SyntheticSource::run() {
   constexpr LONG kTile = 80;                           // 16 x 9 tiles
   constexpr LONG kBox = 160;
 
-  std::vector<D3D11_RECT> tiles;
-  for (LONG row = 0; row * kTile < static_cast<LONG>(size_.height); ++row) {
-    for (LONG column = row % 2; column * kTile < static_cast<LONG>(size_.width); column += 2) {
-      tiles.push_back({column * kTile, row * kTile, (column + 1) * kTile, (row + 1) * kTile});
-    }
-  }
   const float background[4] = {0.08f, 0.10f, 0.25f, 1.0f};
   const float tile[4] = {0.16f, 0.24f, 0.45f, 1.0f};
   const float box[4] = {0.95f, 0.75f, 0.2f, 1.0f};
+  const auto box_at = [&](std::int64_t step) {
+    const LONG left = static_cast<LONG>(step % kSteps * (size_.width - kBox) / (kSteps - 1));
+    return D3D11_RECT{left, 280, left + kBox, 280 + kBox};
+  };
+  // Draws `part` of the pattern as it is at `step`, and nothing around it.
+  const auto draw = [&](ID3D11RenderTargetView* target, const D3D11_RECT& part, std::int64_t step) {
+    const auto fill = [&](const float (&colour)[4], const D3D11_RECT& shape) {
+      D3D11_RECT inside{};
+      if (IntersectRect(&inside, &shape, &part)) {
+        context_->ClearView(target, colour, &inside, 1);
+      }
+    };
+    fill(background, part);
+    for (LONG row = part.top / kTile; row * kTile < part.bottom; ++row) {
+      for (LONG column = row % 2; column * kTile < part.right; column += 2) {
+        fill(tile, {column * kTile, row * kTile, (column + 1) * kTile, (row + 1) * kTile});
+      }
+    }
+    fill(box, box_at(step));
+  };
 
   const winrt::handle refresh{CreateWaitableTimerExW(
       nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS)};
@@ -60,13 +74,20 @@ void SyntheticSource::run() {
     const auto free = std::find_if(canvases_.begin(), canvases_.end(),
                                    [](const auto& canvas) { return canvas.use_count() == 1; });
     if (free != canvases_.end() && (frame / kStretchFrames % 2 == 0 || step != shown_step)) {
-      const LONG left = static_cast<LONG>(step % kSteps * (size_.width - kBox) / (kSteps - 1));
-      const D3D11_RECT rect{left, 280, left + kBox, 280 + kBox};
       ID3D11RenderTargetView* const target = (*free)->target.get();
-      context_->ClearView(target, background, nullptr, 0);
-      context_->ClearView(target, tile, tiles.data(), static_cast<UINT>(tiles.size()));
-      context_->ClearView(target, box, &rect, 1);
-      on_picture_({(*free)->texture, size_, origin_hns_ + frame_time_hns(frame, kHertz, 1), *free});
+      CapturedPicture picture{(*free)->texture, size_, origin_hns_ + frame_time_hns(frame, kHertz, 1), *free};
+      if (whole_.exchange(false)) {
+        draw(target, {0, 0, static_cast<LONG>(size_.width), static_cast<LONG>(size_.height)}, step);
+      } else {
+        // Where the box was and where it is, be it the same place.
+        picture.changed.emplace();
+        for (const D3D11_RECT& part : {box_at(shown_step), box_at(step)}) {
+          draw(target, part, step);
+          picture.changed->push_back({static_cast<unsigned>(part.left), static_cast<unsigned>(part.top),
+                                      static_cast<unsigned>(kBox), static_cast<unsigned>(kBox)});
+        }
+      }
+      on_picture_(picture);
       shown_step = step;
     }
 

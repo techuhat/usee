@@ -30,8 +30,14 @@ class PictureSchedule {
 
   explicit PictureSchedule(const Lengths& lengths) : lengths_(lengths) {}
 
+  // How long after the last one a picture has to be shown to be taken at once:
+  // three quarters of a frame, so that a screen a little faster than the
+  // recording is taken whole.
+  static constexpr std::int64_t least_gap_hns(std::int64_t frame_hns) { return frame_hns * 3 / 4; }
+
   // What to take at `now_hns`, if anything. `shown_hns` is when the newest
-  // picture was shown, or none if that one has been taken already.
+  // picture was shown, or none if that one has been taken already. A recorder
+  // that is late asks for each picture in turn, as of when the next was shown.
   std::optional<Shot> next(std::optional<std::int64_t> shown_hns, std::int64_t now_hns) const;
   // `shot` was taken.
   void record(const Shot& shot);

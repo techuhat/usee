@@ -67,7 +67,7 @@ winrt::com_ptr<ID3D11Texture2D> create_frame_texture(ID3D11Device* device, unsig
   return texture;
 }
 
-Nv12Texture create_nv12_texture(ID3D11Device* device, FrameSize size) {
+Nv12Texture create_nv12_texture(ID3D11Device* device, FrameSize size, bool written) {
   D3D11_TEXTURE2D_DESC description{};
   description.Width = size.width;
   description.Height = size.height;
@@ -79,8 +79,21 @@ Nv12Texture create_nv12_texture(ID3D11Device* device, FrameSize size) {
   description.BindFlags = D3D11_BIND_RENDER_TARGET;
 
   Nv12Texture result;
-  check_hr(device->CreateTexture2D(&description, nullptr, result.texture.put()),
-           ErrorCategory::capture, "capture.out-of-video-memory", true);
+  if (written && device->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0) {
+    D3D11_TEXTURE2D_DESC writable = description;
+    writable.BindFlags |= D3D11_BIND_UNORDERED_ACCESS;
+    D3D11_UNORDERED_ACCESS_VIEW_DESC view{};
+    view.Format = DXGI_FORMAT_R8_UNORM;
+    view.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2D;
+    if (FAILED(device->CreateTexture2D(&writable, nullptr, result.texture.put())) ||
+        FAILED(device->CreateUnorderedAccessView(result.texture.get(), &view, result.written_luma.put()))) {
+      result = {};
+    }
+  }
+  if (!result.texture) {
+    check_hr(device->CreateTexture2D(&description, nullptr, result.texture.put()),
+             ErrorCategory::capture, "capture.out-of-video-memory", true);
+  }
   // The view's format picks the plane.
   D3D11_RENDER_TARGET_VIEW_DESC view{};
   view.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2D;

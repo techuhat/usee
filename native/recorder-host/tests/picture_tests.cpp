@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "capture/d3d_context.h"
+#include "capture/standing_picture.h"
 #include "encode/output_size.h"
 #include "encode/picture_converter.h"
 #include "encode/sample_pool.h"
@@ -19,9 +20,8 @@ using namespace usee::recorder_host;
 namespace {
 
 // Every pixel its own colour, so a wrong place or weight shows; the same each run.
-Bitmap noise(unsigned width, unsigned height) {
+Bitmap noise(unsigned width, unsigned height, std::uint32_t seed = 7) {
   Bitmap bitmap(width, height);
-  std::uint32_t seed = 7;
   const auto next = [&seed] {
     seed = seed * 1'103'515'245u + 12'345u;
     return static_cast<double>((seed >> 16) & 0xFF);
@@ -63,11 +63,31 @@ Bitmap small_print(unsigned width, unsigned height, std::uint32_t seed) {
   return bitmap;
 }
 
+// Every adapter, a graphics card whose shaders can draw a plane but not write
+// one, and one that can on a computer that has no graphics card at all.
+std::vector<D3DContext> every_card() {
+  std::vector<D3DContext> cards = every_adapter();
+  cards.push_back(cards.back());
+  cards.back().is_software_adapter = false;
+  CHECK(create_nv12_texture(cards.back().device.get(), {64, 36}, true).written_luma);
+  D3DContext older;
+  older.is_software_adapter = cards.front().is_software_adapter;
+  constexpr D3D_FEATURE_LEVEL kLevel = D3D_FEATURE_LEVEL_10_1;
+  winrt::check_hresult(D3D11CreateDevice(
+      nullptr, older.is_software_adapter ? D3D_DRIVER_TYPE_WARP : D3D_DRIVER_TYPE_HARDWARE, nullptr,
+      D3D11_CREATE_DEVICE_BGRA_SUPPORT, &kLevel, 1, D3D11_SDK_VERSION, older.device.put(), nullptr,
+      older.context.put()));
+  older.context.as<ID3D11Multithread>()->SetMultithreadProtected(TRUE);
+  CHECK(!create_nv12_texture(older.device.get(), {64, 36}, true).written_luma);
+  cards.push_back(std::move(older));
+  return cards;
+}
+
 Planes converted(const D3DContext& d3d, const CapturedPicture& picture, FrameRegion kept,
                  FrameSize output) {
   PictureConverter converter(d3d, kept, output);
   const Nv12Texture target = create_nv12_texture(d3d.device.get(), output);
-  converter.convert(picture, target);
+  converter.convert(picture, {{kept}}, target);
   return read_back(d3d, target.texture.get());
 }
 
@@ -175,7 +195,8 @@ void record(const D3DContext& d3d, VideoInputMode mode, const std::filesystem::p
       lease = pool->acquire();
     }
     CHECK(lease.has_value());
-    converter.convert(picture_of(d3d, pictures[index]), *lease->target);
+    converter.convert(picture_of(d3d, pictures[index]), {{{0, 0, format.size.width, format.size.height}}},
+                      *lease->target);
     writer.write(lease->sample.get(), lease->target->texture.get(), times_hns[index],
                  kHnsPerSecond / 60, index == keyframe);
   }
@@ -238,7 +259,7 @@ void check_says_bt709(const std::filesystem::path& path) {
 }  // namespace
 
 TEST(converter_weighs_every_pixel_as_promised) {
-  for (const D3DContext& d3d : every_adapter()) {
+  for (const D3DContext& d3d : every_card()) {
     const Bitmap bitmap = noise(64, 36);
     const Planes result = converted(d3d, bitmap);
     const Planes wanted = expected(bitmap);
@@ -248,7 +269,7 @@ TEST(converter_weighs_every_pixel_as_promised) {
 }
 
 TEST(converter_keeps_the_greys_of_cleartype_text) {
-  for (const D3DContext& d3d : every_adapter()) {
+  for (const D3DContext& d3d : every_card()) {
     const Planes result = converted(d3d, cleartype(140, 32));
     // The coloured edges of a stem cancel out, whichever column it starts on.
     // Reading every second pixel, as the driver does, leaves 50 levels and more.
@@ -259,7 +280,7 @@ TEST(converter_keeps_the_greys_of_cleartype_text) {
 }
 
 TEST(converter_averages_a_larger_screen) {
-  for (const D3DContext& d3d : every_adapter()) {
+  for (const D3DContext& d3d : every_card()) {
     const Bitmap screen = noise(96, 48);
     const FrameSize sizes[] = {{48, 24}, {64, 32}, {72, 36}, {38, 18}};  // 2:1, 3:2, 4:3 and uneven
     for (const FrameSize size : sizes) {
@@ -272,7 +293,7 @@ TEST(converter_averages_a_larger_screen) {
 }
 
 TEST(converter_keeps_only_the_region) {
-  for (const D3DContext& d3d : every_adapter()) {
+  for (const D3DContext& d3d : every_card()) {
     // White inside the region, red all around it.
     Bitmap screen(64, 48, {255, 0, 0});
     for (unsigned y = 9; y < 9 + 20; ++y) {
@@ -293,7 +314,7 @@ TEST(converter_keeps_only_the_region) {
 }
 
 TEST(converter_leaves_black_what_the_picture_does_not_reach) {
-  for (const D3DContext& d3d : every_adapter()) {
+  for (const D3DContext& d3d : every_card()) {
     // A window made smaller: only the texture's first 40 x 20 pixels are its picture.
     CapturedPicture picture = picture_of(d3d, Bitmap(64, 32, {255, 255, 255}));
     picture.content = {40, 20};
@@ -309,6 +330,151 @@ TEST(converter_leaves_black_what_the_picture_does_not_reach) {
     const Planes outside = converted(d3d, picture, {48, 24, 16, 8}, {16, 8});
     CHECK(std::all_of(outside.luma.begin(), outside.luma.end(), [](int level) { return level == 16; }));
   }
+}
+
+namespace {
+
+// `bitmap` with the pixels of `other` in `parts`.
+Bitmap changed(Bitmap bitmap, const Bitmap& other, const std::vector<FrameRegion>& parts) {
+  for (const FrameRegion& part : parts) {
+    for (unsigned y = part.y; y < part.y + part.height; ++y) {
+      for (unsigned x = part.x; x < part.x + part.width; ++x) {
+        bitmap.at(x, y) = other.nearest(x, y);
+      }
+    }
+  }
+  return bitmap;
+}
+
+bool same(const Planes& a, const Planes& b) { return a.luma == b.luma && a.chroma == b.chroma; }
+
+}  // namespace
+
+TEST(converter_draws_what_changed_as_if_it_drew_all_of_it) {
+  struct Case {
+    FrameRegion kept;
+    FrameSize output;
+  };
+  // As it is, at 2:1, 3:2, 4:3 and uneven; and a region of it.
+  const Case cases[] = {{{0, 0, 96, 48}, {96, 48}}, {{0, 0, 96, 48}, {48, 24}}, {{0, 0, 96, 48}, {64, 32}},
+                        {{0, 0, 96, 48}, {72, 36}}, {{0, 0, 96, 48}, {38, 18}}, {{11, 9, 64, 32}, {64, 32}},
+                        {{11, 9, 64, 32}, {42, 20}}};
+  const std::vector<FrameRegion> changes[] = {
+      {{20, 12, 1, 1}}, {{13, 11, 5, 3}}, {{40, 20, 17, 9}, {12, 30, 2, 8}}, {{11, 9, 64, 32}}, {{74, 40, 1, 1}}};
+  for (const D3DContext& d3d : every_card()) {
+    for (const Case& each : cases) {
+      PictureConverter converter(d3d, each.kept, each.output);
+      const Nv12Texture target = create_nv12_texture(d3d.device.get(), each.output);
+      Bitmap screen = noise(96, 48);
+      converter.convert(picture_of(d3d, screen), {{each.kept}}, target);
+      std::uint32_t seed = 100;
+      for (const std::vector<FrameRegion>& parts : changes) {
+        screen = changed(screen, noise(96, 48, ++seed), parts);
+        converter.convert(picture_of(d3d, screen), parts, target);
+        CHECK(same(read_back(d3d, target.texture.get()),
+                   converted(d3d, picture_of(d3d, screen), each.kept, each.output)));
+      }
+      // With nothing changed it is the same picture again, in another texture.
+      const Nv12Texture other = create_nv12_texture(d3d.device.get(), each.output);
+      converter.convert(picture_of(d3d, screen), {}, other);
+      CHECK(same(read_back(d3d, other.texture.get()), read_back(d3d, target.texture.get())));
+    }
+  }
+}
+
+TEST(converter_leaves_alone_what_did_not_change) {
+  for (const D3DContext& d3d : every_card()) {
+    for (const FrameSize size : {FrameSize{96, 48}, FrameSize{48, 24}}) {
+      PictureConverter converter(d3d, {0, 0, 96, 48}, size);
+      const Nv12Texture target = create_nv12_texture(d3d.device.get(), size);
+      converter.convert(picture_of(d3d, Bitmap(96, 48)), {{{0, 0, 96, 48}}}, target);
+      // All of it is white now, and the converter is told of a corner.
+      converter.convert(picture_of(d3d, Bitmap(96, 48, {255, 255, 255})), {{{0, 0, 16, 16}}}, target);
+      const Planes result = read_back(d3d, target.texture.get());
+      const unsigned part = 96 / size.width;
+      for (unsigned y = 0; y < size.height; ++y) {
+        for (unsigned x = 0; x < size.width; ++x) {
+          const bool told = x * part < 16 && y * part < 16;
+          const bool beside = x < 16 / part + 6 && y < 16 / part + 6;  // drawn along with it
+          CHECK(told ? result.y(x, y) == 235 : beside || result.y(x, y) == 16);
+        }
+      }
+    }
+  }
+}
+
+TEST(a_standing_picture_is_put_together_from_the_parts_that_change) {
+  const FrameRegion whole{0, 0, 96, 48};
+  const FrameRegion region{11, 9, 64, 32};
+  // Few pixels, then nearly all of them, in one part, in several and in some that overlap.
+  const std::vector<FrameRegion> changes[] = {{{20, 12, 7, 5}},
+                                              {{0, 4, 96, 40}},
+                                              {{30, 10, 20, 20}, {45, 25, 20, 10}, {0, 0, 3, 3}},
+                                              {{0, 0, 60, 48}, {50, 0, 46, 30}},
+                                              {{90, 44, 6, 4}, {14, 12, 1, 1}},
+                                              {{0, 0, 95, 48}}};
+  for (const D3DContext& d3d : every_adapter()) {
+    for (const FrameRegion& kept : {whole, region}) {
+      StandingPicture standing(d3d, kept);
+      CHECK(!standing.picture());
+      Bitmap screen = noise(96, 48);
+      CHECK(standing.update(picture_of(d3d, screen)));
+      CHECK((standing.take_changes() == std::vector{kept}));
+      std::uint32_t seed = 200;
+      for (const std::vector<FrameRegion>& parts : changes) {
+        screen = changed(screen, noise(96, 48, ++seed), parts);
+        CapturedPicture picture = picture_in_parts(d3d, screen, parts);
+        picture.time_hns = seed;
+        CHECK(standing.update(picture));
+        CHECK(standing.picture()->time_hns == seed && !standing.picture()->changed);
+        CHECK(!standing.take_changes().empty() && standing.take_changes().empty());
+        const FrameSize size{kept.width, kept.height};
+        CHECK(same(converted(d3d, *standing.picture(), kept, size),
+                   converted(d3d, picture_of(d3d, screen), kept, size)));
+      }
+    }
+  }
+}
+
+TEST(a_standing_picture_says_when_nothing_that_is_kept_changed) {
+  const D3DContext d3d = create_d3d_context();
+  StandingPicture standing(d3d, {32, 16, 32, 16});
+  const Bitmap screen = noise(96, 48);
+  // Part of a picture nobody has seen the rest of.
+  CHECK(!standing.update(picture_in_parts(d3d, screen, {{32, 16, 32, 16}})));
+  CHECK(!standing.picture());
+  CHECK(standing.update(picture_of(d3d, screen)));
+  standing.take_changes();
+  for (const std::vector<FrameRegion>& parts :
+       {std::vector<FrameRegion>{}, {{0, 0, 32, 48}}, {{0, 0, 96, 16}, {64, 0, 32, 48}}}) {
+    CapturedPicture picture = picture_in_parts(d3d, noise(96, 48, 9), parts);
+    picture.time_hns = 5;
+    CHECK(!standing.update(picture));
+    CHECK(standing.picture()->time_hns == 0 && standing.take_changes().empty());
+  }
+}
+
+TEST(a_standing_picture_holds_one_of_the_sources_textures) {
+  const D3DContext d3d = create_d3d_context();
+  StandingPicture standing(d3d, {0, 0, 96, 48});
+  std::vector<std::shared_ptr<void>> leases;
+  const auto held = [&] {
+    return std::ranges::count_if(leases, [](const auto& lease) { return lease.use_count() > 1; });
+  };
+  const auto update = [&](CapturedPicture picture) {
+    picture.lease = leases.emplace_back(std::make_shared<int>(0));
+    standing.update(picture);
+  };
+  const Bitmap screen = noise(96, 48);
+  update(picture_of(d3d, screen));
+  CHECK(leases[0].use_count() == 2 && held() == 1);
+  // A small change is copied over; a large one brings its own texture.
+  update(picture_in_parts(d3d, screen, {{0, 0, 40, 40}}));
+  CHECK(leases[0].use_count() == 2 && held() == 1);
+  update(picture_in_parts(d3d, screen, {{0, 0, 96, 40}}));
+  CHECK(leases[2].use_count() == 2 && held() == 1);
+  update(picture_in_parts(d3d, screen, {}));
+  CHECK(leases[2].use_count() == 2 && held() == 1);
 }
 
 TEST(output_size_fits_its_bounds_and_keeps_the_aspect_ratio) {

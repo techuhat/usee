@@ -56,6 +56,23 @@ inline CapturedPicture picture_of(const D3DContext& d3d, const Bitmap& bitmap) {
   return picture;
 }
 
+// As Windows gives a picture of which only `parts` changed: the texture holds
+// those, and whatever it held before everywhere else.
+inline CapturedPicture picture_in_parts(const D3DContext& d3d, const Bitmap& bitmap,
+                                        const std::vector<FrameRegion>& parts) {
+  Bitmap texture(bitmap.width, bitmap.height, {255, 0, 255});
+  for (const FrameRegion& part : parts) {
+    for (unsigned y = part.y; y < part.y + part.height; ++y) {
+      for (unsigned x = part.x; x < part.x + part.width; ++x) {
+        texture.at(x, y) = bitmap.nearest(x, y);
+      }
+    }
+  }
+  CapturedPicture picture = picture_of(d3d, texture);
+  picture.changed = parts;
+  return picture;
+}
+
 // What the encoder is given, or gives back once decoded: 8-bit planes.
 struct Planes {
   unsigned width = 0;

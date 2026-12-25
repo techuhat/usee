@@ -61,6 +61,7 @@ VideoRecorder::VideoRecorder(Options options, const D3DContext& d3d, const Pause
       // A hardware encoder crashes on the textures of a software adapter.
       mode_(d3d.is_software_adapter ? VideoInputMode::cpu_software : VideoInputMode::gpu),
       schedule_(lengths_of(options_)),
+      standing_(d3d, options_.kept),
       converter_(d3d, options_.kept, options_.size),
       pool_(winrt::make_self<SamplePool>(d3d.device.get(), options_.size, pool_size(options_))) {
   wake_.attach(CreateEventW(nullptr, FALSE, FALSE, nullptr));
@@ -85,12 +86,10 @@ void VideoRecorder::start(std::int64_t epoch_hns) {
 }
 
 void VideoRecorder::add(const CapturedPicture& picture) {
-  // The one before it goes back to the source outside the lock.
-  std::optional<CapturedPicture> other = picture;
   {
     std::lock_guard lock(mutex_);
-    std::swap(newest_, other);
-    ++arrived_;
+    arrivals_.push_back(picture);
+    ++captured_;
   }
   wake();
 }
@@ -115,7 +114,7 @@ std::optional<CapturedPicture> VideoRecorder::newest() const {
 
 VideoCounts VideoRecorder::counts() const {
   std::lock_guard lock(mutex_);
-  return {arrived_, encoded_, dropped_};
+  return {captured_, encoded_, dropped_};
 }
 
 // --- The recorder's thread ---------------------------------------------------
@@ -168,49 +167,77 @@ void VideoRecorder::record() {
   }
 }
 
-// Takes what the schedule wants at `now_hns` of the recording. False while the
-// newest picture still waits, for its turn or for a texture.
+// Takes over the pictures that have arrived, one after the other, and records
+// what the schedule wants of each at `now_hns` of the recording. False while
+// the last one still waits, for its turn or for a texture.
 bool VideoRecorder::take(std::int64_t now_hns) {
   for (;;) {
-    std::optional<CapturedPicture> picture;
-    std::uint64_t arrived = 0;
-    {
-      std::lock_guard lock(mutex_);
-      picture = newest_;
-      arrived = arrived_;
+    const auto arrival = next_arrival();
+    const auto arrival_hns = arrival ? std::optional(recording_time(*arrival)) : std::nullopt;
+    while (take_standing(now_hns, arrival_hns)) {
     }
-    // Asked only now, so that no picture of a running pause is ever taken.
-    if (!picture || clock_.paused()) {
-      return true;
+    if (!arrival || (begun_ && *arrival_hns >= end_hns_)) {
+      return !fresh_ || clock_.paused();
     }
-    const bool fresh = arrived != taken_;
-    const std::int64_t shown_hns = clock_.unpaused(picture->time_hns) - epoch_hns_;
-    if (fresh && taken_ > 0 && shown_hns >= end_hns_) {
-      return true;
-    }
-    const auto shot = schedule_.next(fresh ? std::optional(shown_hns) : std::nullopt, now_hns);
-    if (!shot) {
-      return !fresh;
-    }
-    auto lease = pool_->acquire();
-    if (!lease) {
-      return false;
-    }
-    converter_.convert(*picture, *lease->target);
-    if (fresh) {
-      dropped_ += std::min<std::uint64_t>(arrived - taken_ - 1, schedule_.room_before(*shot));
-    }
-    schedule_.record(*shot);
-    taken_ = arrived;
-
-    if (shown_) {
-      write_shown(shot->time_hns);
-    }
-    if (!segment_ || segment_->number != shot->segment) {
-      begin_segment(shot->segment, shot->time_hns);
-    }
-    shown_ = Shown{std::move(*lease), shot->time_hns, shot->keyframe};
+    take_over(*arrival);
   }
+}
+
+// Records the picture that stands, if the schedule wants it by `now_hns`, or
+// by `next_hns`, when the next one took its place.
+bool VideoRecorder::take_standing(std::int64_t now_hns, std::optional<std::int64_t> next_hns) {
+  // Asked only now, so that no picture of a running pause is ever taken.
+  if (!standing_.picture() || clock_.paused()) {
+    return false;
+  }
+  const std::int64_t shown_hns = recording_time(*standing_.picture());
+  // Of several that were shown during one pause, only the last goes on after it.
+  if (fresh_ && ((begun_ && shown_hns >= end_hns_) || (next_hns && *next_hns <= shown_hns))) {
+    return false;
+  }
+  const auto shot = schedule_.next(fresh_ ? std::optional(shown_hns) : std::nullopt,
+                                   std::min(now_hns, next_hns.value_or(now_hns)));
+  if (!shot) {
+    return false;
+  }
+  auto lease = pool_->acquire();
+  if (!lease) {
+    return false;
+  }
+  converter_.convert(*standing_.picture(), standing_.take_changes(), *lease->target);
+  dropped_ += std::min<std::uint64_t>(missed_, schedule_.room_before(*shot));
+  schedule_.record(*shot);
+  begun_ = true;
+  fresh_ = false;
+  missed_ = 0;
+
+  if (shown_) {
+    write_shown(shot->time_hns);
+  }
+  if (!segment_ || segment_->number != shot->segment) {
+    begin_segment(shot->segment, shot->time_hns);
+  }
+  shown_ = Shown{std::move(*lease), shot->time_hns, shot->keyframe};
+  return true;
+}
+
+std::optional<CapturedPicture> VideoRecorder::next_arrival() const {
+  std::lock_guard lock(mutex_);
+  return arrivals_.empty() ? std::nullopt : std::optional(arrivals_.front());
+}
+
+void VideoRecorder::take_over(const CapturedPicture& arrival) {
+  // Nobody misses what was shown during a pause.
+  const bool missed = fresh_ && clock_.recorded(standing_.picture()->time_hns);
+  if (standing_.update(arrival)) {
+    fresh_ = true;
+    missed_ += missed ? 1 : 0;
+  }
+  // The one before it goes back to the source outside the lock.
+  std::optional<CapturedPicture> other = standing_.picture();
+  std::lock_guard lock(mutex_);
+  std::swap(newest_, other);
+  arrivals_.pop_front();
 }
 
 void VideoRecorder::write_shown(std::int64_t until_hns) {

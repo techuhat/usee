@@ -46,9 +46,11 @@ struct Nv12Texture {
   winrt::com_ptr<ID3D11Texture2D> texture;
   winrt::com_ptr<ID3D11RenderTargetView> luma;
   winrt::com_ptr<ID3D11RenderTargetView> chroma;  // Cb and Cr, half as wide and high
+  // For a compute shader to write; null unless asked for, and where the graphics card has none.
+  winrt::com_ptr<ID3D11UnorderedAccessView> written_luma;
 };
 
 // Of an even width and height.
-Nv12Texture create_nv12_texture(ID3D11Device* device, FrameSize size);
+Nv12Texture create_nv12_texture(ID3D11Device* device, FrameSize size, bool written = false);
 
 }  // namespace usee::recorder_host

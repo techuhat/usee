@@ -31,6 +31,10 @@ enum class VideoInputMode {
   cpu_software,
 };
 
+// Whether the graphics card that pictures are captured on encodes H.264.
+// Without that the processor does, with Windows' own encoder.
+bool has_hardware_encoder(const D3DContext& d3d);
+
 // The first of `sizes` that the graphics card's own encoder keeps up with at
 // this frame rate, by what it says of itself. The last if it keeps up with none,
 // does not say, or there is no such encoder: Windows' own, which runs on the

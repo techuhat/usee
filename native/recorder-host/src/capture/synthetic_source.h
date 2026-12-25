@@ -12,7 +12,8 @@ namespace usee::recorder_host {
 // A test pattern on a screen of 60 Hz: a checkerboard with a box that moves a
 // step every 250 ms after start(). It gives a picture at each refresh for two
 // seconds, then for two seconds only when the box moves, as Windows does while
-// little changes. It exercises the whole encode, segment and journal pipeline
+// little changes; and as Windows does, it draws no more of each than what
+// changed (ADR-020). It exercises the whole encode, segment and journal pipeline
 // without touching the user's screen, so CI and automated tests never capture
 // real content, and shows the same picture at the same moment of every
 // recording, so tests can compare frames (docs/testing.md).
@@ -27,6 +28,7 @@ class SyntheticSource final : public FrameSource {
 
   FrameSize size() const override { return size_; }
   void start() override;
+  void refresh() noexcept override { whole_ = true; }
   void stop() noexcept override;
 
  private:
@@ -44,6 +46,7 @@ class SyntheticSource final : public FrameSource {
   PictureCallback on_picture_;
   FrameSize size_;
   std::int64_t origin_hns_ = 0;
+  std::atomic<bool> whole_{true};  // the next picture is to hold all of it
   std::atomic<bool> running_{false};
   std::thread thread_;
 };

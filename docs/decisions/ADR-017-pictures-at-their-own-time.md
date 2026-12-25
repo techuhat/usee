@@ -1,6 +1,6 @@
 # ADR-017: Each picture at the moment the screen showed it
 
-- Status: Accepted
+- Status: Accepted. Since 2026-12-25 a host that is late takes over every picture that waits instead of the newest alone, and asks Windows for no more pictures than a recording takes ([ADR-020](ADR-020-only-what-changes.md)).
 - Date: 2026-12-23
 - Owner: the project owner, who asked on 2026-12-23 for the cursor in recordings to move as it really did, with next to no delay. Maintained with the recorder host and the editor's preview.
 

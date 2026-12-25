@@ -25,11 +25,11 @@ std::optional<PictureSchedule::Shot> PictureSchedule::next(std::optional<std::in
     return shown_hns ? std::optional(at(0)) : std::nullopt;
   }
   if (shown_hns) {
-    // Three quarters of a frame, so that a screen a little faster than the
-    // recording is taken whole. One that comes sooner waits for the next, and
-    // is taken after all when there is none.
-    if (*shown_hns - last_hns_ >= lengths_.frame_hns * 3 / 4 ||
-        now_hns - last_hns_ >= lengths_.frame_hns) {
+    // One that comes sooner waits for the next, and is taken after all when
+    // there is none. A screen that keeps changing shows the next one before a
+    // frame and a half is over, whatever its rate.
+    if (*shown_hns - last_hns_ >= least_gap_hns(lengths_.frame_hns) ||
+        now_hns - last_hns_ >= lengths_.frame_hns * 3 / 2) {
       return at(std::max(*shown_hns, last_hns_ + kLeastHns));
     }
     return std::nullopt;

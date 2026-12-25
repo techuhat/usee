@@ -1,6 +1,8 @@
 #include "pch.h"
 
 #include <cmath>
+#include <fstream>
+#include <iterator>
 #include <mutex>
 #include <powerbase.h>
 
@@ -8,6 +10,7 @@
 #include "session/media_clock.h"
 #include "session/pause_clock.h"
 #include "session/picture_schedule.h"
+#include "session/recording_session.h"
 #include "session/task_queue.h"
 #include "session/video_recorder.h"
 #include "test_harness.h"
@@ -24,27 +27,26 @@ PictureSchedule schedule_of(int fps) {
   return PictureSchedule({kHnsPerSecond / fps, 2 * kHnsPerSecond, 10 * kHnsPerSecond});
 }
 
-// What a schedule takes of a screen that shows a picture at each of
-// `shown_hns`. Windows hands each one out 10 ms before.
+// What a recorder that looks every `look_hns` takes of a screen that shows a
+// picture at each of `shown_hns`. Windows hands each one out 10 ms before.
 std::vector<PictureSchedule::Shot> taken(PictureSchedule schedule,
                                          const std::vector<std::int64_t>& shown_hns,
-                                         std::int64_t until_hns) {
+                                         std::int64_t until_hns, std::int64_t look_hns = kMs) {
   std::vector<PictureSchedule::Shot> shots;
-  std::size_t arrived = 0;
-  std::size_t seen = 0;
-  for (std::int64_t now = 0; now <= until_hns; now += kMs) {
-    while (arrived < shown_hns.size() && shown_hns[arrived] - 10 * kMs <= now) {
-      ++arrived;
-    }
+  std::optional<std::int64_t> fresh;
+  auto next = shown_hns.begin();
+  for (std::int64_t now = 0; now <= until_hns; now += look_hns) {
     for (;;) {
-      const auto fresh = arrived > seen ? std::optional(shown_hns[arrived - 1]) : std::nullopt;
-      const auto shot = schedule.next(fresh, now);
-      if (!shot) {
+      const bool arrived = next != shown_hns.end() && *next - 10 * kMs <= now;
+      while (const auto shot = schedule.next(fresh, arrived ? std::min(now, *next) : now)) {
+        schedule.record(*shot);
+        fresh.reset();
+        shots.push_back(*shot);
+      }
+      if (!arrived) {
         break;
       }
-      schedule.record(*shot);
-      seen = arrived;
-      shots.push_back(*shot);
+      fresh = *next++;
     }
   }
   return shots;
@@ -72,13 +74,17 @@ TEST(a_recording_takes_every_picture_of_a_screen_of_about_its_rate) {
   }
 }
 
-TEST(a_recording_takes_a_faster_screen_evenly) {
-  for (const auto& [hertz, fps, step] : {std::tuple{144.0, 60, 2}, {240.0, 60, 3}, {60.0, 30, 2}, {144.0, 30, 4}}) {
+TEST(a_recording_takes_a_faster_screen_evenly_however_late_it_is) {
+  for (const auto& [hertz, fps, step] :
+       {std::tuple{90.0, 60, 2}, {120.0, 60, 2}, {144.0, 60, 2}, {240.0, 60, 3},
+        {50.0, 30, 2}, {59.94, 30, 2}, {60.0, 30, 2}, {144.0, 30, 4}}) {
     const auto times = refreshes(hertz, 5);
-    const auto shots = taken(schedule_of(fps), times, times.back());
-    CHECK(shots.size() >= times.size() / step - 1);
-    for (std::size_t index = 0; index < shots.size(); ++index) {
-      CHECK(shots[index].time_hns == times[index * step]);
+    for (const std::int64_t look : {kMs, 20 * kMs, 250 * kMs}) {
+      const auto shots = taken(schedule_of(fps), times, times.back(), look);
+      CHECK(shots.size() >= (times.size() - hertz / 4) / step - 1);
+      for (std::size_t index = 0; index < shots.size(); ++index) {
+        CHECK(shots[index].time_hns == times[index * step]);
+      }
     }
   }
 }
@@ -145,6 +151,25 @@ class GreyRecording {
     CapturedPicture picture = picture_of(d3d_, Bitmap(kSize.width, kSize.height, {grey, grey, grey}));
     picture.time_hns = wait_until(ms);
     recorder_.add(picture);
+  }
+  // Of which only `parts` changed.
+  void show_parts(double grey, std::int64_t ms, const std::vector<FrameRegion>& parts) {
+    CapturedPicture picture =
+        picture_in_parts(d3d_, Bitmap(kSize.width, kSize.height, {grey, grey, grey}), parts);
+    picture.time_hns = wait_until(ms);
+    recorder_.add(picture);
+  }
+  // Shown at each `ms`, all handed over at `late_ms`.
+  void show_late(const std::vector<std::pair<double, std::int64_t>>& shown, std::int64_t late_ms) {
+    std::vector<CapturedPicture> pictures;
+    for (const auto& [grey, ms] : shown) {
+      pictures.push_back(picture_of(d3d_, Bitmap(kSize.width, kSize.height, {grey, grey, grey})));
+      pictures.back().time_hns = epoch_ + ms * kMs;
+    }
+    wait_until(late_ms);
+    for (const CapturedPicture& picture : pictures) {
+      recorder_.add(picture);
+    }
   }
   void pause(std::int64_t ms) { CHECK(clock_.pause(wait_until(ms))); }
   void resume(std::int64_t ms) {
@@ -297,4 +322,78 @@ TEST(nothing_shown_while_a_recording_is_paused_is_in_it) {
   recording.end(900);
   check_moments(recording.moments(), {{0, 40}, {200, 90}, {300, 140}});
   CHECK(recording.segments().back().start_us + recording.segments().back().duration_us == 400'000);
+  CHECK(recording.counts().dropped == 0);  // what nobody was to see is not missing
+}
+
+TEST(of_what_a_pause_showed_only_the_last_goes_on_however_late_it_comes) {
+  GreyRecording recording(create_d3d_context());
+  recording.show(40, 0);
+  recording.pause(100);
+  recording.resume(200);
+  recording.show_late({{250, 120}, {200, 150}, {90, 190}, {140, 240}}, 250);
+  recording.end(350);
+  check_moments(recording.moments(), {{0, 40}, {100, 90}, {140, 140}});
+  CHECK(recording.counts().dropped == 0);
+}
+
+TEST(a_recording_puts_its_pictures_together_from_what_changed) {
+  for (const D3DContext& d3d : every_adapter()) {
+    GreyRecording recording(d3d);
+    recording.show(40, 0);
+    // The middle, which is looked at, does not change, and then it does.
+    recording.show_parts(200, 100, {{0, 0, 60, 60}});
+    recording.show_parts(90, 150, {{100, 40, 120, 100}});
+    recording.show_parts(140, 200, {{0, 0, 320, 170}});
+    recording.show_parts(250, 250, {{0, 175, 320, 5}, {300, 0, 20, 180}});
+    // Nothing changed: there is nothing to record.
+    recording.show_parts(250, 300, {});
+    recording.end(350);
+    check_moments(recording.moments(), {{0, 40}, {100, 40}, {150, 90}, {200, 140}, {250, 140}});
+    CHECK(recording.counts().captured == 6 && recording.counts().dropped == 0);
+  }
+}
+
+TEST(pictures_that_come_late_are_each_recorded_for_their_own_moment) {
+  GreyRecording recording(create_d3d_context());
+  recording.show(40, 0);
+  recording.show_late({{70, 100}, {100, 120}, {130, 140}}, 160);
+  recording.end(300);
+  check_moments(recording.moments(), {{0, 40}, {100, 70}, {120, 100}, {140, 130}});
+  CHECK(recording.counts().dropped == 0);
+}
+
+TEST(a_recorder_that_is_late_takes_no_more_than_its_frame_rate) {
+  // 111 pictures a second for a recording of 60: every second one, and the last.
+  GreyRecording recording(create_d3d_context());
+  recording.show(40, 0);
+  recording.show_late({{60, 100}, {80, 109}, {100, 118}, {120, 127}, {140, 136}, {160, 145}}, 180);
+  recording.end(300);
+  check_moments(recording.moments(), {{0, 40}, {100, 60}, {118, 100}, {136, 140}, {145, 160}});
+}
+
+TEST(without_an_encoder_in_the_graphics_card_a_recording_takes_at_most_30_pictures_a_second) {
+  struct : SessionObserver {
+    void on_segment_closed(const std::string&, const SegmentInfo&) override {}
+    void on_metrics(const std::string&, const SessionMetrics&) override {}
+    void on_stream_failed(const std::string&, StreamKind, const HostError&) override {}
+    void on_session_failed(const std::string&, const HostError&) override {}
+  } observer;
+  for (const std::int64_t asked : {60, 30, 25}) {
+    SessionOptions options;
+    options.session_id = "session-of-the-processor";
+    options.directory = test_file(L"processor");
+    options.synthetic_source = true;
+    options.fps_numerator = asked;
+    {
+      RecordingSession session(options, create_d3d_context(true), observer);
+      session.start();
+    }
+    // The project takes its frame rate from the journal.
+    std::ifstream file(options.directory / L"journal.ndjson");
+    const std::string journal{std::istreambuf_iterator<char>(file), {}};
+    file.close();
+    std::filesystem::remove_all(options.directory);
+    const auto rate = "\"frameRateNumerator\":" + std::to_string(std::min<std::int64_t>(asked, 30)) + ",";
+    CHECK(journal.find(rate) != std::string::npos);
+  }
 }

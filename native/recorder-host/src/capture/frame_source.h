@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
+#include <vector>
 
 #include <winrt/base.h>
 
@@ -21,15 +23,20 @@ struct FrameRegion {
   unsigned y = 0;
   unsigned width = 0;
   unsigned height = 0;
+
+  bool operator==(const FrameRegion&) const = default;
 };
 
-// One picture of a source. The source has only a few textures to give and each
-// picture that is kept holds one of them, so keep the newest alone.
+// One picture of a source. The source has only a few textures to give, and each
+// picture that is kept holds one of them.
 struct CapturedPicture {
   winrt::com_ptr<ID3D11Texture2D> texture;
   FrameSize content;            // how much of the texture, from its corner, is the picture
   std::int64_t time_hns = 0;    // when Windows shows it, on the QPC timeline
   std::shared_ptr<void> lease;  // gives the texture back once the last copy is gone
+  // Where it may differ from the picture before it; only there does the texture
+  // hold it (ADR-020). None given: the texture holds all of it.
+  std::optional<std::vector<FrameRegion>> changed;
 };
 
 // Receives each new picture on the source's own thread.
@@ -43,6 +50,8 @@ class FrameSource {
   virtual ~FrameSource() = default;
   virtual FrameSize size() const = 0;
   virtual void start() = 0;
+  // Has the next picture hold all of it, however little changes. Any thread.
+  virtual void refresh() noexcept = 0;
   virtual void stop() noexcept = 0;
 };
 

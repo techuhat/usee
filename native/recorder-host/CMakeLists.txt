@@ -19,6 +19,7 @@ add_library(recorder_host_core STATIC
   src/capture/d3d_context.cpp
   src/capture/display_capture.cpp
   src/capture/displays.cpp
+  src/capture/standing_picture.cpp
   src/capture/synthetic_source.cpp
   src/capture/windows.cpp
   src/encode/aac_encoder.cpp
@@ -70,6 +71,7 @@ add_shader(cover vs_4_0 kCoverShader)
 add_shader(average ps_4_0 kAverageShader)
 add_shader(luma ps_4_0 kLumaShader)
 add_shader(chroma ps_4_0 kChromaShader)
+add_shader(write_luma cs_5_0 kWriteLumaShader)
 
 target_include_directories(recorder_host_core PUBLIC src PRIVATE ${SHADER_DIRECTORY})
 target_compile_definitions(recorder_host_core PUBLIC
