@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { readdir } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { expect, test, type ElectronApplication } from '@playwright/test';
@@ -66,6 +66,19 @@ test('a recording gets out of the way and out of the picture, its bar controls i
     if (bar === undefined) throw new Error('The recording bar has no page.');
     const readout = bar.getByTestId('recording-bar-readout');
     await expect(readout).toContainText(/\d:\d\d/);
+    // Its light blinks with the seconds. An animation would have Windows draw the
+    // screen, and the recording take it, sixty times a second for nothing (ADR-020).
+    await expect(bar.locator('.live-dot.dim')).toHaveCount(1);
+    await expect(bar.locator('.live-dot:not(.dim)')).toHaveCount(1);
+    for (const shown of [bar, page]) {
+      const endless = await shown.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter(({ effect }) => effect?.getComputedTiming().iterations === Infinity).length,
+      );
+      expect(endless).toBe(0);
+    }
 
     // Paused, the time stands still, here and in the window.
     await bar.getByRole('button', { name: 'Pause recording' }).click();
@@ -96,6 +109,15 @@ test('a recording gets out of the way and out of the picture, its bar controls i
     await expect(page.getByRole('heading', { level: 2, name: /^Recording / })).toBeVisible({
       timeout: 60_000,
     });
+
+    // The log has each phase once, however often the recording told its progress.
+    const log = await readFile(path.join(launched.dataDirectory, 'logs', 'main.ndjson'), 'utf8');
+    expect(log.match(/recording\.state\.\w+/g)).toEqual([
+      'recording.state.preparing',
+      'recording.state.recording',
+      'recording.state.finalizing',
+      'recording.state.completed',
+    ]);
   } finally {
     await launched.close();
   }

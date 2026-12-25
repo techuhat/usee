@@ -277,6 +277,12 @@
     animation: folder-new 6s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
   }
 
+  @keyframes live-pulse {
+    50% {
+      opacity: 0.35;
+    }
+  }
+
   @keyframes welcome-fade {
     from {
       opacity: 0;

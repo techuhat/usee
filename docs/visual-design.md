@@ -18,7 +18,7 @@ usee shows other people's pictures. A room for judging pictures is grey, so that
 6. **The shell follows Windows' theme; the editor is dark.** Home, Recordings, Settings and the welcome tour are light or dark as Windows is. The editor, the recording bar and the area picker are always dark, as a picture is judged best in a dark surround and the bar must look the same over any app.
 7. **One typeface, Onest**, bundled with the app under the Open Font License. Size and weight make the order; there are no capitals-only labels. Times and measures use `tabular-nums`, so they do not shake as they change.
 8. **Corners follow size.** What holds more is rounder (`--round-panel` down to `--round-inner`), and an inner corner fits inside the one around it.
-9. **Motion answers something.** A colour changes in `--quick`, a thing takes its place in `--settle`. The intro, the welcome tour's pictures and the live dot are the only motion that starts on its own, and none of it plays when Windows asks for less motion.
+9. **Motion answers something.** A colour changes in `--quick`, a thing takes its place in `--settle`. The intro and the welcome tour's pictures are the only motion that starts on its own, and none of it plays when Windows asks for less motion. While usee records, nothing of its own moves: the live light is lit in one second and dim in the next, as the time beside it counts on (ADR-020).
 10. **Words read at 4.5:1 or better** in both themes and are never smaller than 12 px. A control is at least 24 px to hit. Whatever a colour says, a word, a shape or a name for screen readers says too, and every control works from the keyboard and in Windows' contrast themes.
 
 ## Papers

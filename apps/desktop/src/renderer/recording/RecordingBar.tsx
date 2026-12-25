@@ -5,6 +5,7 @@ import type { DesktopBridge, RecordingState, Result } from '@usee/contracts';
 import { Icon } from '../editor/ui';
 import { messageFor } from '../messages';
 import { formatDuration } from './format';
+import { LiveDot } from './LiveDot';
 
 type RecordingBarBridge = Pick<
   DesktopBridge,
@@ -108,7 +109,7 @@ export function RecordingBar({ bridge }: { readonly bridge: RecordingBarBridge }
           </>
         ) : recording !== null ? (
           <>
-            <span className={paused ? 'live-dot paused' : 'live-dot'} aria-hidden="true" />
+            <LiveDot recording={recording} />
             <span>{formatDuration(recording.metrics.elapsedUs)}</span>
             {paused && <span className="bar-state">Paused</span>}
           </>

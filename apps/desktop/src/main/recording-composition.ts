@@ -74,7 +74,13 @@ export async function composeRecording(
     now: () => new Date(),
   });
 
+  let { phase } = service.state;
   service.subscribe((state) => {
+    // A running recording tells its progress twice a second. The log says when it began.
+    if (state.phase === phase) {
+      return;
+    }
+    phase = state.phase;
     logger.log(
       state.phase === 'failed' ? 'ERROR' : 'INFO',
       `recording.state.${state.phase}`,

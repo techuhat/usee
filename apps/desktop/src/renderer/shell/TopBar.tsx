@@ -3,6 +3,7 @@ import { useStore } from 'zustand';
 import { WINDOW_GROUND } from '@usee/contracts';
 
 import { formatDuration } from '../recording/format';
+import { LiveDot } from '../recording/LiveDot';
 import type { RecordingStore } from '../recording/recording-store';
 import { Brand } from './Brand';
 
@@ -63,7 +64,7 @@ export function TopBar({
           title="Go to the recording"
           onClick={() => onNavigate('home')}
         >
-          <span className={recording.paused ? 'live-dot paused' : 'live-dot'} aria-hidden="true" />
+          <LiveDot recording={recording} />
           {recording.paused ? 'Paused' : 'Recording'} {formatDuration(recording.metrics.elapsedUs)}
         </button>
       )}

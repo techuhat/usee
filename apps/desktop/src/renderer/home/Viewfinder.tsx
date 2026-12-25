@@ -4,6 +4,7 @@ import { useStore } from 'zustand';
 import type { RecordingState } from '@usee/contracts';
 
 import { formatDuration } from '../recording/format';
+import { LiveDot } from '../recording/LiveDot';
 import { pointerChoiceOf } from '../recording/pointer-choice';
 import type { RecordingStore } from '../recording/recording-store';
 import type { Countdown } from '../recording/use-countdown';
@@ -48,7 +49,7 @@ function status(recording: RecordingState, countdown: Countdown): ReactNode {
     case 'recording':
       return (
         <div className="view-live" data-testid="recording-status">
-          <span className={recording.paused ? 'live-dot paused' : 'live-dot'} aria-hidden="true" />
+          <LiveDot recording={recording} />
           <strong>
             {recording.paused ? 'Paused' : 'Recording'}{' '}
             {formatDuration(recording.metrics.elapsedUs)}
