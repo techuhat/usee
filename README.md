@@ -44,7 +44,7 @@ Built for developers who record demos, tutorials and the bug that stops happenin
   <tr>
     <td width="50%" valign="top">
       <b>🎥 Record</b><br>
-      A whole screen, one window or an area you draw, at 30 or 60 fps, with your microphone and the sound your computer plays. As large as your screen, up to 4K, where your graphics card keeps up. A small bar that stays out of the recording pauses it, takes screenshots and stops it (so do the tray and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F10</kbd>).
+      A screen, all of them at once in one wide video, a window or an area you draw, at 30 or 60 fps, with your microphone and the sound your computer plays. As large as your screen, up to 4K, where your graphics card keeps up. A small bar that stays out of the recording pauses it, takes screenshots and stops it (so do the tray and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F10</kbd>).
     </td>
     <td width="50%" valign="top">
       <b>🔍 Auto zoom</b><br>
@@ -74,7 +74,7 @@ Built for developers who record demos, tutorials and the bug that stops happenin
   <tr>
     <td valign="top">
       <b>✂️ Timeline</b><br>
-      Split, trim, ripple-delete and change speed from 0.25× to 4×, with undo and redo. Each clip shows its frames and its waveform. <kbd>Ctrl</kbd>+<kbd>Z</kbd> works here, unlike in production.
+      Split, trim, ripple-delete, change speed from 0.25× to 4×, and put another recording after the end, with undo and redo. Each clip shows its frames and its waveform. <kbd>Ctrl</kbd>+<kbd>Z</kbd> works here, unlike in production.
     </td>
     <td valign="top">
       <b>📦 Export</b><br>
@@ -150,13 +150,13 @@ The Electron app holds the interface, the editing and the export. Capture runs i
 
 usee has one maintainer and a finite number of evenings. If an update runs late, or a bug you know by name is still open, don't wait for me: fix it and send the pull request. For once, `git blame` will say something nice about you.
 
-It has worked before. [#12](https://github.com/techuhat/usee/issues/12), every cut sending the sound back to the start of the video, came from [BrannonKing](https://github.com/BrannonKing) with its cause and its fix, and usee 0.1.4 has both.
+It works, too. [BrannonKing](https://github.com/BrannonKing) opened [four issues](https://github.com/techuhat/usee/issues?q=is%3Aissue+author%3ABrannonKing) in one hour, one of them with its cause and its fix. All four are in usee now: sound that stays with its clip, a Delete button, all screens at once, and one recording after another.
 
 - **Good for an evening:** a button that shows an exported video in its folder, or anything else [CONTRIBUTING.md](CONTRIBUTING.md#good-places-to-start) lists as small.
-- **Good for more than one:** [joining two recordings](https://github.com/techuhat/usee/issues/11), [all screens at once](https://github.com/techuhat/usee/issues/9), or what the [roadmap](docs/roadmap.md) marks **Next**.
-- **Good without any code:** usee was made and measured on one laptop, with AMD graphics and one screen. If yours is different, try usee on it and say what happened.
+- **Good for more than one:** faster exports, or what the [roadmap](docs/roadmap.md) marks **Next**.
+- **Good without any code:** usee was made and measured on one laptop, with AMD graphics and one screen. If yours is different, try usee on it and say what happened. If you have two screens, [record them both](https://github.com/techuhat/usee/issues/9): so far only made-up ones have been.
 
-[CONTRIBUTING.md](CONTRIBUTING.md) has the setup and the checks to run. Questions and ideas go to [Discussions](https://github.com/techuhat/usee/discussions), and [GitHub Sponsors](https://github.com/sponsors/techuhat) pays for the chai the C++ build needs. Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+[CONTRIBUTING.md](CONTRIBUTING.md) has the setup and the checks to run. Questions and ideas go to [Discussions](https://github.com/techuhat/usee/discussions), and [GitHub Sponsors](https://github.com/sponsors/techuhat) pays for the chai the C++ build needs, with a little more sugar than usual. Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## 🔏 Code signing policy
 

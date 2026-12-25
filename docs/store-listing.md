@@ -36,7 +36,7 @@ usee is a free, open-source screen recorder and editor for Windows. Record a scr
 Everything stays on your computer. usee has no account and no telemetry, and it never uploads your recordings. There is no watermark, no trial, and no email asking why you left.
 
 Record
-• A whole screen, one window or an area you draw, at 30 or 60 fps, as large as your screen, up to 4K, where your graphics card keeps up
+• A screen, all of them at once in one wide video, a window or an area you draw, at 30 or 60 fps, as large as your screen, up to 4K, where your graphics card keeps up
 • Your microphone, when you pick one for that recording
 • The sound your computer plays, once you switch it on
 • A three-second countdown first, then a small bar, never in the recording, to pause, take screenshots and stop
@@ -48,7 +48,7 @@ Edit
 • A highlight at the cursor: a circle, or a line to read along, for lessons and long error messages
 • Backgrounds (plain colours, your own image or a blur of the recording), padding, rounded corners, shadow and aspect ratios
 • Words, arrows and boxes, and blur for anything private, such as the .env you never opened
-• A timeline with split, trim, speed changes, undo and redo
+• A timeline with split, trim, speed changes, undo and redo, and another recording after the end
 
 Export
 • MP4 at 1080p30, 1080p60, 1440p30 or 4K30
@@ -82,13 +82,13 @@ A free, open-source screen recorder for Windows. It zooms in where you click, fo
 
 ### Product features
 
-1. Records a screen, a window or an area, at 30 or 60 fps, with your microphone and the sound your computer plays
+1. Records a screen, all of them at once, a window or an area, at 30 or 60 fps, with your microphone and the sound your computer plays
 2. Zooms in where you click and follows the pointer
 3. 3D camera moves with presets, drag to turn and a lens setting
 4. A smooth cursor with click effects, a spotlight and a highlight to read along
 5. Plain backgrounds or your own image, padding, rounded corners and shadow
 6. Words, arrows and boxes, and blur for anything private
-7. A timeline with split, trim, speed, undo and redo
+7. A timeline with split, trim, speed, undo and redo, and another recording after the end
 8. MP4 export up to 4K
 9. No account and no telemetry: recordings stay on your computer
 10. Free and open source, under the MIT License
@@ -97,13 +97,14 @@ A free, open-source screen recorder for Windows. It zooms in where you click, fo
 
 In this order, from `docs/store/screenshots/` (1920 × 1200). They show the real app with made-up recordings, pages drawn for these pictures, not anyone's screen.
 
-| File              | Caption                                                            |
-| ----------------- | ------------------------------------------------------------------ |
-| `1-3d-camera.png` | The camera turns in 3D toward each click                           |
-| `2-highlight.png` | A line to read along, for lessons and long error messages          |
-| `3-canvas.png`    | Eleven plain backgrounds or your own image, with rounded corners   |
-| `4-export.png`    | Export an MP4 at up to 4K                                          |
-| `5-home.png`      | Pick a screen, a window or an area, and see how it will look first |
+| File                  | Caption                                                                         |
+| --------------------- | ------------------------------------------------------------------------------- |
+| `1-3d-camera.png`     | The camera turns in 3D toward each click                                        |
+| `2-highlight.png`     | A line to read along, for lessons and long error messages                       |
+| `3-canvas.png`        | Eleven plain backgrounds or your own image, with rounded corners                |
+| `4-export.png`        | Export an MP4 at up to 4K                                                       |
+| `5-home.png`          | Pick a screen, all of them, a window or an area, and see how it will look first |
+| `6-add-recording.png` | Put another recording after the end, with its edits                             |
 
 ### Store logos
 

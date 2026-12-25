@@ -23,13 +23,13 @@ An evening's work:
 
 More than an evening, so talk it over in the issue first:
 
-- **Join two recordings** ([#11](https://github.com/techuhat/usee/issues/11)), which would also bring the import of any other video closer.
-- **Record all screens at once** ([#9](https://github.com/techuhat/usee/issues/9)), in the C++ recorder host.
+- **Import a video you already have.** A recording can already stand after another one ([ADR-022](docs/decisions/ADR-022-join-recordings.md)); a video from anywhere else is the rest of the way.
 - **Faster exports.** A minute of 1080p at 60 fps takes five or six to export on the laptop usee is made on. If you own a profiler and a grudge, this one is for you.
 - Anything marked **Next** in [docs/roadmap.md](docs/roadmap.md).
 
 No code at all:
 
+- **Record two screens at once** ([#9](https://github.com/techuhat/usee/issues/9)). It works with two made-up ones; the laptop it was written on has one. If you have two, you have the test bench I am missing.
 - **Run usee on a computer unlike mine.** It was made and measured on one laptop, with AMD graphics and one screen. NVIDIA, Intel, two screens, a 144 Hz one: tell [Discussions](https://github.com/techuhat/usee/discussions) what happened, also when nothing did. "Works on my machine" is a contribution here.
 
 ## Set up
