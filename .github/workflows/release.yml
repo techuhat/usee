@@ -109,8 +109,10 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           awk -v heading="## [$version]" \
-            'index($0, heading) == 1 { on = 1; next } on && /^(## )?\[/ { exit } on { print }' \
+            'index($0, heading) == 1 { on = 1; next } on && /^(## \[|\[[^]]+\]: )/ { exit } on { print }' \
             CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md \
+            || { echo "::error::CHANGELOG.md says nothing about $version"; exit 1; }
           cat >> notes.md <<EOF
 
           ### Download
