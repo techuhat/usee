@@ -42,6 +42,8 @@ class Bitmap {
   std::vector<Rgb> pixels;
 };
 
+// In a texture that can only be read, as those of Windows' captures are: it
+// takes no notice of what is copied into it.
 inline CapturedPicture picture_of(const D3DContext& d3d, const Bitmap& bitmap) {
   std::vector<std::uint32_t> bgra(bitmap.pixels.size());
   for (std::size_t index = 0; index < bgra.size(); ++index) {
@@ -50,9 +52,11 @@ inline CapturedPicture picture_of(const D3DContext& d3d, const Bitmap& bitmap) {
                   (static_cast<std::uint32_t>(pixel.g) << 8) | static_cast<std::uint32_t>(pixel.b);
   }
   CapturedPicture picture;
-  picture.texture = create_frame_texture(d3d.device.get(), bitmap.width, bitmap.height);
   picture.content = {bitmap.width, bitmap.height};
-  d3d.context->UpdateSubresource(picture.texture.get(), 0, nullptr, bgra.data(), bitmap.width * 4, 0);
+  const CD3D11_TEXTURE2D_DESC description(DXGI_FORMAT_B8G8R8A8_UNORM, bitmap.width, bitmap.height, 1, 1,
+                                          D3D11_BIND_SHADER_RESOURCE, D3D11_USAGE_IMMUTABLE);
+  const D3D11_SUBRESOURCE_DATA pixels{bgra.data(), bitmap.width * 4, 0};
+  winrt::check_hresult(d3d.device->CreateTexture2D(&description, &pixels, picture.texture.put()));
   return picture;
 }
 

@@ -12,14 +12,6 @@ constexpr std::size_t kMostParts = 32;
 unsigned right_of(const FrameRegion& region) { return region.x + region.width; }
 unsigned bottom_of(const FrameRegion& region) { return region.y + region.height; }
 
-std::uint64_t area_of(const std::vector<FrameRegion>& parts) {
-  std::uint64_t area = 0;
-  for (const FrameRegion& part : parts) {
-    area += std::uint64_t{part.width} * part.height;
-  }
-  return area;
-}
-
 // What two regions share; empty if they do not meet.
 FrameRegion shared(const FrameRegion& a, const FrameRegion& b) {
   const unsigned left = std::max(a.x, b.x);
@@ -80,11 +72,13 @@ bool StandingPicture::update(const CapturedPicture& picture) {
   if (!standing_) {
     return false;  // a part of a picture nobody has seen; a source begins with a whole one
   }
-  // What the picture has of the kept region: a window may have been made smaller.
-  const FrameRegion there = shared(kept_, {0, 0, picture.content.width, picture.content.height});
+  // What a picture has of the kept region: a window may have been made smaller.
+  const auto kept_of = [&](const CapturedPicture& of) {
+    return shared(kept_, {0, 0, of.content.width, of.content.height});
+  };
   std::vector<FrameRegion> parts;
   for (const FrameRegion& part : *picture.changed) {
-    if (const FrameRegion kept = shared(part, there); kept.width > 0) {
+    if (const FrameRegion kept = shared(part, kept_of(picture)); kept.width > 0) {
       parts.push_back(kept);
     }
   }
@@ -92,24 +86,26 @@ bool StandingPicture::update(const CapturedPicture& picture) {
     return false;
   }
 
-  const std::vector<FrameRegion> rest = without(there, parts);
-  const bool stays = area_of(parts) <= area_of(rest);
-  CapturedPicture whole = stays ? *standing_ : picture;
-  const CapturedPicture& other = stays ? picture : *standing_;
+  if (!own_) {
+    own_ = create_frame_texture(device_.get(), right_of(kept_), bottom_of(kept_));
+  }
+  const auto copy = [&](const CapturedPicture& from, const std::vector<FrameRegion>& regions) {
+    for (const FrameRegion& region : regions) {
+      const D3D11_BOX box{region.x, region.y, 0, right_of(region), bottom_of(region), 1};
+      context_->CopySubresourceRegion(own_.get(), 0, region.x, region.y, 0, from.texture.get(), 0, &box);
+    }
+  };
   {
     // One step for whoever copies the picture meanwhile, for a screenshot.
     const DeviceLock lock(context_.get());
-    for (const FrameRegion& part : stays ? parts : rest) {
-      const D3D11_BOX box{part.x, part.y, 0, right_of(part), bottom_of(part), 1};
-      context_->CopySubresourceRegion(whole.texture.get(), 0, part.x, part.y, 0,
-                                      other.texture.get(), 0, &box);
+    if (standing_->texture != own_) {
+      copy(*standing_, without(kept_of(*standing_), parts));
     }
-    // One of the two textures goes back to Windows, which may be waiting for it.
+    copy(picture, parts);
+    // The source's textures go back to it, and it may be waiting for them.
     context_->Flush();
   }
-  whole.time_hns = picture.time_hns;
-  whole.changed.reset();
-  standing_ = std::move(whole);
+  standing_ = CapturedPicture{own_, picture.content, picture.time_hns};
 
   changes_.insert(changes_.end(), parts.begin(), parts.end());
   if (changes_.size() > kMostParts) {

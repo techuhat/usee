@@ -172,7 +172,13 @@ void DisplayCapture::open(const Options& options, bool in_parts) {
   });
 }
 
-DisplayCapture::~DisplayCapture() { stop(); }
+DisplayCapture::~DisplayCapture() {
+  stop();
+  // Windows' capture service can lock itself up over a window that closes while
+  // its item is let go, and the call never comes back (seen on build 26300). On
+  // a thread of its own it cannot keep a recording from ending.
+  std::thread([item = std::exchange(item_, nullptr)]() mutable { item = nullptr; }).detach();
+}
 
 void DisplayCapture::start() { session_.StartCapture(); }
 

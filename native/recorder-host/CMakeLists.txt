@@ -90,6 +90,7 @@ enable_testing()
 add_executable(recorder-host-tests
   tests/test_main.cpp
   tests/audio_tests.cpp
+  tests/capture_tests.cpp
   tests/input_tests.cpp
   tests/media_tests.cpp
   tests/picture_tests.cpp
@@ -99,5 +100,5 @@ add_executable(recorder-host-tests
 )
 target_include_directories(recorder-host-tests PRIVATE tests)
 target_precompile_headers(recorder-host-tests PRIVATE src/pch.h)
-target_link_libraries(recorder-host-tests PRIVATE recorder_host_core powrprof)
+target_link_libraries(recorder-host-tests PRIVATE recorder_host_core gdi32 powrprof)
 add_test(NAME recorder-host-tests COMMAND recorder-host-tests)

@@ -454,7 +454,7 @@ TEST(a_standing_picture_says_when_nothing_that_is_kept_changed) {
   }
 }
 
-TEST(a_standing_picture_holds_one_of_the_sources_textures) {
+TEST(a_standing_picture_holds_a_texture_of_the_source_only_while_that_is_all_of_it) {
   const D3DContext d3d = create_d3d_context();
   StandingPicture standing(d3d, {0, 0, 96, 48});
   std::vector<std::shared_ptr<void>> leases;
@@ -464,17 +464,19 @@ TEST(a_standing_picture_holds_one_of_the_sources_textures) {
   const auto update = [&](CapturedPicture picture) {
     picture.lease = leases.emplace_back(std::make_shared<int>(0));
     standing.update(picture);
+    return standing.picture()->texture;
   };
   const Bitmap screen = noise(96, 48);
+  // A whole picture stands as it came, without being copied.
   update(picture_of(d3d, screen));
   CHECK(leases[0].use_count() == 2 && held() == 1);
-  // A small change is copied over; a large one brings its own texture.
-  update(picture_in_parts(d3d, screen, {{0, 0, 40, 40}}));
-  CHECK(leases[0].use_count() == 2 && held() == 1);
-  update(picture_in_parts(d3d, screen, {{0, 0, 96, 40}}));
-  CHECK(leases[2].use_count() == 2 && held() == 1);
-  update(picture_in_parts(d3d, screen, {}));
-  CHECK(leases[2].use_count() == 2 && held() == 1);
+  // From the first part on the picture is one of the host's own, always the same.
+  const auto own = update(picture_in_parts(d3d, screen, {{0, 0, 40, 40}}));
+  CHECK(held() == 0);
+  CHECK(update(picture_in_parts(d3d, screen, {{0, 0, 96, 40}})) == own && held() == 0);
+  update(picture_of(d3d, screen));
+  CHECK(leases[3].use_count() == 2 && held() == 1);
+  CHECK(update(picture_in_parts(d3d, screen, {{5, 5, 1, 1}})) == own && held() == 0);
 }
 
 TEST(output_size_fits_its_bounds_and_keeps_the_aspect_ratio) {

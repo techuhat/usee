@@ -19,7 +19,7 @@ The computer felt slow while usee recorded. Since ADR-017 nothing is encoded whi
 
 Since Windows 11 24H2, Windows can draw no more of a picture than what changed, and says where that is (`IGraphicsCaptureSession4`, `IDirect3D11CaptureFrame2`). The host asks for this.
 
-- Around the parts that changed, the texture holds whatever an earlier picture left there. Microsoft's documentation does not say so; it was measured. `StandingPicture` therefore keeps the whole picture that stands. A small change is copied into it. After a large one the new texture takes its place, once everything that did not change has been copied over. It is one of the capture's own textures either way, so this takes no more memory, and never more than half a picture is copied.
+- Around the parts that changed, the texture holds whatever an earlier picture left there. Microsoft's documentation does not say so; it was measured. `StandingPicture` therefore keeps the whole picture that stands, and copies the parts into it. It does so in a texture of the host's own, made when the first part comes: Windows takes no notice of what is written into the textures of a capture, and reports no error either. For a 4K screen that is 33 MB.
 - `PictureConverter` keeps the picture it made for the encoder, and draws only the places where the change shows, a few pixels wider, as far as its filters reach. The encoder gets a copy.
 - The brightness, which was most of that work, is computed instead of drawn on a graphics card that allows it: a compute shader with the same formula as the pixel shader. Windows' software device draws faster than it computes, so there it is still drawn.
 - Pictures are whole, as they always were, on an older Windows, of a display that is turned, and where Windows draws the pointer into the recording. Nobody has measured the last two in parts.
@@ -65,7 +65,9 @@ The graphics card slows down when it has less to do, so these shares compare bet
 - Drawing the brightness of a 4K picture at 1080p took 1.6 ms, and computing it takes 0.34 ms. At 1440p it was 3.0 ms and is 0.63 ms.
 - The video engine of the graphics card, which encodes, is as busy as before while everything changes, at about 65 %.
 - With Windows' software encoder a recording at 1080p takes 161 % of a core at 60 pictures a second and 80 % at 30. Of the whole laptop that is 72 to 82 % against 53 to 56 %.
-- In the pictures put together from parts, no pixel differed from whole pictures of the same window, nor from what the window really showed.
+- The window of that table lay behind others. For one that can partly be seen the shares were 24 and 18 % against 4 and 3 % (80 × 80 pixels, on battery). With nine tenths of it changing they were 20 and 17 % against 21 and 18 %: there the parts gain nothing, and putting them together costs next to nothing.
+- What the host puts together is what a window shows. One of the test's own was drawn into, scrolled and resized at random and compared 62 times, and no pixel differed. `native/recorder-host/tests/capture_tests.cpp` compares it again for whoever asks for it (docs/testing.md). The first version wrote into Windows' textures and was wrong nearly every time, which no other test could see: theirs were textures one can write into. They no longer are.
+- Windows' capture service can lock itself up over a window that closes while its capture is let go. On build 26300 that call once never came back. The host makes it on a thread of its own, so the recording ends all the same.
 - `framesDropped` no longer counts what was shown during a pause.
 - Not measured yet: the graphics cards of Intel and NVIDIA. Where one of them cannot do what is asked, the host does without it, as it does on an older Windows.
 - Projects and the protocol stay as they are.
