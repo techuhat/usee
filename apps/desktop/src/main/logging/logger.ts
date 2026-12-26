@@ -40,7 +40,13 @@ export function createFileLogger(options: FileLoggerOptions): Logger {
   const maxBytes = options.maxBytes ?? 5 * 1024 * 1024;
   const maxFiles = options.maxFiles ?? 3;
   const file = path.join(options.directory, 'main.ndjson');
-  const profile = process.env['USERPROFILE'];
+  const profiles = [
+    ...new Set(
+      [process.env['USERPROFILE'], process.env['HOME']].filter(
+        (value): value is string => value !== undefined && value !== '',
+      ),
+    ),
+  ];
   mkdirSync(options.directory, { recursive: true });
 
   const rotateIfNeeded = () => {
@@ -75,7 +81,9 @@ export function createFileLogger(options: FileLoggerOptions): Logger {
           : Object.fromEntries(
               Object.entries(safeContext).map(([key, value]) => [
                 key,
-                typeof value === 'string' ? redactUserPaths(value, profile) : value,
+                typeof value === 'string'
+                  ? profiles.reduce((text, home) => redactUserPaths(text, home), value)
+                  : value,
               ]),
             );
       const record = {

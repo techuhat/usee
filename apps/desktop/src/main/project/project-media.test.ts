@@ -1,3 +1,5 @@
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -76,5 +78,54 @@ describe('ProjectMedia', () => {
 
     lease.release();
     expect(media.resolve(url ?? '')).toBeUndefined();
+  });
+
+  it('resolveSafe refuses symbolic links on files, parent directories, and leased paths', async () => {
+    const temp = await realpath(await mkdtemp(path.join(tmpdir(), 'project-media-')));
+    try {
+      const bundle = path.join(temp, 'Recording.screenproj');
+      const outside = path.join(temp, 'outside');
+      const mediaDir = path.join(bundle, 'media', 'originals', 's');
+      await mkdir(mediaDir, { recursive: true });
+      await mkdir(outside, { recursive: true });
+      const secret = path.join(outside, 'secret.mp4');
+      await writeFile(secret, 'outside bytes');
+      const realVideo = path.join(mediaDir, 'real.mp4');
+      await writeFile(realVideo, 'inside bytes');
+      const linkFile = path.join(mediaDir, 'link.mp4');
+      await symlink(secret, linkFile);
+      await symlink(outside, path.join(bundle, 'media', 'originals', 'escape'));
+
+      const media = new ProjectMedia();
+      media.publish(bundle, [
+        { id: 'real', relativePath: 'media/originals/s/real.mp4' },
+        { id: 'link', relativePath: 'media/originals/s/link.mp4' },
+        { id: 'dirlink', relativePath: 'media/originals/escape/secret.mp4' },
+      ]);
+      await expect(media.resolveSafe(media.urlFor('real') ?? '')).resolves.toEqual({
+        filePath: realVideo,
+        contentType: 'video/mp4',
+      });
+      await expect(media.resolveSafe(media.urlFor('link') ?? '')).resolves.toBeUndefined();
+      await expect(media.resolveSafe(media.urlFor('dirlink') ?? '')).resolves.toBeUndefined();
+
+      const lease = media.leaseAssets(
+        {
+          real: realVideo,
+          link: linkFile,
+          dirlink: path.join(bundle, 'media', 'originals', 'escape', 'secret.mp4'),
+        },
+        bundle,
+      );
+      await expect(media.resolveSafe(lease.urlFor('real') ?? '')).resolves.toEqual({
+        filePath: realVideo,
+        contentType: 'video/mp4',
+      });
+      await expect(media.resolveSafe(lease.urlFor('link') ?? '')).resolves.toBeUndefined();
+      await expect(media.resolveSafe(lease.urlFor('dirlink') ?? '')).resolves.toBeUndefined();
+      lease.release();
+    } finally {
+      await rm(temp, { recursive: true, force: true });
+    }
   });
 });

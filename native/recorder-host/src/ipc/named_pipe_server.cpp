@@ -16,7 +16,10 @@ std::wstring current_user_sid() {
     check_hr(HRESULT_FROM_WIN32(GetLastError()), ErrorCategory::native, "native.token-unavailable");
   }
   DWORD size = 0;
-  GetTokenInformation(token.get(), TokenUser, nullptr, 0, &size);
+  if (GetTokenInformation(token.get(), TokenUser, nullptr, 0, &size) ||
+      GetLastError() != ERROR_INSUFFICIENT_BUFFER || size == 0) {
+    check_hr(HRESULT_FROM_WIN32(GetLastError()), ErrorCategory::native, "native.token-unavailable");
+  }
   std::vector<std::byte> buffer(size);
   if (!GetTokenInformation(token.get(), TokenUser, buffer.data(), size, &size)) {
     check_hr(HRESULT_FROM_WIN32(GetLastError()), ErrorCategory::native, "native.token-unavailable");

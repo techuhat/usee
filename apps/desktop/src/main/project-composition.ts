@@ -291,7 +291,7 @@ export function composeProjects(
       if (!resolved.ok) {
         return resolved;
       }
-      const lease = media.leaseAssets(resolved.value);
+      const lease = media.leaseAssets(resolved.value, projectsRoot);
       const mediaUrls = Object.fromEntries(
         assetIds.flatMap((assetId) => {
           const url = lease.urlFor(assetId);

@@ -514,7 +514,31 @@ describe('project repository', () => {
       own,
     );
 
+    // Non-media paths inside the other bundle are also refused.
+    await mkdir(path.join(second.projectPath, 'recovery'), { recursive: true });
+    await writeFile(path.join(second.projectPath, 'recovery', 'notes.mp4'), 'not media');
+    await rewrite({
+      ...project,
+      assets: project.assets.map((asset) =>
+        asset.kind === 'video' ? { ...asset, relativePath: 'recovery/notes.mp4' } : asset,
+      ),
+    });
+    await expect(joining()).resolves.toMatchObject(failed('project.manifest-invalid'));
+
+    // A symlinked target directory inside the open project is refused before linking.
     await rewrite(project);
+    const elsewhere = await realpath(await mkdtemp(path.join(tmpdir(), 'project-target-escape-')));
+    const targetMediaDir = path.join(first.projectPath, 'media', 'originals', 'session-2');
+    try {
+      await mkdir(path.dirname(targetMediaDir), { recursive: true });
+      await symlink(elsewhere, targetMediaDir, 'junction');
+      await expect(joining()).resolves.toMatchObject(failed('project.invalid'));
+      await expect(readdir(elsewhere)).resolves.toEqual([]);
+    } finally {
+      await rm(targetMediaDir, { force: true });
+      await rm(elsewhere, { recursive: true, force: true });
+    }
+
     await rm(path.join(second.projectPath, second.video.relativePath));
     await expect(joining()).resolves.toMatchObject(failed('project.asset-not-found'));
   });
@@ -739,5 +763,28 @@ describe('project repository', () => {
       error: { category: 'storage', code: 'storage.recycle-failed', retryable: true },
     });
     await expect(repository().open(projectPath)).resolves.toMatchObject({ ok: true });
+  });
+
+  it('refuses symbolic links for bundle roots and derived directories', async () => {
+    const real = await writeBundle('Real', manifestFor('Real'));
+    const siblingLink = path.join(projectsRoot, 'SiblingLink.screenproj');
+    await symlink(real, siblingLink, 'junction');
+    await expect(repository().open(siblingLink)).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'project.outside-projects-folder' },
+    });
+
+    const outside = await realpath(await mkdtemp(path.join(tmpdir(), 'project-derived-escape-')));
+    try {
+      await symlink(outside, path.join(real, 'derived'), 'junction');
+      const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 0xff, 0xd9]);
+      await expect(repository().writeThumbnail(real, jpeg)).resolves.toMatchObject({
+        ok: false,
+        error: { code: 'project.invalid' },
+      });
+      await expect(readdir(outside)).resolves.toEqual([]);
+    } finally {
+      await rm(outside, { recursive: true, force: true });
+    }
   });
 });

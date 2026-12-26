@@ -257,14 +257,16 @@ void DisplayPointerTracker::run() {
         if (message.message == WM_INPUT) {
           UINT size = 0;
           const auto input = reinterpret_cast<HRAWINPUT>(message.lParam);
-          GetRawInputData(input, RID_INPUT, nullptr, &size, sizeof(RAWINPUTHEADER));
-          buffer.resize(size);
-          if (size >= sizeof(RAWINPUTHEADER) &&
-              GetRawInputData(input, RID_INPUT, buffer.data(), &size, sizeof(RAWINPUTHEADER)) ==
-                  size) {
-            const auto* raw = reinterpret_cast<const RAWINPUT*>(buffer.data());
-            if (raw->header.dwType == RIM_TYPEMOUSE) {
-              emit_buttons(raw->data.mouse.usButtonFlags, now);
+          if (GetRawInputData(input, RID_INPUT, nullptr, &size, sizeof(RAWINPUTHEADER)) !=
+                  static_cast<UINT>(-1) &&
+              size >= sizeof(RAWINPUTHEADER)) {
+            buffer.resize(size);
+            if (GetRawInputData(input, RID_INPUT, buffer.data(), &size, sizeof(RAWINPUTHEADER)) ==
+                size) {
+              const auto* raw = reinterpret_cast<const RAWINPUT*>(buffer.data());
+              if (raw->header.dwType == RIM_TYPEMOUSE) {
+                emit_buttons(raw->data.mouse.usButtonFlags, now);
+              }
             }
           }
         }

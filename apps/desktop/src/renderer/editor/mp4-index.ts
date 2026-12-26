@@ -283,6 +283,9 @@ function parseTrack(reader: Reader, trak: Box): Mp4VideoTrack | undefined {
   const sync = new Set<number>();
   if (stss !== undefined) {
     const entries = reader.u32(stss.start + 4);
+    if (entries > count) {
+      throw new Malformed('stss has more entries than samples');
+    }
     for (let index = 0; index < entries; index += 1) {
       sync.add(reader.u32(stss.start + 8 + index * 4) - 1);
     }

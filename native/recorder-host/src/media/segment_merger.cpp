@@ -2,6 +2,8 @@
 
 #include "media/segment_merger.h"
 
+#include <limits>
+
 #include "protocol/json.h"
 #include "session/media_clock.h"
 #include "util/host_error.h"
@@ -197,8 +199,26 @@ class SegmentStream {
     }
     UINT32 rate = 0;
     check_read(type_->GetUINT32(MF_MT_AUDIO_SAMPLES_PER_SECOND, &rate));
-    std::int64_t origin = first.start_us * rate / 1'000'000;
+    if (rate == 0) {
+      throw HostError(ErrorCategory::storage, "storage.segment-unreadable", false);
+    }
+    constexpr std::uint64_t kMaxFrames =
+        static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max());
+    const std::uint64_t start_us = static_cast<std::uint64_t>(first.start_us);
+    const std::uint64_t whole_seconds = start_us / 1'000'000;
+    if (whole_seconds > kMaxFrames / rate) {
+      throw HostError(ErrorCategory::storage, "storage.journal-invalid", false);
+    }
+    const std::uint64_t whole_frames = whole_seconds * rate;
+    const std::uint64_t frac_frames = ((start_us % 1'000'000) * rate) / 1'000'000;
+    if (frac_frames > kMaxFrames - whole_frames) {
+      throw HostError(ErrorCategory::storage, "storage.journal-invalid", false);
+    }
+    std::int64_t origin = static_cast<std::int64_t>(whole_frames + frac_frames);
     for (size_t previous = 0; previous < index; ++previous) {
+      if (segments_[previous].frames > std::numeric_limits<std::int64_t>::max() - origin) {
+        throw HostError(ErrorCategory::storage, "storage.journal-invalid", false);
+      }
       origin += segments_[previous].frames;
     }
     return audio_frames_to_hns(origin, rate);
