@@ -38,7 +38,13 @@ import {
   type ProjectManifest,
 } from '@usee/project-format';
 
-import { fileSize, shareFile, writeFileAtomic } from './file-operations';
+import {
+  fileSize,
+  resolveFileNoSymlinks,
+  resolveWriteTargetNoSymlinks,
+  shareFile,
+  writeFileAtomic,
+} from './file-operations';
 import { readImageFile } from './image-file';
 
 // Manifests are small; this only bounds a damaged or hostile file.
@@ -104,13 +110,17 @@ function readFailure(failure: ManifestReadFailure): RepositoryError {
   }
 }
 
-function bundlePath(projectPath: string, relativePath: string): string {
-  return path.join(projectPath, ...relativePath.split('/'));
-}
-
-function insideDirectory(root: string, target: string): boolean {
-  const relative = path.relative(root, target);
-  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
+function isAllowedImportAssetPath(
+  kind: ProjectManifest['project']['assets'][number]['kind'],
+  relativePath: string,
+): boolean {
+  if (kind === 'video' || kind === 'audio') {
+    return relativePath.startsWith('media/');
+  }
+  if (kind === 'event') {
+    return relativePath.startsWith('metadata/interactions/');
+  }
+  return false;
 }
 
 /**
@@ -123,14 +133,19 @@ export async function persistMigration(
   migrated: ProjectManifest,
   fromVersion: number,
 ): Promise<void> {
-  const backup = bundlePath(projectPath, `recovery/checkpoints/manifest-v${fromVersion}.json`);
+  const backupRelative = `recovery/checkpoints/manifest-v${fromVersion}.json`;
+  const backup = await resolveWriteTargetNoSymlinks(projectPath, backupRelative);
+  const manifestTarget = await resolveWriteTargetNoSymlinks(projectPath, MANIFEST_FILE_NAME);
+  if (backup === undefined || manifestTarget === undefined) {
+    throw new RepositoryError('project', 'project.migration-failed');
+  }
   await mkdir(path.dirname(backup), { recursive: true });
   await writeFileAtomic(backup, originalText);
   const encoded = encodeManifest(migrated);
   if (!encoded.ok) {
     throw new RepositoryError('project', 'project.migration-failed');
   }
-  await writeFileAtomic(path.join(projectPath, MANIFEST_FILE_NAME), encoded.value);
+  await writeFileAtomic(manifestTarget, encoded.value);
 }
 
 /**
@@ -166,8 +181,8 @@ export function createProjectRepository(options: ProjectRepositoryOptions): Proj
   /** A project's thumbnail as a data URL, or undefined when it has none or it is not a small JPEG. */
   async function readThumbnail(projectPath: string): Promise<string | undefined> {
     try {
-      const file = path.join(projectPath, ...THUMBNAIL_PATH.split('/'));
-      if ((await stat(file)).size > MAX_THUMBNAIL_BYTES) {
+      const file = await resolveFileNoSymlinks(projectPath, THUMBNAIL_PATH);
+      if (file === undefined || (await stat(file)).size > MAX_THUMBNAIL_BYTES) {
         return undefined;
       }
       const bytes = await readFile(file);
@@ -182,7 +197,11 @@ export function createProjectRepository(options: ProjectRepositoryOptions): Proj
     if (!isOpaqueId(assetId)) {
       return null; // an asset ID never names a path
     }
-    const file = bundlePath(await resolveBundle(requestedPath), pictureChangesPath(assetId));
+    const bundle = await resolveBundle(requestedPath);
+    const file = await resolveFileNoSymlinks(bundle, pictureChangesPath(assetId));
+    if (file === undefined) {
+      return null;
+    }
     let bytes: Buffer;
     try {
       if ((await stat(file)).size > MAX_PICTURE_CHANGES_BYTES) {
@@ -219,7 +238,12 @@ export function createProjectRepository(options: ProjectRepositoryOptions): Proj
     if (!path.isAbsolute(projectPath)) {
       throw new RepositoryError('project', 'project.outside-projects-folder');
     }
-    const [root, real] = await Promise.all([realpath(options.projectsRoot), realpath(projectPath)]);
+    const normalized = path.resolve(projectPath);
+    const info = await lstat(normalized);
+    if (info.isSymbolicLink()) {
+      throw new RepositoryError('project', 'project.outside-projects-folder');
+    }
+    const [root, real] = await Promise.all([realpath(options.projectsRoot), realpath(normalized)]);
     const relative = path.relative(root, real);
     if (
       relative === '' ||
@@ -234,7 +258,10 @@ export function createProjectRepository(options: ProjectRepositoryOptions): Proj
   }
 
   async function readManifestText(projectPath: string): Promise<string> {
-    const file = path.join(projectPath, MANIFEST_FILE_NAME);
+    const file = await resolveFileNoSymlinks(projectPath, MANIFEST_FILE_NAME);
+    if (file === undefined) {
+      throw new RepositoryError('project', 'project.not-found');
+    }
     if ((await stat(file)).size > MAX_MANIFEST_BYTES) {
       throw new RepositoryError('project', 'project.manifest-invalid');
     }
@@ -245,32 +272,25 @@ export function createProjectRepository(options: ProjectRepositoryOptions): Proj
     if (!isSafeRelativePath(relativePath)) {
       throw new RepositoryError('project', 'project.asset-not-found');
     }
-    try {
-      const root = await realpath(projectPath);
-      let filePath = root;
-      const segments = relativePath.split('/');
-      for (const [index, segment] of segments.entries()) {
-        filePath = path.join(filePath, segment);
-        const info = await lstat(filePath);
-        if (
-          info.isSymbolicLink() ||
-          (index < segments.length - 1 && !info.isDirectory()) ||
-          (index === segments.length - 1 && !info.isFile())
-        ) {
-          throw new RepositoryError('project', 'project.asset-not-found');
-        }
-      }
-      const resolvedPath = await realpath(filePath);
-      if (!insideDirectory(root, resolvedPath)) {
-        throw new RepositoryError('project', 'project.asset-not-found');
-      }
-      return resolvedPath;
-    } catch (error) {
-      if (errnoOf(error) === 'ENOENT' || errnoOf(error) === 'ENOTDIR') {
-        throw new RepositoryError('project', 'project.asset-not-found');
-      }
-      throw error;
+    const resolvedPath = await resolveFileNoSymlinks(projectPath, relativePath);
+    if (resolvedPath === undefined) {
+      throw new RepositoryError('project', 'project.asset-not-found');
     }
+    return resolvedPath;
+  }
+
+  async function resolveManagedWriteTarget(
+    projectPath: string,
+    relativePath: string,
+  ): Promise<string> {
+    if (!isSafeRelativePath(relativePath)) {
+      throw new RepositoryError('project', 'project.invalid');
+    }
+    const target = await resolveWriteTargetNoSymlinks(projectPath, relativePath);
+    if (target === undefined) {
+      throw new RepositoryError('project', 'project.invalid');
+    }
+    return target;
   }
 
   async function findProject(projectId: ProjectId): Promise<{
@@ -396,7 +416,7 @@ export function createProjectRepository(options: ProjectRepositoryOptions): Proj
         const { bytes, extension } = image.value;
         const name = createHash('sha256').update(bytes).digest('hex').slice(0, 32);
         const relativePath = imagePath(name, extension);
-        const file = bundlePath(projectPath, relativePath);
+        const file = await resolveManagedWriteTarget(projectPath, relativePath);
         // Named after its contents, a file already there is this picture; an export may be reading it.
         if ((await fileSize(file)) !== bytes.byteLength) {
           await mkdir(path.dirname(file), { recursive: true });
@@ -424,23 +444,39 @@ export function createProjectRepository(options: ProjectRepositoryOptions): Proj
         if (project.timeline.tracks.every((track) => track.clips.length === 0)) {
           throw new RepositoryError('project', 'project.nothing-to-add');
         }
+        const pending: {
+          readonly source: string;
+          readonly target: string;
+          readonly primary: boolean;
+        }[] = [];
         for (const asset of project.assets) {
           if (asset.kind === 'image') {
             continue; // the other project's background stays there
           }
-          const source = await resolveManagedFile(otherPath, asset.relativePath);
-          const target = bundlePath(projectPath, asset.relativePath);
-          await shareFile(source, target);
-          // Another file has that place, which no two recordings of usee's share.
-          if ((await fileSize(target)) !== (await fileSize(source))) {
+          if (!isAllowedImportAssetPath(asset.kind, asset.relativePath)) {
             throw new RepositoryError('project', 'project.manifest-invalid');
           }
+          const source = await resolveManagedFile(otherPath, asset.relativePath);
+          const target = await resolveManagedWriteTarget(projectPath, asset.relativePath);
+          const existingSize = await fileSize(target);
+          if (existingSize !== undefined && existingSize !== (await fileSize(source))) {
+            throw new RepositoryError('project', 'project.manifest-invalid');
+          }
+          pending.push({ source, target, primary: true });
           // What was read from it comes too, where there is any: the waveform is made only once.
           for (const derived of [waveformPath(asset.id), pictureChangesPath(asset.id)]) {
             const made = await resolveManagedFile(otherPath, derived).catch(() => undefined);
             if (made !== undefined) {
-              await shareFile(made, bundlePath(projectPath, derived));
+              const derivedTarget = await resolveManagedWriteTarget(projectPath, derived);
+              pending.push({ source: made, target: derivedTarget, primary: false });
             }
+          }
+        }
+        for (const { source, target, primary } of pending) {
+          await shareFile(source, target);
+          // Another file has that place, which no two recordings of usee's share.
+          if (primary && (await fileSize(target)) !== (await fileSize(source))) {
+            throw new RepositoryError('project', 'project.manifest-invalid');
           }
         }
         return project;
@@ -452,7 +488,10 @@ export function createProjectRepository(options: ProjectRepositoryOptions): Proj
         if (!isJpeg(jpeg)) {
           throw new Error('A thumbnail is a small JPEG.');
         }
-        const file = bundlePath(await resolveBundle(requestedPath), THUMBNAIL_PATH);
+        const file = await resolveManagedWriteTarget(
+          await resolveBundle(requestedPath),
+          THUMBNAIL_PATH,
+        );
         await mkdir(path.dirname(file), { recursive: true });
         await writeFileAtomic(file, jpeg);
       });
@@ -547,10 +586,11 @@ export function createProjectRepository(options: ProjectRepositoryOptions): Proj
         if (!encoded.ok || !decodeManifest(encoded.value).ok) {
           throw new RepositoryError('project', 'project.invalid');
         }
-        const checkpoint = bundlePath(projectPath, MANIFEST_CHECKPOINT_PATH);
+        const checkpoint = await resolveManagedWriteTarget(projectPath, MANIFEST_CHECKPOINT_PATH);
+        const manifestTarget = await resolveManagedWriteTarget(projectPath, MANIFEST_FILE_NAME);
         await mkdir(path.dirname(checkpoint), { recursive: true });
         await writeFileAtomic(checkpoint, text);
-        await writeFileAtomic(path.join(projectPath, MANIFEST_FILE_NAME), encoded.value);
+        await writeFileAtomic(manifestTarget, encoded.value);
       });
     },
 
@@ -575,7 +615,11 @@ export function createProjectRepository(options: ProjectRepositoryOptions): Proj
         if (!isOpaqueId(assetId)) {
           return null; // an asset ID never names a path
         }
-        const file = bundlePath(await resolveBundle(requestedPath), waveformPath(assetId));
+        const bundle = await resolveBundle(requestedPath);
+        const file = await resolveFileNoSymlinks(bundle, waveformPath(assetId));
+        if (file === undefined) {
+          return null;
+        }
         let text: string;
         try {
           if ((await stat(file)).size > MAX_WAVEFORM_BYTES) {
@@ -630,7 +674,10 @@ export function createProjectRepository(options: ProjectRepositoryOptions): Proj
           generatedAt: new Date().toISOString(),
           changes: analysis.changes,
         });
-        const file = bundlePath(await resolveBundle(requestedPath), pictureChangesPath(assetId));
+        const file = await resolveManagedWriteTarget(
+          await resolveBundle(requestedPath),
+          pictureChangesPath(assetId),
+        );
         await mkdir(path.dirname(file), { recursive: true });
         await writeFileAtomic(file, `${JSON.stringify(contents)}\n`);
       });

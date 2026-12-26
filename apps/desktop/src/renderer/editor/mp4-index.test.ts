@@ -220,6 +220,10 @@ describe('the MP4 index', () => {
     const broken = moov(videoTrak());
     new DataView(broken.buffer).setUint32(8 + 108, 0x7fffffff);
     expect(parseVideoTrack(broken)).toBeUndefined();
+    // More sync entries than samples.
+    expect(parseVideoTrack(moov(videoTrak({ sizes: [10, 20], stss: [1, 2, 3] })))).toBeUndefined();
+    // More sync entries than samples.
+    expect(parseVideoTrack(moov(videoTrak({ sizes: [10, 20], stss: [1, 2, 3] })))).toBeUndefined();
   });
 });
 

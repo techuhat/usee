@@ -78,7 +78,9 @@ target_include_directories(recorder_host_core PUBLIC src PRIVATE ${SHADER_DIRECT
 target_compile_definitions(recorder_host_core PUBLIC
   UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 WINVER=0x0A00)
 target_compile_options(recorder_host_core PUBLIC
-  /W4 /WX /permissive- /utf-8 /Zc:__cplusplus /EHsc /bigobj /external:anglebrackets /external:W0)
+  /W4 /WX /permissive- /utf-8 /Zc:__cplusplus /EHsc /bigobj /guard:cf /sdl /external:anglebrackets /external:W0)
+target_link_options(recorder_host_core PUBLIC
+  /guard:cf /DYNAMICBASE /HIGHENTROPYVA /NXCOMPAT /CETCOMPAT)
 target_precompile_headers(recorder_host_core PRIVATE src/pch.h)
 target_link_libraries(recorder_host_core PUBLIC
   advapi32 avrt bcrypt d3d11 dwmapi dxgi mfplat mfreadwrite mfuuid ole32 oleaut32 shcore user32 windowsapp windowscodecs)

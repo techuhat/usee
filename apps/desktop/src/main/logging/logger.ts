@@ -40,7 +40,7 @@ export function createFileLogger(options: FileLoggerOptions): Logger {
   const maxBytes = options.maxBytes ?? 5 * 1024 * 1024;
   const maxFiles = options.maxFiles ?? 3;
   const file = path.join(options.directory, 'main.ndjson');
-  const profile = process.env['USERPROFILE'];
+  const profile = process.env['USERPROFILE'] ?? process.env['HOME'];
   mkdirSync(options.directory, { recursive: true });
 
   const rotateIfNeeded = () => {

@@ -108,17 +108,24 @@ export function registerRendererProtocol(
       return new Response(null, { status: 405, headers: securityHeaders });
     }
 
-    if (new URL(request.url).host === MEDIA_HOST) {
-      const file = media.resolve(request.url);
-      if (file === undefined) {
-        return notFound();
-      }
+    let requestHost: string;
+    try {
+      requestHost = new URL(request.url).host;
+    } catch {
+      return notFound();
+    }
+
+    if (requestHost === MEDIA_HOST) {
       const origin = request.headers.get('origin');
       const cors =
         origin !== null && trustedOrigins.includes(origin)
           ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' }
           : { Vary: 'Origin' };
       try {
+        const file = await media.resolveSafe(request.url);
+        if (file === undefined) {
+          return notFound();
+        }
         return (await serveMedia(request, file, cors)) ?? notFound();
       } catch {
         return notFound();
