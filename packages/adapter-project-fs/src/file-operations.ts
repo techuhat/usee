@@ -26,53 +26,14 @@ function isErrno(error: unknown, code: string): boolean {
 }
 
 /**
- * Resolves a `/`-separated relative path inside `root`, rejecting any symbolic
- * link along the path or any `realpath` that escapes `root`. Returns `undefined`
- * if the path does not exist, traverses a symlink/reparse point, or fails type checks.
+ * Shared symlink-free walk for a `/`-separated relative path inside `root`.
+ * When `allowMissing` is true, returns the target inside `canonicalRoot` once
+ * an `ENOENT` segment is reached; otherwise returns `undefined`.
  */
-export async function resolveFileNoSymlinks(
+async function walkNoSymlinks(
   root: string,
   relativePath: string,
-): Promise<string | undefined> {
-  if (relativePath === '' || relativePath.includes('\0') || path.isAbsolute(relativePath)) {
-    return undefined;
-  }
-  const segments = relativePath.split('/');
-  if (segments.some((segment) => segment === '' || segment === '.' || segment === '..')) {
-    return undefined;
-  }
-  try {
-    const canonicalRoot = await realpath(root);
-    let current = canonicalRoot;
-    for (const [index, segment] of segments.entries()) {
-      current = path.join(current, segment);
-      const info = await lstat(current);
-      if (
-        info.isSymbolicLink() ||
-        (index < segments.length - 1 && !info.isDirectory()) ||
-        (index === segments.length - 1 && !info.isFile())
-      ) {
-        return undefined;
-      }
-    }
-    const resolved = await realpath(current);
-    return isStrictlyInside(canonicalRoot, resolved) ? resolved : undefined;
-  } catch (error) {
-    if (isErrno(error, 'ENOENT') || isErrno(error, 'ENOTDIR')) {
-      return undefined;
-    }
-    throw error;
-  }
-}
-
-/**
- * Ensures every existing path segment from `root` down to `relativePath` is a
- * real directory (or real file at the leaf), never a symbolic link, and returns
- * the canonical target path inside `root`. Safe to call before `mkdir`/atomic writes.
- */
-export async function resolveWriteTargetNoSymlinks(
-  root: string,
-  relativePath: string,
+  allowMissing: boolean,
 ): Promise<string | undefined> {
   if (relativePath === '' || relativePath.includes('\0') || path.isAbsolute(relativePath)) {
     return undefined;
@@ -91,7 +52,9 @@ export async function resolveWriteTargetNoSymlinks(
         info = await lstat(current);
       } catch (error) {
         if (isErrno(error, 'ENOENT')) {
-          // Remaining segments do not exist yet; keep building inside canonicalRoot.
+          if (!allowMissing) {
+            return undefined;
+          }
           const target = path.join(canonicalRoot, ...segments);
           return isStrictlyInside(canonicalRoot, target) ? target : undefined;
         }
@@ -113,6 +76,30 @@ export async function resolveWriteTargetNoSymlinks(
     }
     throw error;
   }
+}
+
+/**
+ * Resolves a `/`-separated relative path inside `root`, rejecting any symbolic
+ * link along the path or any `realpath` that escapes `root`. Returns `undefined`
+ * if the path does not exist, traverses a symlink/reparse point, or fails type checks.
+ */
+export function resolveFileNoSymlinks(
+  root: string,
+  relativePath: string,
+): Promise<string | undefined> {
+  return walkNoSymlinks(root, relativePath, false);
+}
+
+/**
+ * Ensures every existing path segment from `root` down to `relativePath` is a
+ * real directory (or real file at the leaf), never a symbolic link, and returns
+ * the canonical target path inside `root`. Safe to call before `mkdir`/atomic writes.
+ */
+export function resolveWriteTargetNoSymlinks(
+  root: string,
+  relativePath: string,
+): Promise<string | undefined> {
+  return walkNoSymlinks(root, relativePath, true);
 }
 
 /** Writes beside the target, flushes, then renames over it: readers see old or new, never half. */

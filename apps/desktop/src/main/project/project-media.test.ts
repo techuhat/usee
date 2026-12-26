@@ -109,12 +109,20 @@ describe('ProjectMedia', () => {
       await expect(media.resolveSafe(media.urlFor('link') ?? '')).resolves.toBeUndefined();
       await expect(media.resolveSafe(media.urlFor('dirlink') ?? '')).resolves.toBeUndefined();
 
-      const lease = media.leaseAssets({ real: realVideo, link: linkFile });
+      const lease = media.leaseAssets(
+        {
+          real: realVideo,
+          link: linkFile,
+          dirlink: path.join(bundle, 'media', 'originals', 'escape', 'secret.mp4'),
+        },
+        bundle,
+      );
       await expect(media.resolveSafe(lease.urlFor('real') ?? '')).resolves.toEqual({
         filePath: realVideo,
         contentType: 'video/mp4',
       });
       await expect(media.resolveSafe(lease.urlFor('link') ?? '')).resolves.toBeUndefined();
+      await expect(media.resolveSafe(lease.urlFor('dirlink') ?? '')).resolves.toBeUndefined();
       lease.release();
     } finally {
       await rm(temp, { recursive: true, force: true });

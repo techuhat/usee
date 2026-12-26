@@ -75,15 +75,33 @@ export class ProjectMedia {
   }
 
   /** A media URL set kept alive for an export even if its project closes. */
-  leaseAssets(paths: Readonly<Record<string, string>>): {
+  leaseAssets(
+    paths: Readonly<Record<string, string>>,
+    confinementRoot?: string,
+  ): {
     readonly urlFor: (assetId: string) => string | undefined;
     readonly release: () => void;
   } {
     const token = randomBytes(16).toString('hex');
+    const root = confinementRoot === undefined ? undefined : path.resolve(confinementRoot);
     const files = new Map<string, RegisteredMediaFile>();
     for (const [assetId, filePath] of Object.entries(paths)) {
       const contentType = CONTENT_TYPES[path.extname(filePath).toLowerCase()];
-      if (path.isAbsolute(filePath) && contentType !== undefined) {
+      if (!path.isAbsolute(filePath) || contentType === undefined) {
+        continue;
+      }
+      if (root !== undefined) {
+        const relative = path.relative(root, path.resolve(filePath));
+        if (relative === '' || relative.startsWith('..') || path.isAbsolute(relative)) {
+          continue;
+        }
+        files.set(assetId, {
+          filePath,
+          contentType,
+          root,
+          relativePath: relative.split(path.sep).join('/'),
+        });
+      } else {
         files.set(assetId, { filePath, contentType });
       }
     }

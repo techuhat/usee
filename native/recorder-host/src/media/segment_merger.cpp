@@ -2,6 +2,8 @@
 
 #include "media/segment_merger.h"
 
+#include <limits>
+
 #include "protocol/json.h"
 #include "session/media_clock.h"
 #include "util/host_error.h"
@@ -13,8 +15,6 @@ namespace usee::recorder_host {
 namespace {
 
 constexpr LONGLONG kMaxJournalBytes = 16 * 1024 * 1024;
-// Seven days in microseconds: prevents overflow when multiplying by 10 (hns) or audio sample rates.
-constexpr std::int64_t kMaxTimestampUs = 168LL * 3600 * 1'000'000;
 
 std::string read_journal_text(const std::filesystem::path& path) {
   const winrt::file_handle file{CreateFileW(path.c_str(), GENERIC_READ,
@@ -62,8 +62,8 @@ std::optional<SegmentInfo> parse_segment_record(std::string_view line) {
     if (segment.file_name != segment_file_name(segment.stream, segment.index)) {
       return std::nullopt;
     }
-    segment.start_us = json::require_integer(*object, L"startUs", 0, kMaxTimestampUs);
-    segment.duration_us = json::require_integer(*object, L"durationUs", 0, kMaxTimestampUs);
+    segment.start_us = json::require_integer(*object, L"startUs", 0, json::kMaxSafeInteger);
+    segment.duration_us = json::require_integer(*object, L"durationUs", 0, json::kMaxSafeInteger);
     segment.bytes = static_cast<std::uint64_t>(
         json::require_integer(*object, L"bytes", 0, json::kMaxSafeInteger));
     segment.sha256 = json::require_string(*object, L"sha256", 64);
@@ -199,8 +199,26 @@ class SegmentStream {
     }
     UINT32 rate = 0;
     check_read(type_->GetUINT32(MF_MT_AUDIO_SAMPLES_PER_SECOND, &rate));
-    std::int64_t origin = first.start_us * rate / 1'000'000;
+    if (rate == 0) {
+      throw HostError(ErrorCategory::storage, "storage.segment-unreadable", false);
+    }
+    constexpr std::uint64_t kMaxFrames =
+        static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max());
+    const std::uint64_t start_us = static_cast<std::uint64_t>(first.start_us);
+    const std::uint64_t whole_seconds = start_us / 1'000'000;
+    if (whole_seconds > kMaxFrames / rate) {
+      throw HostError(ErrorCategory::storage, "storage.journal-invalid", false);
+    }
+    const std::uint64_t whole_frames = whole_seconds * rate;
+    const std::uint64_t frac_frames = ((start_us % 1'000'000) * rate) / 1'000'000;
+    if (frac_frames > kMaxFrames - whole_frames) {
+      throw HostError(ErrorCategory::storage, "storage.journal-invalid", false);
+    }
+    std::int64_t origin = static_cast<std::int64_t>(whole_frames + frac_frames);
     for (size_t previous = 0; previous < index; ++previous) {
+      if (segments_[previous].frames > std::numeric_limits<std::int64_t>::max() - origin) {
+        throw HostError(ErrorCategory::storage, "storage.journal-invalid", false);
+      }
       origin += segments_[previous].frames;
     }
     return audio_frames_to_hns(origin, rate);
