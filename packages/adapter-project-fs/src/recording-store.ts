@@ -1,9 +1,11 @@
 import {
   constants,
   copyFile,
+  lstat,
   mkdir,
   readdir,
   readFile,
+  realpath,
   rmdir,
   stat,
   unlink,
@@ -196,15 +198,31 @@ export function createRecordingStore(options: RecordingStoreOptions): RecordingS
     }
   }
 
-  function isProjectBundleInRoot(candidate: string): boolean {
-    const relative = path.relative(path.resolve(options.projectsRoot), path.resolve(candidate));
-    return (
-      relative !== '' &&
-      !relative.startsWith('..') &&
-      !path.isAbsolute(relative) &&
-      !relative.includes(path.sep) &&
-      relative.endsWith(PROJECT_BUNDLE_EXTENSION)
-    );
+  async function isProjectBundleInRoot(candidate: string): Promise<boolean> {
+    if (!path.isAbsolute(candidate)) {
+      return false;
+    }
+    try {
+      const normalized = path.resolve(candidate);
+      const info = await lstat(normalized);
+      if (info.isSymbolicLink() || !info.isDirectory()) {
+        return false;
+      }
+      const [root, real] = await Promise.all([
+        realpath(options.projectsRoot),
+        realpath(normalized),
+      ]);
+      const relative = path.relative(root, real);
+      return (
+        relative !== '' &&
+        !relative.startsWith('..') &&
+        !path.isAbsolute(relative) &&
+        !relative.includes(path.sep) &&
+        relative.endsWith(PROJECT_BUNDLE_EXTENSION)
+      );
+    } catch {
+      return false;
+    }
   }
 
   async function createUniqueBundle(): Promise<string> {
@@ -239,9 +257,9 @@ export function createRecordingStore(options: RecordingStoreOptions): RecordingS
       marker !== null &&
       'projectDirectory' in marker &&
       typeof marker.projectDirectory === 'string' &&
-      isProjectBundleInRoot(marker.projectDirectory)
+      (await isProjectBundleInRoot(marker.projectDirectory))
     ) {
-      return marker.projectDirectory;
+      return path.resolve(marker.projectDirectory);
     }
     const projectDirectory = await createUniqueBundle();
     await writeFileAtomic(markerPath, JSON.stringify({ projectDirectory }));

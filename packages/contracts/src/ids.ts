@@ -18,9 +18,10 @@ export type CorrelationId = Brand<string, 'CorrelationId'>;
  * separators, dots and whitespace, so an ID can never smuggle a path segment.
  */
 const OPAQUE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
+const RESERVED_DEVICE_NAME = /^(?:con|prn|aux|nul|com\d|lpt\d)$/i;
 
 export function isOpaqueId(value: string): boolean {
-  return OPAQUE_ID_PATTERN.test(value);
+  return OPAQUE_ID_PATTERN.test(value) && !RESERVED_DEVICE_NAME.test(value);
 }
 
 function opaqueId<Id extends string>(kind: string) {
@@ -44,7 +45,10 @@ export const asCorrelationId = opaqueId<CorrelationId>('CorrelationId');
 
 const opaqueIdString = z
   .string()
-  .regex(OPAQUE_ID_PATTERN, { error: 'Expected an opaque identifier ([A-Za-z0-9_-], 1-128).' });
+  .regex(OPAQUE_ID_PATTERN, { error: 'Expected an opaque identifier ([A-Za-z0-9_-], 1-128).' })
+  .refine((value) => !RESERVED_DEVICE_NAME.test(value), {
+    error: 'Opaque identifier must not be a reserved device name.',
+  });
 
 /** An opaque identifier with no brand of its own, such as a generated zoom's. */
 export const opaqueIdSchema = opaqueIdString;

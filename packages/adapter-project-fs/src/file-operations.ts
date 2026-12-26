@@ -1,8 +1,119 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { constants, copyFile, link, mkdir, open, rename, rm, stat, unlink } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import {
+  constants,
+  copyFile,
+  link,
+  lstat,
+  mkdir,
+  open,
+  realpath,
+  rename,
+  rm,
+  stat,
+  unlink,
+} from 'node:fs/promises';
+import path, { dirname } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+
+function isStrictlyInside(root: string, target: string): boolean {
+  const relative = path.relative(root, target);
+  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
+}
+
+function isErrno(error: unknown, code: string): boolean {
+  return (error as NodeJS.ErrnoException | undefined)?.code === code;
+}
+
+/**
+ * Resolves a `/`-separated relative path inside `root`, rejecting any symbolic
+ * link along the path or any `realpath` that escapes `root`. Returns `undefined`
+ * if the path does not exist, traverses a symlink/reparse point, or fails type checks.
+ */
+export async function resolveFileNoSymlinks(
+  root: string,
+  relativePath: string,
+): Promise<string | undefined> {
+  if (relativePath === '' || relativePath.includes('\0') || path.isAbsolute(relativePath)) {
+    return undefined;
+  }
+  const segments = relativePath.split('/');
+  if (segments.some((segment) => segment === '' || segment === '.' || segment === '..')) {
+    return undefined;
+  }
+  try {
+    const canonicalRoot = await realpath(root);
+    let current = canonicalRoot;
+    for (const [index, segment] of segments.entries()) {
+      current = path.join(current, segment);
+      const info = await lstat(current);
+      if (
+        info.isSymbolicLink() ||
+        (index < segments.length - 1 && !info.isDirectory()) ||
+        (index === segments.length - 1 && !info.isFile())
+      ) {
+        return undefined;
+      }
+    }
+    const resolved = await realpath(current);
+    return isStrictlyInside(canonicalRoot, resolved) ? resolved : undefined;
+  } catch (error) {
+    if (isErrno(error, 'ENOENT') || isErrno(error, 'ENOTDIR')) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Ensures every existing path segment from `root` down to `relativePath` is a
+ * real directory (or real file at the leaf), never a symbolic link, and returns
+ * the canonical target path inside `root`. Safe to call before `mkdir`/atomic writes.
+ */
+export async function resolveWriteTargetNoSymlinks(
+  root: string,
+  relativePath: string,
+): Promise<string | undefined> {
+  if (relativePath === '' || relativePath.includes('\0') || path.isAbsolute(relativePath)) {
+    return undefined;
+  }
+  const segments = relativePath.split('/');
+  if (segments.some((segment) => segment === '' || segment === '.' || segment === '..')) {
+    return undefined;
+  }
+  try {
+    const canonicalRoot = await realpath(root);
+    let current = canonicalRoot;
+    for (const [index, segment] of segments.entries()) {
+      current = path.join(current, segment);
+      let info;
+      try {
+        info = await lstat(current);
+      } catch (error) {
+        if (isErrno(error, 'ENOENT')) {
+          // Remaining segments do not exist yet; keep building inside canonicalRoot.
+          const target = path.join(canonicalRoot, ...segments);
+          return isStrictlyInside(canonicalRoot, target) ? target : undefined;
+        }
+        throw error;
+      }
+      if (
+        info.isSymbolicLink() ||
+        (index < segments.length - 1 && !info.isDirectory()) ||
+        (index === segments.length - 1 && !info.isFile())
+      ) {
+        return undefined;
+      }
+    }
+    const resolved = await realpath(current);
+    return isStrictlyInside(canonicalRoot, resolved) ? resolved : undefined;
+  } catch (error) {
+    if (isErrno(error, 'ENOTDIR')) {
+      return undefined;
+    }
+    throw error;
+  }
+}
 
 /** Writes beside the target, flushes, then renames over it: readers see old or new, never half. */
 export async function writeFileAtomic(

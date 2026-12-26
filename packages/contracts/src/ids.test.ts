@@ -12,12 +12,23 @@ describe('opaque identifiers', () => {
     },
   );
 
-  it.each(['', ' ', '../x', 'a/b', 'a\\b', 'a.b', '-leading-dash', 'A'.repeat(129), 'é'])(
-    'rejects %j because it could escape a path or is malformed',
-    (value) => {
-      expect(isOpaqueId(value)).toBe(false);
-      expect(() => asProjectId(value)).toThrow(TypeError);
-      expect(projectIdSchema.safeParse(value).success).toBe(false);
-    },
-  );
+  it.each([
+    '',
+    ' ',
+    '../x',
+    'a/b',
+    'a\\b',
+    'a.b',
+    '-leading-dash',
+    'A'.repeat(129),
+    'é',
+    'CON',
+    'nul',
+    'COM1',
+    'lpt9',
+  ])('rejects %j because it could escape a path or is malformed', (value) => {
+    expect(isOpaqueId(value)).toBe(false);
+    expect(() => asProjectId(value)).toThrow(TypeError);
+    expect(projectIdSchema.safeParse(value).success).toBe(false);
+  });
 });

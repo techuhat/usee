@@ -4,7 +4,14 @@
  * and saving projects.
  */
 
-export { fileSize, moveFile, sha256File, writeFileAtomic } from './file-operations';
+export {
+  fileSize,
+  moveFile,
+  resolveFileNoSymlinks,
+  resolveWriteTargetNoSymlinks,
+  sha256File,
+  writeFileAtomic,
+} from './file-operations';
 export { createExportJobStore, type ExportJobStoreOptions } from './export-job-store';
 export {
   createExportArtifactPublisher,
