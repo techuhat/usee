@@ -178,6 +178,15 @@ await build({
     ...(forStore ? { toolsets: { winCodeSign: '1.1.0' } } : {}),
     files: ['dist/**/*', 'package.json'],
     asar: true,
+    electronFuses: {
+      runAsNode: false,
+      enableCookieEncryption: true,
+      enableNodeOptionsEnvironmentVariable: false,
+      enableNodeCliInspectArguments: false,
+      enableEmbeddedAsarIntegrityValidation: true,
+      onlyLoadAppFromAsar: true,
+      grantFileProtocolExtraPrivileges: false,
+    },
     // usee is in English; the rest of Chromium's languages are 50 MB nobody sees.
     electronLanguages: ['en-US'],
     npmRebuild: false,

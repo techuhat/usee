@@ -134,7 +134,9 @@ WaveformInfo write_waveform(const std::filesystem::path& media, std::string_view
       continue;
     }
     // Silence covers a gap before this sample, so peaks stay on the clock.
-    const std::int64_t at = (timestamp * rate + 5'000'000) / 10'000'000;
+    const std::uint64_t ticks = timestamp <= 0 ? 0 : static_cast<std::uint64_t>(timestamp);
+    const std::int64_t at = static_cast<std::int64_t>(
+        (ticks / 10'000'000) * rate + ((ticks % 10'000'000) * rate + 5'000'000) / 10'000'000);
     if (at - position > bucket_frames / 2) {
       accumulator.add_silence(at - position);
       position = at;

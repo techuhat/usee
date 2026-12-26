@@ -13,6 +13,8 @@ namespace usee::recorder_host {
 namespace {
 
 constexpr LONGLONG kMaxJournalBytes = 16 * 1024 * 1024;
+// Seven days in microseconds: prevents overflow when multiplying by 10 (hns) or audio sample rates.
+constexpr std::int64_t kMaxTimestampUs = 168LL * 3600 * 1'000'000;
 
 std::string read_journal_text(const std::filesystem::path& path) {
   const winrt::file_handle file{CreateFileW(path.c_str(), GENERIC_READ,
@@ -60,8 +62,8 @@ std::optional<SegmentInfo> parse_segment_record(std::string_view line) {
     if (segment.file_name != segment_file_name(segment.stream, segment.index)) {
       return std::nullopt;
     }
-    segment.start_us = json::require_integer(*object, L"startUs", 0, json::kMaxSafeInteger);
-    segment.duration_us = json::require_integer(*object, L"durationUs", 0, json::kMaxSafeInteger);
+    segment.start_us = json::require_integer(*object, L"startUs", 0, kMaxTimestampUs);
+    segment.duration_us = json::require_integer(*object, L"durationUs", 0, kMaxTimestampUs);
     segment.bytes = static_cast<std::uint64_t>(
         json::require_integer(*object, L"bytes", 0, json::kMaxSafeInteger));
     segment.sha256 = json::require_string(*object, L"sha256", 64);

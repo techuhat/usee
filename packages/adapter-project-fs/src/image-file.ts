@@ -1,4 +1,4 @@
-import { readFile, stat } from 'node:fs/promises';
+import { open } from 'node:fs/promises';
 
 import { err, ok, type Result } from '@usee/contracts';
 
@@ -24,13 +24,33 @@ export async function readImageFile(
   file: string,
 ): Promise<Result<ImageFile, 'too-large' | 'unreadable' | 'unsupported'>> {
   let bytes: Buffer;
+  let handle;
   try {
-    if ((await stat(file)).size > MAX_IMAGE_BYTES) {
+    handle = await open(file, 'r');
+    const info = await handle.stat();
+    if (!info.isFile()) {
+      return err('unreadable');
+    }
+    if (info.size > MAX_IMAGE_BYTES) {
       return err('too-large');
     }
-    bytes = await readFile(file);
+    const buffer = Buffer.allocUnsafe(Math.min(info.size + 1, MAX_IMAGE_BYTES + 1));
+    let total = 0;
+    while (total < buffer.byteLength) {
+      const { bytesRead } = await handle.read(buffer, total, buffer.byteLength - total, total);
+      if (bytesRead === 0) {
+        break;
+      }
+      total += bytesRead;
+    }
+    if (total > MAX_IMAGE_BYTES) {
+      return err('too-large');
+    }
+    bytes = buffer.subarray(0, total);
   } catch {
     return err('unreadable');
+  } finally {
+    await handle?.close().catch(() => undefined);
   }
   const header = readImageHeader(bytes);
   if (header === undefined) {
